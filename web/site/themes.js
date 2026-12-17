@@ -4,13 +4,14 @@ import { colorOf } from './color.js'
 import { glass, clips } from './glass.js'
 
 export const themes = {
-  modern:['Modern','#fafaff','#7660ee'],
-  blueprint:['Blueprint','#15448e','#9ad9ff'],
-  terminal:['Terminal','#071810','#4be790'],
-  neon:['Neon','#1b0e31','#f856e0'],
-  glass:['Neon glass','#090911','#74fff9'],
-  pixel:['Pixel art','#fff4e4','#ff7437']
+  modern:['Modern',['#f8f9fc','#6052df'],['#131520','#9888ff']],
+  blueprint:['Blueprint',['#edf5ff','#1459aa'],['#143a73','#9cdeff']],
+  terminal:['Terminal',['#eff7ed','#086337'],['#040d09','#5ef394']],
+  neon:['Neon',['#fcf4ff','#ac1988'],['#0d0a1b','#ef83ff']],
+  glass:['Neon glass',['#edf5f7','#00696f'],['#080911','#78fff6']],
+  pixel:['Pixel art',['#f8f8f3','#d34e19'],['#191a1e','#ff8450']]
 }
+export const isDark = () => globalThis.document?.documentElement.dataset.theme==='dark'
 export const themeName = () => globalThis.document?.documentElement.dataset.style || 'modern'
 export const technical = () => ['blueprint','terminal','neon','glass'].includes(themeName())
 const drawings = {
@@ -29,10 +30,10 @@ const drawings = {
   api:'m12 2 9 5v10l-9 5-9-5V7zm0 0v10m0 0 9 5m-9-5-9 5',
 }
 const alias={claude:'prompt',gpt:'prompt',grok:'prompt',if:'ask',ok:'end',io:'input',terminal:'run'}
-const hues={input:'#ffad4c',prompt:'#bf88ff',run:'#59bfff',ask:'#ffe568',group:'#37fdd5',
-  deploy:'#46fc98',chat:'#ff6eac',note:'#ffe568',end:'#46fc98',node:'#6fdbff',
-  app:'#cf89ff',api:'#68bfff',queue:'#ffae5e',worker:'#5bfcbf',db:'#44ede8'}
-const color = type => ['neon','glass'].includes(themeName()) ? hues[alias[type]||type]||'#5defff' : 'var(--highlight)'
+const hues={input:'Amber',queue:'Amber',prompt:'Violet',app:'Violet',run:'Blue',api:'Blue',
+  ask:'Gold',note:'Gold',group:'Teal',db:'Teal',deploy:'Green',end:'Green',worker:'Green',chat:'Pink'}
+const color = type => ['neon','glass'].includes(themeName()) ?
+  `var(--glow${hues[alias[type]||type]||'Cyan'})` : 'var(--highlight)'
 
 function tube(d,ink,width) {
   if (themeName()==='glass') return glass(d,ink,width)
@@ -55,7 +56,7 @@ export function technicalCard(n,art) {
   return `<path d="${border}" fill="var(--card)"/>${outline}${corners}
     <g transform="translate(10 17)">${art}</g>
     <text x="64" y="37" fill="var(--ink)" font-family="${neon?'Segoe UI, sans-serif':'Consolas, monospace'}" font-weight="600" font-size="${n.text.length>15?14:16}">${truncate(n.text,18)}</text>
-    <text x="64" y="58" font-size="13" font-family="Consolas, monospace" fill="${ink}">${terminal?'&gt; ':''}${truncate(subtitle(n),17)}${terminal?' _':''}</text>`
+    <text x="64" y="58" font-size="13" font-family="Consolas, monospace" fill="${colorOf(n)?'var(--sub)':ink}">${terminal?'&gt; ':''}${truncate(subtitle(n),17)}${terminal?' _':''}</text>`
 }
 
 export const shapes = {

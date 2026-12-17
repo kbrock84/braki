@@ -24,7 +24,7 @@ Auto layout clears manual positions at the current level. The editor keeps posit
   'Shapes and color': `## Change the whole canvas
 Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
 
-Pick Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. Each theme works with both layouts. Hover over a theme to preview it. Light and Dark control the interface. Technical themes keep their dark drawing surface. The browser remembers these preferences.
+Pick Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. Each theme works with both layouts. Hover over a theme to preview it. Light and Dark change the whole editor, including the canvas, controls and exported Canvas SVG. The editor follows your system setting until you choose a mode. Your choice stays in effect when you switch themes or reopen the editor. Custom block colors stay as you set them.
 
 ## Make one step stand out
 Select a block, choose a swatch or open the color picker. You can paste a three- or six-digit hex value such as ¦#df347b¦ and press Enter. Custom colors on other blocks appear under **In this diagram**, including colors from nested groups. Use **Reset** to restore the default.

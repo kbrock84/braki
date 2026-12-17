@@ -82,6 +82,7 @@ fn inspect(request: &Value) -> Value {
     let text = request["source"].as_str().unwrap_or_default();
     let options = Options {
         name: name.to_string(),
+        dark: request["dark"] == true,
         open: Box::new(|path, _| {
             let file = path.strip_prefix("./").unwrap_or(path);
             if file.ends_with(".braki") && !file.contains(['/', '\\']) {

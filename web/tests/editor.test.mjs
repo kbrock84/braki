@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { add, byId, compiler, expression, layout, position, positions, samples, view } from '../site/model.js'
 import { colorOf, colorPanel, isColor, restyle } from '../site/color.js'
-import { isShape, shape, shapes, themes } from '../site/themes.js'
+import { isDark, isShape, shape, shapes, themes } from '../site/themes.js'
 import { artworkFile } from '../site/drawing.js'
 import { draft, save } from '../site/storage.js'
 
@@ -92,24 +92,37 @@ test('every selectable shape compiles, can be cleared and coexists with custom c
   }
 })
 
-test('all themes export both cards and flowcharts as self-contained, escaped SVG', () => {
+test('the native SVG follows color mode without affecting the editable diagram', () => {
+  const light = inspect('demo.braki',release)
+  const dark = inspect('demo.braki',release,{},true)
+  assert.match(light.svg,/<rect width="100%" height="100%" fill="#ffffff"/)
+  assert.match(dark.svg,/<rect width="100%" height="100%" fill="#11151c"/)
+  assert.deepEqual(dark.nodes,light.nodes)
+  assert.deepEqual(dark.edges,light.edges)
+  assert.equal(dark.runnable,light.runnable)
+})
+
+test('all themes export cards and flowcharts in both modes with custom colors intact', () => {
   const m = parse(release.replace('Release version','<script>&').replace('teal','#123abc'))
   const graph = view(m,null)
-  const css = {getPropertyValue:()=> '#223344'}
-  for (const style of Object.keys(themes)) {
-    for (const geometry of ['flow','cards']) {
-      globalThis.document={documentElement:{dataset:{style,geometry}}}
-      try {
+  try {
+    for (const [style,[,light,dark]] of Object.entries(themes)) {
+      assert.notEqual(light[0],dark[0])
+      for (const theme of ['light','dark']) for (const geometry of ['flow','cards']) {
+        globalThis.document={documentElement:{dataset:{style,geometry,theme}}}
+        const background=(isDark()?dark:light)[0]
+        const css={getPropertyValue:key=>key==='--board'?background:'#223344'}
         const svg = artworkFile(graph,layout(graph,m.direction),m.direction,css)
         assert.match(svg,/^<svg /)
+        assert.ok(svg.includes(`fill="${theme==='dark'?dark[0]:light[0]}"`))
         assert.match(svg,/&lt;script&gt;&amp;/)
         assert.match(svg,/#123abc/)
         assert.doesNotMatch(svg,/<script>|undefined|NaN|var\(/)
         assert.equal(svg.includes('M113 1 224 41 113 81 2 41Z'),geometry==='flow')
-      } finally {
-        delete globalThis.document
       }
     }
+  } finally {
+    delete globalThis.document
   }
 })
 

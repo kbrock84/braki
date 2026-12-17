@@ -59,7 +59,7 @@ export async function compiler(bytes) {
     const output = wasm.reserve(size)
     return JSON.parse(decoder.decode(new Uint8Array(wasm.memory.buffer, output, size)))
   }
-  const inspect=(name,source,files={})=>request({ name,source,files })
+  const inspect=(name,source,files={},dark=false)=>request({ name,source,files,dark })
   inspect.catalog=request({catalog:true})
   return inspect
 }
