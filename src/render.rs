@@ -361,7 +361,7 @@ fn draw_node(s: &SizedNode, rect: &Rect, context: &RenderContext) -> Result<Stri
     let look = &node.look;
     let (w, h) = (rect.width, rect.height);
     let mut out = String::new();
-    // Text outside the drawing sits on the page, so it can't use a colour meant for a solid fill.
+    // Text outside the drawing sits on the page, so it can't use a color meant for a solid fill.
     let page = Paint { fill: context.theme.background, ..paint(look.color, Fill::Soft, context.theme) };
 
     if look.template.is_some() {

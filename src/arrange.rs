@@ -10,9 +10,9 @@ use crate::shapes::{Point, point};
 
 /// Space between a group's border and its contents.
 const PAD: f64 = 16.0;
-/// Space between neighbours.
+/// Space between neighbors.
 const GAP: f64 = 44.0;
-/// Space between neighbours across a flow, where fewer arrows run.
+/// Space between neighbors across a flow, where fewer arrows run.
 const ASIDE: f64 = 36.0;
 /// What an arrow needs around its label.
 const LABEL_ROOM: f64 = 28.0;
@@ -235,7 +235,7 @@ impl<'a> Arranger<'a> {
         out
     }
 
-    /// A group with its border, or what a row, column or grid holds, around its own centre.
+    /// A group with its border, or what a row, column or grid holds, around its own center.
     fn group(&mut self, id: &'a str, direction: Direction, scale: f64) -> Inside<'a> {
         let group = self.groups[id];
         let mut inside = self.inside(Some(id), direction, scale);
@@ -329,7 +329,7 @@ fn grid(
     let columns = cells.iter().map(|c| c.column + 1).max().unwrap_or(0);
     let (gap_x, gap_y) = placing.gap.unwrap_or((GAP * scale, GAP * scale));
     let (mut gaps_x, mut gaps_y) = (vec![gap_x; columns], vec![gap_y; rows]);
-    // Labels on arrows between neighbours have to fit in the gap.
+    // Labels on arrows between neighbors have to fit in the gap.
     let cell_of: HashMap<usize, &Cell> = cells.iter().map(|c| (c.holds, c)).collect();
     for l in locals {
         let (e, a, b) = (&edges[l.edge], cell_of[&l.from], cell_of[&l.to]);

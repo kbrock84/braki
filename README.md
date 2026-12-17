@@ -47,12 +47,10 @@ grid {
 Braki is one small program with nothing else to install. It isn't on npm or crates.io yet, so for now build it with [Rust](https://rustup.rs) 1.88 or newer:
 
 ```sh
-git clone https://github.com/kbrock84/braki
-cd braki
-cargo install --path .
+cargo install --git https://github.com/kbrock84/braki
 ```
 
-Then draw one of the [examples](examples):
+The examples below are in [this repository](examples), so clone it to follow along.
 
 ```sh
 braki examples/checkout.braki              # writes examples/checkout.svg
@@ -107,7 +105,7 @@ A diagram can also do what it shows. Steps in `("...")` call agents, run scripts
 
 ```braki
 ticket      = input("Which ticket?")
-investigate = claude("Investigate", "Investigate ticket ${ticket} and summarise the cause")
+investigate = claude("Investigate", "Investigate ticket ${ticket} and summarize the cause")
 fix         = gpt("Fix it", "Fix only this: ${investigate}")(can edit)
 tests       = run("Run the tests", "cargo test")
 
@@ -178,7 +176,7 @@ service[Orders] > if[paid?]
 
 | File            | What it gets                                                                                   |
 | --------------- | ---------------------------------------------------------------------------------------------- |
-| `.html`, `.svg` | `${label}` `${details}` `${name}` `${type}` and the colours `${fill}` `${stroke}` `${text}`     |
+| `.html`, `.svg` | `${label}` `${details}` `${name}` `${type}` and the colors `${fill}` `${stroke}` `${text}`     |
 | `.tsx`, `.jsx`  | the same as props, with `details` as an array; the default export is drawn once, as static HTML |
 | `.braki`        | `${label}` and `${details}`; the whole diagram is drawn inside the node                         |
 | images          | nothing; the label goes underneath                                                             |
@@ -187,7 +185,7 @@ Set the size with `data-size="200x64"` in HTML, `export const size = [200, 64]` 
 
 TSX runs in your own Node.js, with the `react`, `react-dom` and `esbuild` installed next to your diagrams; [examples/package.json](examples/package.json) has all three. Nothing else needs Node.
 
-**In Rust.** New shapes, icons, layouts and colour words go in a `Plugin`, passed in `Options`:
+**In Rust.** New shapes, icons, layouts and color words go in a `Plugin`, passed in `Options`:
 
 ```rust
 use braki::{Color, Plugin, Shape, point};
@@ -221,4 +219,4 @@ The checkout example takes under a millisecond, and 1,000 connected steps about 
 
 ## License
 
-[Apache 2.0](LICENSE). Everything braki is built from has a permissive licence too.
+[Apache 2.0](LICENSE). Everything braki is built from has a permissive license too.

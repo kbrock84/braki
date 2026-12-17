@@ -9,7 +9,7 @@ pub struct TemplateProps<'a> {
     pub kind: &'a str,
     pub label: &'a str,
     pub details: &'a [String],
-    /// Theme-aware colours from the node's looks.
+    /// Theme-aware colors from the node's looks.
     pub paint: Paint,
 }
 
@@ -61,7 +61,7 @@ pub struct Plugin {
     /// SVG path data for line drawings on a 24 by 24 grid. Each can be used as a look.
     pub icons: Vec<(String, String)>,
     pub layouts: Vec<(String, Layout)>,
-    /// Extra colour words.
+    /// Extra color words.
     pub colors: Vec<(String, Color)>,
     /// Types written in braki itself, e.g. `lambda = (hexagon orange)`.
     pub types: String,

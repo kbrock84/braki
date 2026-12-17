@@ -110,7 +110,7 @@ pub struct LayoutInput {
 pub struct PlacedEdge {
     /// At least two. Corners are drawn rounded.
     pub points: Vec<Point>,
-    /// Centre of the label.
+    /// Center of the label.
     pub label: Point,
 }
 

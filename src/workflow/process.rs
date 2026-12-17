@@ -30,7 +30,7 @@ pub struct Processes {
 }
 
 impl Processes {
-    /// Ends everything that runs, and whatever it started. Nothing new can start afterwards.
+    /// Ends everything that runs, and whatever it started. Nothing new can start afterward.
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         for id in self.list().drain(..) {

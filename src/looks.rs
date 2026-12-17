@@ -10,7 +10,7 @@ pub enum Fill {
     Outline,
 }
 
-/// An `#rrggbb` colour.
+/// An `#rrggbb` color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Color(pub [u8; 3]);
 
@@ -61,7 +61,7 @@ pub const COLORS: &[(&str, Color)] = &[
 
 pub const MODIFIERS: &[&str] = &["soft", "solid", "outline", "dashed", "thick", "faded"];
 
-/// Reads a word that needs no knowledge of the diagram's own types, shapes or colours.
+/// Reads a word that needs no knowledge of the diagram's own types, shapes or colors.
 pub fn basic_look(word: &str) -> Option<Look> {
     let look = Look::default();
     Some(match word {
@@ -122,7 +122,7 @@ impl Color {
         0.2126 * r + 0.7152 * g + 0.0722 * b
     }
 
-    /// Black or white-ish text, whichever stands out more on this colour.
+    /// Black or white-ish text, whichever stands out more on this color.
     fn readable_text(self) -> Color {
         let on_white = 1.05 / (self.luminance() + 0.05);
         let on_ink = (self.luminance() + 0.05) / (LIGHT.ink.luminance() + 0.05);
@@ -154,7 +154,7 @@ pub struct Paint {
     pub text: Color,
 }
 
-/// One formula derives every colour, so custom hex colours suit both themes too.
+/// One formula derives every color, so custom hex colors suit both themes too.
 pub fn paint(color: Option<Color>, fill: Fill, theme: Theme) -> Paint {
     let color = color.unwrap_or(GRAY);
     if fill == Fill::Solid {

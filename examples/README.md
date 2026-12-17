@@ -29,7 +29,7 @@ These also do what they show. Each asks before starting work.
 braki run first-run.braki --live
 ```
 
-`--live` shows it on a page in your browser. Agents use your own accounts, so a run counts towards your usage.
+`--live` shows it on a page in your browser. Agents use your own accounts, so a run counts toward your usage.
 
 For an editor review, start in the repository root on the branch under review. Use `braki run examples/editor-review.braki --plan --agent gpt` to inspect the steps. With `--live` in place of `--plan`, enter `main` for the whole editor or `codex/braki-studio` for just the follow-up. Choose a trusted local branch or tag. The workflow combines the three reports for a human decision. It has no publishing or merge step.
 
