@@ -1,8 +1,9 @@
 import { sprite, pixels } from './art.js'
 import { artwork, subtitle, W, H, bounds } from './model.js'
 import { esc } from './ui.js'
-import { flowCard, insets, technical, technicalCard, themeName } from './themes.js'
+import { flowCard, insets, technical, technicalCard, themeName, shaped, shape } from './themes.js'
 import { colorOf } from './color.js'
+import { glass } from './glass.js'
 
 const tones = { input:'#ff9252', run:'#629df5', group:'#35bda9', ask:'#efbc3a', prompt:'#aa82ee',
   deploy:'#50bf8d', chat:'#ff766e', end:'#43bc96', note:'#f5c64d' }
@@ -12,6 +13,7 @@ export function block(node) {
   const type = artwork(node), sub = node.kind === 'group' || node.file
   const accent=colorOf(node)
   const name = node.text || 'Untitled'
+  if (shaped(node)) return flowCard(node)
   const text = (x,y,size,weight,fill,value,mono=false) =>
     `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="${mono?'Consolas, monospace':'Segoe UI, Arial, sans-serif'}">${esc(value)}</text>`
   if (node.kind === 'text') return text(12,46,18,600,accent||'var(--ink)',trim(name,21))
@@ -24,7 +26,6 @@ export function block(node) {
     return body+lines.slice(0,3).map((s,i)=>text(14,26+i*18,14,500,'var(--ink)',s)).join('')
   }
   if (technical()) return technicalCard(node,sprite(type,48))
-  if (themeName()==='flow') return flowCard(node)
   if (!pixels()) {
     body = `<rect x="1" y="1" width="${W-3}" height="${H-3}" rx="14" stroke="var(--line)" stroke-width="1.25" fill="var(--card)"/>`
   }
@@ -52,25 +53,26 @@ export function wire(edge, points, graph, direction) {
   const {a,b} = edge
   const A = points[a], B = points[b]
   const h = ['Left','Right'].includes(direction)
-  const axis = h ? 'y' : 'x'
-  const offset = (key,other) => {
+  const flat = Math.abs(A.y-B.y)<H+15 || (h && Math.abs(A.x-B.x)>W+10)
+  const axis = flat ? 'y' : 'x'
+  const offset = (key,other,node) => {
     const siblings = graph.edges.filter(e=>e[key]===edge[key]).sort((i,j)=>points[i[other]][axis]-points[j[other]][axis])
-    return (siblings.indexOf(edge)-(siblings.length-1)/2) * Math.min(h?19:56, (h?52:170)/siblings.length)
+    const narrow = flat || (shaped(node) && shape(node)==='circle')
+    return (siblings.indexOf(edge)-(siblings.length-1)/2) * Math.min(narrow?19:56,(narrow?60:170)/siblings.length)
   }
-  const m = offset('a','b'), n = offset('b','a')
   const start=graph.nodes.find(node=>node.id===a), finish=graph.nodes.find(node=>node.id===b)
+  const m = offset('a','b',start), n = offset('b','a',finish)
   let x=A.x+W/2, y=A.y+H/2, u=B.x+W/2, v=B.y+H/2
   let path, cx, cy
   if (a===b) {
-    x+=W/2-2; u=x; y-=16; v+=16
-    path=`M${x} ${y}h32q12 0 12 12v8q0 12-12 12H${u}`
-    cx=x+44; cy=y+16
+    x+=W/2-2-insets(start,-16,true,1); u+=W/2-2-insets(start,16,true,1); y-=16; v+=16
+    cx=A.x+W+42; cy=y+16
+    path=`M${x} ${y}H${cx-12}q12 0 12 12v8q0 12-12 12H${u}`
   } else {
-    const flat = Math.abs(y-v)<H+15 || (h && Math.abs(x-u)>W+10)
     if (flat) {
       const sign = Math.sign(u-x)||1
-      y+=m*0.32; v+=n*0.32; x+=sign*(W/2-2); u-=sign*(W/2-2)
-      x-=sign*insets(start,m*.32,true,sign); u+=sign*insets(finish,n*.32,true,-sign)
+      y+=m; v+=n; x+=sign*(W/2-2); u-=sign*(W/2-2)
+      x-=sign*insets(start,m,true,sign); u+=sign*insets(finish,n,true,-sign)
       path = curve([y,x],[v,u],true)
     } else {
       const sign = Math.sign(v-y)
@@ -89,8 +91,9 @@ export function wire(edge, points, graph, direction) {
   </g>` : ''
   return `<g data-edge="${edge.index}" class="wire">
     <path fill="none" stroke="transparent" stroke-width="18" d="${path}"/>
+    ${themeName()==='glass'&&!edge.dashed?glass(path,'var(--wire)',2.35):''}
     ${themeName()==='neon'?`<path fill="none" stroke="var(--wire)" stroke-width="5" opacity=".52" filter="blur(3px)" d="${path}"/>`:''}
-    <path fill="none" stroke="var(--wire)" stroke-width="1.8" d="${path}" ${edge.dashed?'stroke-dasharray="6 5"':''}
+    <path fill="none" stroke="var(--wire)" stroke-opacity="${themeName()==='glass'&&!edge.dashed?0:1}" stroke-width="1.8" d="${path}" ${edge.dashed?'stroke-dasharray="6 5"':''}
       ${edge.arrow?'marker-end="url(#arrow)"':''} ${edge.back?'marker-start="url(#arrow)"':''}/>
     ${edge.back?'':`<circle cx="${x}" cy="${y}" r="4" fill="var(--card)" stroke="var(--wire)" stroke-width="1.7"/>`}
     ${tagText}</g>`

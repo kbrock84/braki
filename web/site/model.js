@@ -69,7 +69,9 @@ export const basics = ['input','prompt','run','ask','group','note','node','end']
 const names = {input:'Input', prompt:'AI agent', gpt:'Codex', claude:'Claude', grok:'Grok', run:'Script',
   ask:'Decision', group:'Sub-diagram', node:'Step', if:'Condition', db:'Database', api:'API', io:'I/O', ok:'Success', err:'Error'}
 export const title = kind => names[kind] || kind[0]?.toUpperCase() + kind.slice(1)
-export const artwork = node => node.file ? 'group' : node.source.looks.find(w => ['deploy','chat','db','terminal','email','test','ai','doc'].includes(w)) || node.kind
+// A model argument may have the same spelling as a color, icon or shape.
+export const visual = test => (word,index,words) => words[index-1]!=='model' && test(word)
+export const artwork = node => node.file ? 'group' : node.source.looks.find(visual(w => ['deploy','chat','db','terminal','email','test','ai','doc'].includes(w))) || node.kind
 export const subtitle = node => node.file ? 'Embedded diagram' : node.source.details[0] || title(node.kind)
 export const byId = (model, id) => model.nodes.find(n => n.id === id)
 export const replace = (text, [start,end], value) => text.slice(0,start) + value + text.slice(end)
@@ -128,7 +130,7 @@ export function positions(text) {
 }
 export function position(text, nodes, update={}) {
   const hints = {...positions(text), ...update}
-  const kept = nodes.filter(n=>named(n) && hints[n.id]).map(n => {
+  const kept = nodes.filter(n=>named(n) && Object.hasOwn(hints,n.id) && hints[n.id]!=null).map(n => {
     const {x,y} = hints[n.id]
     return `// @position ${n.id} ${Math.round(x)} ${Math.round(y)}`
   })
@@ -176,7 +178,7 @@ export function layout(graph, direction, hints={}) {
   }
   const horizontal = ['Right','Left'].includes(direction)
   const sign = ['Up','Left'].includes(direction) ? -1 : 1
-  const points = {}
+  const points = Object.create(null)
   const rows = new Map()
   for (const node of nodes) {
     const level = rank.get(node.id)
@@ -186,7 +188,7 @@ export function layout(graph, direction, hints={}) {
   for (const [level,row] of rows) row.forEach((id,i)=>{
     const across = (i-(row.length-1)/2) * (horizontal ? H+70 : W+78)
     const down = level * (horizontal ? W+105 : H+90) * sign
-    points[id] = hints[id] || (horizontal ? {x:down,y:across} : {x:across,y:down})
+    points[id] = Object.hasOwn(hints,id) ? hints[id] : (horizontal ? {x:down,y:across} : {x:across,y:down})
   })
   return points
 }

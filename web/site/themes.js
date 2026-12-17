@@ -1,17 +1,18 @@
 import { esc } from './ui.js'
-import { artwork, subtitle } from './model.js'
+import { artwork, subtitle, visual } from './model.js'
 import { colorOf } from './color.js'
+import { glass, clips } from './glass.js'
 
 export const themes = {
   modern:['Modern','#fafaff','#7660ee'],
-  flow:['Flowchart','#f5fafd','#2689c6'],
   blueprint:['Blueprint','#15448e','#9ad9ff'],
   terminal:['Terminal','#071810','#4be790'],
   neon:['Neon','#1b0e31','#f856e0'],
+  glass:['Neon glass','#090911','#74fff9'],
   pixel:['Pixel art','#fff4e4','#ff7437']
 }
 export const themeName = () => globalThis.document?.documentElement.dataset.style || 'modern'
-export const technical = () => ['blueprint','terminal','neon'].includes(themeName())
+export const technical = () => ['blueprint','terminal','neon','glass'].includes(themeName())
 const drawings = {
   input:'M5 3h10l4 4v14H5zM14 3v6h5M9 13h6M9 17h4',
   run:'M3 4h18v16H3zM7 9l3 3-3 3m6 0h4',
@@ -31,9 +32,10 @@ const alias={claude:'prompt',gpt:'prompt',grok:'prompt',if:'ask',ok:'end',io:'in
 const hues={input:'#ffad4c',prompt:'#bf88ff',run:'#59bfff',ask:'#ffe568',group:'#37fdd5',
   deploy:'#46fc98',chat:'#ff6eac',note:'#ffe568',end:'#46fc98',node:'#6fdbff',
   app:'#cf89ff',api:'#68bfff',queue:'#ffae5e',worker:'#5bfcbf',db:'#44ede8'}
-const color = type => themeName()==='neon' ? hues[alias[type]||type]||'#5defff' : 'var(--highlight)'
+const color = type => ['neon','glass'].includes(themeName()) ? hues[alias[type]||type]||'#5defff' : 'var(--highlight)'
 
 function tube(d,ink,width) {
+  if (themeName()==='glass') return glass(d,ink,width)
   const path=(line,opacity,blur=0)=>`<path d="${d}" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="${line}" opacity="${opacity}" ${blur?`filter="blur(${blur}px)"`:''}/>`
   return (themeName()==='neon'?path(width*3.2,.48,2)+path(width*1.8,.25):'')+path(width,1)
 }
@@ -41,27 +43,37 @@ export function symbol(type,size,vector) {
   const d=drawings[alias[type]||type]||vector||drawings.node
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="-4 -4 32 32" aria-hidden="true">${tube(d,color(type),1.65)}</svg>`
 }
-const truncate = (s,max) => esc(s.length>max?s.slice(0,max-1)+'…':s)
+const truncate = (s,max) => esc([...s].length>max?[...s].slice(0,max-1).join('')+'…':s)
 export function technicalCard(n,art) {
   const ink=colorOf(n)||color(artwork(n)), style=themeName()
   if (colorOf(n)) art=art.replaceAll(color(artwork(n)),ink)
-  const neon=style==='neon', terminal=style==='terminal'
+  const neon=style==='neon'||style==='glass', terminal=style==='terminal'
   const border=neon?'M17 1H209Q224 1 224 16V65Q224 80 209 80H17Q2 80 2 65V16Q2 1 17 1Z':
     terminal?'M1 1H224V80H1Z':'M1 1H211L225 15V81H1Z'
   const corners=style==='blueprint'?tube('M-2 9V-2H9M215 83h12V72M206 1v17h19',ink,1.5):''
-  return `<path d="${border}" fill="var(--card)"/>${tube(border,ink,neon?1.5:1.2)}${corners}
+  const outline=style==='glass'?glass(border,ink,4.8,true)+clips():tube(border,ink,neon?1.5:1.2)
+  return `<path d="${border}" fill="var(--card)"/>${outline}${corners}
     <g transform="translate(10 17)">${art}</g>
     <text x="64" y="37" fill="var(--ink)" font-family="${neon?'Segoe UI, sans-serif':'Consolas, monospace'}" font-weight="600" font-size="${n.text.length>15?14:16}">${truncate(n.text,18)}</text>
     <text x="64" y="58" font-size="13" font-family="Consolas, monospace" fill="${ink}">${terminal?'&gt; ':''}${truncate(subtitle(n),17)}${terminal?' _':''}</text>`
 }
 
+export const shapes = {
+  box:'Rectangle',round:'Rounded rectangle',pill:'Terminator',diamond:'Decision',slant:'Input / output',
+  frame:'Subprocess',cylinder:'Database',tube:'Queue',page:'Document',circle:'Circle',
+  hexagon:'Hexagon',octagon:'Octagon',triangle:'Triangle',window:'Window',bubble:'Speech bubble'
+}
+export const isShape = w=>Object.hasOwn(shapes,w)
+export const shaped = n => n.source.looks.some(visual(isShape)) ||
+  globalThis.document?.documentElement.dataset.geometry==='flow' && !['text','note'].includes(n.kind)
+
 export function shape(n) {
-  if (n.kind==='group'||n.file) return 'process'
-  const looks=n.source.looks
-  const override=looks.findLast(l=>['box','round','pill','circle','diamond','hexagon','slant','cylinder','page'].includes(l))
+  const override=n.source.looks.findLast(visual(isShape))
   if (override) return override
+  if (n.kind==='group'||n.file) return 'frame'
   return ({start:'pill',end:'pill',input:'slant',io:'slant',ask:'diamond',if:'diamond',
-    db:'cylinder',doc:'page',file:'page',process:'process',api:'hexagon'})[n.kind] || 'box'
+    db:'cylinder',doc:'page',file:'page',process:'frame',api:'hexagon',queue:'tube',
+    err:'octagon',chat:'bubble',screen:'window',browser:'window'})[n.kind] || 'box'
 }
 
 export function flowCard(n) {
@@ -71,28 +83,42 @@ export function flowCard(n) {
     slant:'M26 2H224L200 80H2Z',
     cylinder:'M11 14C11-2 215-2 215 14V66C215 84 11 84 11 66ZM11 14C11 30 215 30 215 14',
     page:'M3 2H223V69C145 35 90 105 3 69Z',
-    process:'M2 2H224V80H2ZM17 2V80M209 2V80',
-    box:'M2 2H224V80H2Z'
+    frame:'M2 2H224V80H2ZM17 2V80M209 2V80',
+    box:'M2 2H224V80H2Z',
+    pill:'M42 1H184A40 40 0 0 1 184 81H42A40 40 0 0 1 42 1Z',
+    round:'M14 1H212Q224 1 224 13V69Q224 81 212 81H14Q2 81 2 69V13Q2 1 14 1Z',
+    circle:'M113 1a40 40 0 1 1 0 80 40 40 0 1 1 0-80Z',
+    triangle:'M113 1 224 80H2Z',
+    octagon:'M24 2H202L224 24V58L202 80H24L2 58V24Z',
+    tube:'M19 2H207C229 2 229 80 207 80H19C-3 80-3 2 19 2ZM207 2C185 2 185 80 207 80',
+    window:'M2 2H224V80H2ZM2 18H224M11 10h1M19 10h1M27 10h1',
+    bubble:'M16 2H210Q224 2 224 16V55Q224 69 210 69H62L40 81V69H16Q2 69 2 55V16Q2 2 16 2Z'
   }
-  const kind=shape(n), ink=colorOf(n)||n.color||'#3281d3'
-  const outline = d[kind]?`<path d="${d[kind]}"/>`:kind==='circle'?'<circle cx="113" cy="41" r="40"/>':
-    `<rect x="2" y="1" width="222" height="80" rx="${kind==='pill'?40:12}"/>`
-  const max=kind==='circle'?9:kind==='diamond'?17:22
+  const kind=shape(n), ink=colorOf(n)||(technical()?color(artwork(n)):n.color)||'#3281d3'
+  const style=themeName(), path=d[kind], pixel=style==='pixel'
+  const max=kind==='circle'?9:kind==='diamond'||kind==='triangle'?17:21
   const label=n.text||'Untitled'
-  return `<g fill="var(--card)">${outline}</g>
-    <g fill="${ink}" fill-opacity=".105" stroke="${ink}" stroke-width="2" stroke-linejoin="round">${outline}</g>
-    <text x="113" y="${kind==='cylinder'?54:46}" fill="var(--ink)" font-size="${label.length>15?14:16}" font-family="Segoe UI, sans-serif" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`
+  const baseline={cylinder:54,window:55,page:41,bubble:41,triangle:61}[kind]||46
+  const outline=style==='glass'?glass(path,ink,4.6,true):tube(path,ink,pixel?2.6:2)
+  const font=['pixel','blueprint','terminal'].includes(style)?'Consolas, monospace':'Segoe UI, sans-serif'
+  return `${pixel?`<path transform="translate(3 3)" fill="var(--shadow)" d="${path}"/>`:''}
+    <path d="${path}" fill="var(--card)"/>
+    <path d="${path}" fill="${ink}" fill-opacity="${technical()?.05:.13}"/>
+    ${outline}
+    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${label.length>15||kind==='circle'?14:16}" font-family="${font}" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`
 }
 
 // Insets keep incoming and outgoing arrowheads on sloped boundaries.
 export function insets(node,across,flat,sign) {
-  if (themeName()!=='flow') return 0
+  if (!shaped(node)) return 0
   const kind=shape(node)
   if (kind==='diamond') return Math.abs(across)*(flat?111/40:40/111)
   if (kind==='slant' && flat) return 12+sign*across*24/78
   if (kind==='circle') return (flat?111:40)-Math.sqrt(Math.max(0,1600-across*across))
   if (kind==='cylinder') return flat?9:Math.pow(across/102,2)*12
   if (kind==='page' && sign>0 && !flat) return 12
+  if (kind==='bubble' && sign>0 && !flat) return 12
+  if (kind==='triangle') return flat?(39-across)*111/79:sign<0?Math.abs(across)*79/111:1
   if (kind==='hexagon' && flat) return 23*Math.abs(across)/39
   return 0
 }

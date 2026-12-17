@@ -1,7 +1,8 @@
 import { $, button, close, esc, icon } from './ui.js'
-import { byId, connection, expression, label, named, quoted, replace, steps, title } from './model.js'
+import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from './model.js'
 import { sprite } from './art.js'
 import { bindColor, colorPanel, isColor } from './color.js'
+import { shapes, isShape } from './themes.js'
 
 const panel=$('#inspector')
 const field=(caption,name,value,extra='')=>`<label>${caption}<input name="${name}" value="${esc(value)}" ${extra}></label>`
@@ -16,11 +17,14 @@ export function inspectNode(n,model,types,commit,setColor) {
   const insert=chips.map(a=>`<button type="button" data-result="${a.id}">\${${a.id}}</button>`).join('')
   const agent=['prompt','claude','gpt','grok'].includes(kind) && s.step
   const canEdit=s.looks.join(' ').includes('can edit')
-  const looks=s.looks.filter(w=>!isColor(w)).join(' ').replace(/\bcan edit\b/,'').trim()
+  const styled=visual(w=>isColor(w)||isShape(w))
+  const looks=s.looks.filter((w,i)=>!styled(w,i,s.looks)).join(' ').replace(/\bcan edit\b/,'').trim()
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${sprite(n.file?'group':kind)}<h2>${esc(title(n.file?'group':kind))}</h2>${close}</div>
     <div class="ref">${named(n)?`{${id}}`:'Unnamed block'}</div>
-    ${colorPanel(n)}
+    ${colorPanel(n,model.nodes)}
+    <label>Shape<select id="shape"><option value="">Automatic</option>${Object.entries(shapes).map(([value,name])=>
+      `<option value="${value}" ${s.looks.findLast(visual(isShape))===value?'selected':''}>${name}</option>`).join('')}</select></label>
     ${group||n.file?button('open','layers','Open sub-diagram','border wide'):''}
     <form>
       ${kind==='note' || kind==='text' ? `<label>Text<textarea name="label" rows="4">${esc(s.label)}</textarea></label>` : field('Label','label',s.label,'required')}
@@ -33,13 +37,15 @@ export function inspectNode(n,model,types,commit,setColor) {
       ${end}
     </form>
     <div class="stack">${button('link','connect','Connect to…')}${button('locate','code','Find in code')}</div>`
-  bindColor(panel,n,value=>{
-    const next=setColor(n,value)
+  function look(value,shape=false) {
+    const next=setColor(n,value,shape)
     if (!next) return false
     Object.assign(s,next.source)
     n.color=next.color
     return true
-  })
+  }
+  bindColor(panel,n,look)
+  panel.querySelector('#shape').onchange=e=>look(e.target.value,true)
   const form=panel.querySelector('form')
   form.onclick=event=>{
     const key=event.target.dataset.result
@@ -60,7 +66,8 @@ export function inspectNode(n,model,types,commit,setColor) {
       })
     }
     const options=data.looks.trim().split(/[\s,]+/).filter(Boolean)
-    if (!options.some(isColor)) options.push(...s.looks.filter(isColor))
+    if (!options.some(visual(isColor))) options.push(...s.looks.filter(visual(isColor)))
+    if (!options.some(visual(isShape))) options.push(...s.looks.filter(visual(isShape)))
     if (data.write) options.push('can','edit')
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'
     const nextKind=data.kind||kind

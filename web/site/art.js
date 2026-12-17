@@ -1,5 +1,5 @@
 import { illustration, registerVectors } from './modern.js'
-import { symbol, technical, themeName } from './themes.js'
+import { symbol, technical } from './themes.js'
 const vectors = new Map()
 // Each sprite is drawn on a 24 px grid. The same vectors are included in canvas exports.
 const ink = '#292735', white = '#fffef3'
@@ -70,7 +70,7 @@ export function registerIcons(icons) {
 }
 export function pixels() { return globalThis.document?.documentElement.dataset.style === 'pixel' }
 export function sprite(type, size = 32) {
-  if (technical() || themeName()==='flow') return symbol(type,size,vectors.get(type))
+  if (technical()) return symbol(type,size,vectors.get(type))
   if (!pixels()) return illustration(type,size)
   const drawing = sprites[alias[type] || type] || sprites.node
   return `<svg class="pixel" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" shape-rendering="crispEdges">${drawing}</svg>`
