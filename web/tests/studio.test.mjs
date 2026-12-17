@@ -6,6 +6,7 @@ import { annotate, studio, scene, reachable, nearestAnchor, edgeKeys, removeHint
 import { buildMap, readFolder, parseDiff, impact, example } from '../site/codebase.js'
 import { highlight } from '../site/highlight.js'
 import { artworkFile, wire } from '../site/drawing.js'
+import { fileView, fileSize } from '../site/file-map.js'
 
 const inspect=await compiler(await readFile(new URL('../dist/braki.wasm',import.meta.url)))
 function parse(source){
@@ -163,7 +164,8 @@ test('annotations round-trip through the compiler and stay separate from executa
   const model=parse(text),graph=scene(model,null,text,{open:new Set(model.nodes.map(n=>n.id))})
   graph.impact=impact(model,graph.data)
   const svg=artworkFile(graph,graph.points,model.direction,{getPropertyValue:()=>'#cccccc'})
-  assert.match(svg,/✓ Modified/)
+  assert.match(svg,/Modified/)
+  assert.match(svg,/M194 37l4 4 8-9/)
   assert.match(svg,/Potential · 1/)
   assert.match(svg,/&lt;\/textarea&gt;/)
   assert.doesNotMatch(svg,/<\/textarea>|undefined|NaN/)
@@ -172,4 +174,47 @@ test('annotations round-trip through the compiler and stay separate from executa
   assert.match(html,/class="ref">approve:<\/span><span class="outcome">yes/)
   assert.match(html,/class="bracket0"/)
   assert.doesNotMatch(html,/<img>|<script>/)
+})
+
+test('busy maps start in a compact overview and keep every link available on demand',()=>{
+  const files=new Map(Array.from({length:18},(_,i)=>['part'+i+'.ts',i?"import './part0'":'']))
+  const source=buildMap(files)
+  const model=parse(source)
+  const graph=scene(model,null,source,{size:()=>fileSize})
+  graph.impact=impact(model,graph.data)
+  fileView(graph,model)
+  assert.equal(graph.edges.length,0)
+  assert.equal(graph.linkCount,17)
+  assert.equal(graph.columns.reduce((sum,c)=>sum+c.count,0),18)
+  const svg=artworkFile(graph,graph.points,model.direction,{getPropertyValue:()=>'#646464'})
+  assert.match(svg,/Entry points/)
+  assert.doesNotMatch(svg,/Step|undefined|NaN|data-edge=/)
+  const all=scene(model,null,source,{size:()=>fileSize})
+  all.impact=graph.impact
+  fileView(all,model,{all:true})
+  assert.equal(all.edges.length,17)
+  assert.equal(model.edges.length,17)
+})
+
+test('file focus includes direct neighbors from sibling packages with the original edge indices',()=>{
+  const source=example(true),model=parse(source)
+  const graph=scene(model,model.nodes.find(n=>n.text==='render').id,source,{size:()=>fileSize})
+  graph.impact=impact(model,graph.data)
+  const id=model.nodes.find(n=>n.text==='thumb.ts').id
+  const local=JSON.stringify(graph.local)
+  fileView(graph,model,{focus:id})
+  assert.equal(graph.pivot,id)
+  assert.equal(graph.frames.length,0)
+  assert.deepEqual(graph.columns.map(c=>c.count),[3,1,1])
+  assert.equal(graph.nodes.length,5)
+  assert.ok(graph.nodes.some(n=>n.text==='thumb.test.ts'))
+  for(const e of graph.edges){
+    assert.ok(e.a===id||e.b===id)
+    assert.equal(model.edges[e.index].from,e.a)
+    assert.ok(graph.points[e.a].x<graph.points[e.b].x)
+  }
+  assert.equal(JSON.stringify(graph.local),local)
+  const svg=artworkFile(graph,graph.points,model.direction,{getPropertyValue:()=>'#646464'})
+  assert.match(svg,/Imported by/)
+  assert.doesNotMatch(svg,/undefined|NaN/)
 })

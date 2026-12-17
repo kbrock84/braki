@@ -36,6 +36,9 @@ To start from an existing flow, select a block and choose **Upstream** or **Down
   'Codebase maps': `## Map a local folder
 Open **Codebase map** in the sidebar. Choose a folder or try the example. Each folder is a sub-diagram. Expand a folder to see its files alongside neighboring services or double-click to focus on it. Search the canvas by path. A bundled arrow between folders represents one or more imports. Click it to see the files on both ends.
 
+## Read a busy folder
+Dense maps start with an overview. A folder of files is grouped by change status in reviews or by dependency role in codebase maps. Select a file to isolate its direct connections, including files in sibling packages. Incoming arrows show its importers and outgoing arrows show what it imports. Choose **Overview** or press Esc to return. Choose **All links** to see every connection and position cards freely.
+
 Arrows run from importer to dependency. Select a file to see its direct imports and importers, including files outside the open folder. Use the two trace buttons to follow transitive paths. Cycles are visited once.
 
 ## Coverage

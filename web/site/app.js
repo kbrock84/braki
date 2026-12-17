@@ -20,8 +20,9 @@ const compact=matchMedia('(max-width: 980px)')
 const small=()=>compact.matches
 compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', disk=[], file, model, scope=null, selected, edge, code=false
+let allLinks=false,focusFile=null
 let focusChanges=true,trace=null,placement, saveTimer, lastInput=0, polling=false, running=false, online=false
-const board=canvas({select,focusChanges:()=>focusChanges,trace:traceOf,redock,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
+const board=canvas({select,fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
   refresh:()=>render(),position:points=>change(position(file.source,model.nodes,points))})
 const files=()=>[...browser.files,...disk]
 const workspace=()=>file.disk ? disk : browser.files
@@ -130,6 +131,8 @@ function setFile(f) {
   if (file?.pending) deselect()
   if (file) saveNow(file)
   focusChanges=true
+  allLinks=false
+  focusFile=null
   trace=null
   file=f; scope=null; lastInput=0
   if (!file.disk) remember('diagram',file.name)
@@ -140,6 +143,8 @@ function setFile(f) {
   if (small()) sidebar.hidden=true
 }
 function navigate(id) {
+  focusFile=null
+  allLinks=false
   deselect()
   scope=id
   board.setTool('select')
@@ -278,6 +283,12 @@ function select(id,{focus=false,pointer=false}={}) {
   deselect()
   selected=byId(model,id)
   if (!selected) return
+  const graph=board.graph
+  if(!allLinks&&graph.data.map&&graph.data.paths?.[id]&&!traceOf(graph.data)&&(graph.dense||graph.pivot)){
+    focusFile=id
+    board.draw(model,scope,file.source,true)
+    context()
+  }
   if (small()) sidebar.hidden=true
   const card=$$('.card,.frame').find(el=>el.dataset.id===id)
   card?.classList.add('selected')
@@ -308,7 +319,7 @@ function selectEdge(index) {
   }
   const key=edgeKeys(model)[index]
   inspectEdge(edge,model,applyPanel,key,board.graph.data.wires[key])
-  if(shown?.a===edge.from&&shown.b===edge.to)board.handles(index)
+  if(!board.graph.pivot&&shown?.a===edge.from&&shown.b===edge.to)board.handles(index)
   const story=traceOf(board.graph.data)
   if(story&&typeof trace==='string'){
     inspector.querySelector('.heading').insertAdjacentHTML('afterend',button('traceEdge','connect',story.edges.includes(key)?'Remove from trace':'Add to trace','wide border'))
@@ -674,15 +685,25 @@ function redock(index,end,target,at){
 function traceOf(data){
   return typeof trace==='string'?data.stories.find(s=>s.name===trace):trace
 }
+function mapMode(all){
+  allLinks=all
+  focusFile=null
+  deselect()
+  render(true)
+}
 function context(){
   const g=board.graph,active=traceOf(g.data)
   const count=[...g.impact.affected.values()].filter(info=>!info.depth).length
   const possible=g.impact.affected.size-count
   const filter=count&&!scope?button('filterChanges','layers',g.focused?'Full map':'Impact only','bar'):''
-  $('#context').innerHTML=filter+(count?button('guide','book','Review · '+count+' changed · '+possible+' potential','bar'):'')+
+  const mode=g.data.map&&!active&&(g.dense||g.pivot)?
+    (g.pivot||allLinks?button('overview','grid','Overview','bar'):'')+
+    (!allLinks?button('allLinks','connect','All links · '+g.linkCount,'bar'):''):''
+  $('#context').innerHTML=mode+filter+(count?button('guide','book','Review · '+count+' changed · '+possible+' potential','bar'):'')+
     (active?`<button class="bar activeTrace" data-action="clearTrace" style="--trace:${active.color}">${icon('close',14)} ${esc(active.name)} · ${active.edges.length}</button>`:'')
 }
 function showTrace(value){
+  focusFile=null
   trace=value
   deselect()
   render()
@@ -734,6 +755,7 @@ function traceEdge(){
 }
 
 const actions={
+  overview:()=>mapMode(false),allLinks:()=>mapMode(true),
   filterChanges:()=>{focusChanges=!focusChanges;deselect();render(true)},
   service,trace:traces,traceEdge,clearTrace:()=>showTrace(null),
   upstream:()=>follow(true),downstream:()=>follow(false),
@@ -758,6 +780,7 @@ const actions={
   copy:async()=>{await navigator.clipboard.writeText(file.source);toast('Source copied')},
   undo:()=>historyMove('undo','redo'),redo:()=>historyMove('redo','undo'),
   root:()=>navigate(null),arrange:()=>{
+    if(board.graph.columns?.length)return board.fit()
     const clear=Object.fromEntries(Object.keys(board.graph.local).map(id=>[id,null]))
     change(position(file.source,model.nodes,clear),true)
     board.fit()
@@ -767,7 +790,7 @@ const actions={
   fit:board.fit,in:()=>board.zoom(1.18),out:()=>board.zoom(1/1.18),actual:()=>board.zoom(0),
   docs:()=>docs(),storageDocs:()=>docs('Storage and agents'),runDocs:()=>docs('Running workflows'),
   connect:connectionDialog,disconnect,toDisk,saveRun:async()=>{await toDisk();if(!file.error)run()},
-  run,launch,close:()=>deselect(),open:()=>openNode(selected.id),remove,
+  run,launch,close:()=>board.graph.pivot?mapMode(false):deselect(),open:()=>openNode(selected.id),remove,
   locate:()=>locate((selected||edge)?.source.line),
   link:()=>{board.setTool('link',selected.id);deselect()},
   issues:()=>goIssue(Math.max(0,model.issues.findIndex(d=>d.error))),
@@ -804,9 +827,10 @@ window.addEventListener('keydown',e=>{
   if (key==='escape') {
     if (!$('#menu').hidden) {
       $('#menu').hidden=true
-      style(recall('style')||'modern',true)
+      style(recall('style')||'studio',true)
     }
     else if (small() && !sidebar.hidden && !code) sidebar.hidden=true
+    else if(board.graph.pivot)mapMode(false)
     else if (!inspector.hidden) deselect()
     else if (code) toggleCode(false)
     else if (scope && $('#board').dataset.tool==='select') navigate(byId(model,scope).group)

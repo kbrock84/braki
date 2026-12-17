@@ -1,9 +1,10 @@
+import { fileNode, fileCard, headingSVG, mapBounds } from './file-map.js'
 import { sprite, pixels } from './art.js'
 import { artwork, subtitle, W, H } from './model.js'
 import { esc } from './ui.js'
 import { flowCard, insets, technical, technicalCard, themeName, shaped, shape } from './themes.js'
 import { colorOf } from './color.js'
-import { anchor, extent, hex } from './studio.js'
+import { anchor, hex } from './studio.js'
 import { glass } from './glass.js'
 
 const tones = { input:'#ff9252', run:'#629df5', group:'#35bda9', ask:'#efbc3a', prompt:'#aa82ee',
@@ -15,7 +16,8 @@ export function size(node){
   return node.kind==='group'?{w:208,h:60}:{w:178,h:44}
 }
 
-export function block(node) {
+export function block(node,graph) {
+  if(fileNode(node,graph?.data))return fileCard(node,graph)
   const type = artwork(node), sub = node.kind === 'group' || node.file
   const accent=colorOf(node)
   const name = node.text || 'Untitled'
@@ -179,7 +181,7 @@ export function reviewBadge(graph,id){
 
 export function artworkFile(graph,points,direction,css) {
   points=Object.fromEntries(Object.entries(points).map(([id,p])=>[id,{w:W,h:H,...p}]))
-  const box=extent(points)
+  const box=mapBounds(graph,points)
   const frames=(graph.frames||[]).map(n=>{
     const {x,y,w,h}=points[n.id]
     const ink=colorOf(n)||'var(--accent)'
@@ -187,8 +189,10 @@ export function artworkFile(graph,points,direction,css) {
     <text x="${x+16}" y="${y+25}" font-family="sans-serif" font-size="13" fill="var(--ink)">${esc(n.text)}</text>`
   }).join('')
   const view=`${box.x-64} ${box.y-50} ${box.w+128} ${box.h+100}`
-  const cards = graph.nodes.map(n=>`<g transform="translate(${points[n.id].x} ${points[n.id].y})">${block(n)}</g>`).join('')
-  const badges=[...graph.frames||[],...graph.nodes].map(n=>{
+  const cards = graph.nodes.map(n=>`<g transform="translate(${points[n.id].x} ${points[n.id].y})">${block(n,graph)}</g>`).join('')
+  const headings=(graph.columns||[]).map(headingSVG).join('')
+  const badges=[...(graph.frames||[]),...graph.nodes].map(n=>{
+    if(fileNode(n,graph.data))return ''
     const badge=reviewBadge(graph,n.id)
     if(!badge)return ''
     const {x,y}=points[n.id]
@@ -200,7 +204,7 @@ export function artworkFile(graph,points,direction,css) {
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${box.w+128}" height="${box.h+100}" viewBox="${view}">
     <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--dot)"/></pattern></defs>
     <g transform="translate(${box.x-64} ${box.y-50})"><rect width="100%" height="100%" fill="var(--board)"/><rect width="100%" height="100%" fill="url(#dots)"/></g>
-    ${frames}${wires(graph,points,direction)}${cards}${badges}</svg>`
+    ${headings}${frames}${wires(graph,points,direction)}${cards}${badges}</svg>`
   return svg.replace(/var\((--\w+)\)/g,(_,name)=>css.getPropertyValue(name).trim())
 }
 

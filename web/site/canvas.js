@@ -1,3 +1,4 @@
+import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.js'
 import { $, $$, esc, toast, button, icon } from './ui.js'
 import { pixels } from './art.js'
 import { named, revealOffset } from './model.js'
@@ -40,9 +41,10 @@ export function canvas(actions) {
   function fit() {
     autoFit=true
     if (!graph || !board.clientWidth) return
-    const b=extent(points)
-    scale=Math.min(1,(board.clientWidth-55)/b.w,Math.max(100,board.clientHeight-155)/b.h)
-    focus(point(b.x+b.w/2,b.y+b.h/2+7))
+    const b=mapBounds(graph,points)
+    const extra=graph.columns?.length?55:0
+    scale=Math.min(1,(board.clientWidth-55)/b.w,Math.max(100,board.clientHeight-155-extra)/b.h)
+    focus(point(b.x+b.w/2,b.y+b.h/2+7-extra/(2*scale)))
   }
   function zoom(value,at=center()) {
     autoFit=false
@@ -75,7 +77,8 @@ export function canvas(actions) {
     const focused=!scope&&review.affected.size>0&&actions.focusChanges()
     const include=focused?new Set([...review.affected.keys(),...review.counts.keys()]):null
     const trace=actions.trace(data)
-    graph=scene(model,scope,source,{data,size,trace,include})
+    const measure=n=>fileNode(n,data)?fileSize:size(n)
+    graph=scene(model,scope,source,{data,size:measure,trace,include})
     graph.impact=review
     graph.focused=focused
     if(review.affected.size&&!trace){
@@ -86,6 +89,10 @@ export function canvas(actions) {
         if(targets.length)edge.trace=targets.some(e=>!review.affected.get(e.to).depth)?'var(--highlight)':'#ce8e3d'
       }
     }
+    fileView(graph,model,{...actions.fileView(),trace})
+    board.classList.toggle('mapping',!!data.map)
+    board.classList.toggle('reading',!!graph.columns?.length)
+    $('[data-action=arrange]').hidden=!!graph.columns?.length
     points=graph.points
     direction=model.direction
     const style=n=>{
@@ -93,6 +100,7 @@ export function canvas(actions) {
       return 'left:'+p.x+'px;top:'+p.y+'px;width:'+p.w+'px;height:'+p.h+'px;--tone:'+(colorOf(n)||'var(--accent)')
     }
     const badge=n=>{
+      if(fileNode(n,data))return ''
       const tag=reviewBadge(graph,n.id)
       return tag?`<span class="badge status ${tag.status}">${esc(tag.text)}</span>`:''
     }
@@ -103,11 +111,13 @@ export function canvas(actions) {
         <button data-inside="${esc(n.id)}" title="Add inside ${esc(n.text)}">${icon('plus',15)}</button>
         <button data-open="${esc(n.id)}" title="Open sub-diagram">${icon('open',15)}</button>
       </div>${badge(n)}</div>`).join('')
+    if(graph.columns?.length)$('#frames').insertAdjacentHTML('beforeend',
+      '<svg class="columns" width="1" height="1" overflow="visible">'+graph.columns.map(headingSVG).join('')+'</svg>')
     $('#cards').innerHTML=graph.nodes.map(n=>{
       const p=points[n.id]
       return `<div class="card" data-id="${esc(n.id)}" style="${style(n)}">
         <button class="face" aria-label="${esc(n.text)}" title="${esc(n.text)}${n.kind==='group'||n.file?' · Double-click to open':''}">
-          <svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(n)}</svg>
+          <svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(n,graph)}</svg>
         </button>
         ${n.kind==='group'&&named(n)?toggle(n,false):''}${badge(n)}
         <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
@@ -159,7 +169,7 @@ export function canvas(actions) {
       gesture={pinch:distance(...touches.values()),scale}
       return
     }
-    const move=el && !pan && !linking
+    const move=el && !pan && !linking && !graph.columns?.length
     const end=e.target.dataset.end
     const moving=[]
     if(move)for(const child of $$('#world [data-id]')){
@@ -255,7 +265,8 @@ export function canvas(actions) {
         setTool('select')
       } else {
         setTool('select')
-        actions.deselect()
+        if(graph.pivot)actions.overview()
+        else actions.deselect()
       }
     }
   }

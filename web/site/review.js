@@ -115,7 +115,7 @@ export function relations(graph,model,node,apply){
     ${Array.isArray(info.hunks)?'<small>'+info.hunks.filter(Array.isArray).map(([a,b])=>'L'+Number(a)+' → L'+Number(b)).join(' · ')+'</small>':''}`
   panel.querySelector('.heading').insertAdjacentHTML('afterend',`<section class="relations">
     ${isMap?'<strong>'+esc(pathOf(graph,id))+'</strong>':''}${detail}
-    ${isMap?`<textarea id="annotation" rows="2" maxlength="2000" aria-label="Review note" placeholder="Add a review note…">${esc(note(graph,id))}</textarea>
+    ${isMap?`<textarea id="annotation" rows="${note(graph,id)?4:2}" maxlength="2000" aria-label="Review note" placeholder="Add a review note…">${esc(note(graph,id))}</textarea>
       ${info?.depth===0?`<label class="check"><input id="reviewed" type="checkbox" ${reviewed(graph,id)?'checked':''}> Reviewed</label>`:''}
       <button id="saveNote" class="wide border">Save note${info?.depth===0?' & status':''}</button>
       ${info&&next?jumpButton(graph,next[0],'Next unreviewed · '+pathOf(graph,next[0])):''}`:''}

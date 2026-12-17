@@ -2,6 +2,25 @@
   --header:48px;--side:210px;--accent:#415ddc;--highlight:#344fcd;--chosen:#e9efff;
   --board:#f6f8fc;--wire:#8491ab;--ink:#1a263e;--line:#cbd4e4;--dot:#d4dceb;
 }
+/* In a map, fine grid lines and full-strength outlines compete with imports. */
+:root[data-style] #board.mapping {
+  background-image:radial-gradient(circle,color-mix(in srgb,var(--dot) 68%,transparent) .85px,transparent 1px);
+}
+:root[data-style=terminal] #board.mapping::after {display:none}
+#board.mapping .face {filter:none;border-radius:7px}
+#board.reading .face {cursor:pointer}
+#board.reading .port {display:none}
+#board.reading .face:hover {outline:1px solid var(--accent)}
+#board.reading .card.selected .face {outline:none}
+#board.reading #map {display:none}
+.columns {position:absolute;pointer-events:none}
+#board.mapping #trail {align-items:start;gap:7px}
+#board.mapping #context {gap:6px}
+#board.mapping #crumbs:empty {display:none}
+#board.mapping #context button {font-size:12px}
+@container (max-width:740px) {
+  #board.mapping #trail {max-height:72px;overflow:auto}
+}
 :root[data-style=studio][data-theme=dark] {
   --board:#10141e;--dot:#293044;--bg:#171d29;--soft:#222a3a;--card:#202938;
   --accent:#87a4ff;--highlight:#a1bbff;--chosen:#243456;--ink:#edf2fe;
