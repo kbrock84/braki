@@ -335,7 +335,7 @@ tr:first-child {background:var(--soft);font-weight:600}
 }
 :root:is([data-style=terminal],[data-style=neon],[data-style=blueprint]) button.primary:hover {filter:brightness(1.14)}
 .face>svg {overflow:visible}
-:root[data-style=flow] .face {filter:none}
+:root[data-geometry=flow] .face {filter:none}
 :root[data-style=glass][data-theme] {
   color-scheme:dark;
   --bg:#11121d;--card:#12131e;--board:#080911;--dot:#1e202f;
@@ -355,3 +355,11 @@ tr:first-child {background:var(--soft);font-weight:600}
 :root[data-style=glass] .wordmark {filter:drop-shadow(0 0 6px #72fff872)}
 :root[data-style=glass] button.primary {background:#78fff6;color:#09122a;border-color:#c8ffff;box-shadow:0 0 16px #38ffe33d}
 :root[data-style=glass] .face {filter:none}
+#menu {max-height:calc(100dvh - var(--header) - 10px);overflow:auto}
+:root:is([data-style=terminal],[data-style=neon],[data-style=blueprint],[data-style=glass])[data-theme=light] :is(header,#sidebar,#menu,dialog,#inspector,#code) {
+  color-scheme:light;
+  --bg:#fff; --card:#fff; --soft:#f2f4f9;--chosen:#eef1ff;--line:#dddfea;
+  --ink:#212435;--highlight:#5647c7;--accent:#5647c7;--sub:#666d7e;--border:#e2e6f0;--edge:#d3d6e0;
+  background-color:var(--bg);color:var(--ink)
+}
+:root:is([data-style=terminal],[data-style=neon],[data-style=blueprint],[data-style=glass])[data-theme=light] button.primary {color:white;background:#5647c7}

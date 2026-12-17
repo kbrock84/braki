@@ -1,4 +1,4 @@
-import { replace } from './model.js'
+import { replace, visual } from './model.js'
 import { esc,icon } from './ui.js'
 
 // These are the language's named colors. "Auto" inherits the block type.
@@ -8,19 +8,20 @@ export const palette={
 }
 export const isColor = word => Object.hasOwn(palette,word)||/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(word)
 export function colorOf(node) {
-  const value=node.source.looks.findLast(isColor)
+  const value=node.source.looks.findLast(visual(isColor))
   if (!value) return null
   return palette[value]|| (value.length===4?'#'+[...value.slice(1)].map(c=>c+c).join(''):value).toLowerCase()
 }
 
 // Edit only the final look list. Quoted commands and labels can contain
 // parentheses, braces, color names, and references of their own.
-export function recolor(text,node,color) {
+export function restyle(text,node,value,matches) {
   const {range:[start,end],labelRange,looks}=node.source
   const tail=node.kind==='group'?text.indexOf('{',labelRange[1]):end
   const section=text.slice(start,tail).trimEnd()
-  const words=looks.filter(w=>!isColor(w))
-  if (color) words.push(color)
+  const replaceWord=visual(matches)
+  const words=looks.filter((w,i)=>!replaceWord(w,i,looks))
+  if (value) words.push(value)
   const style=words.length?'('+words.join(' ')+')':''
   const at=section.endsWith(')')&&(looks.length || section.endsWith('()'))?section.lastIndexOf('('):section.length
   return replace(text,[start+at,start+section.length],style)

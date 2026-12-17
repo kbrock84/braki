@@ -6,8 +6,8 @@ import { canvas } from './canvas.js'
 import { inspectNode, inspectEdge } from './inspect.js'
 import { openDrafts, draft, bridge, fileName, unique, save } from './storage.js'
 import { docs, keys } from './docs.js'
-import { themes, themeName } from './themes.js'
-import { recolor } from './color.js'
+import { themes, themeName, isShape, technical } from './themes.js'
+import { restyle, isColor } from './color.js'
 
 decorate()
 const dialog=$('#modal'), editor=$('#source'), sidebar=$('#sidebar'), inspector=$('#inspector')
@@ -24,19 +24,29 @@ const sourceMap=f=>Object.fromEntries((f.disk?disk:browser.files).map(d=>[d.name
 const inspect=text=>compile(file.name,text,{...sourceMap(file),[file.name]:text})
 function remember(key,value) {try {localStorage.setItem(key,value)} catch {}}
 function recall(key) {try {return localStorage.getItem(key)} catch {}}
-function theme(dark) {
+function theme(dark,save=true) {
   document.documentElement.dataset.theme=dark?'dark':'light'
   $('[data-action="theme"]').innerHTML=icon(dark?'sun':'moon')
-  remember('theme',dark?'dark':'light')
+  if(save) remember(technical()?'technical-mode':'theme',dark?'dark':'light')
 }
-theme(recall('theme')==='dark' || (!recall('theme') && matchMedia('(prefers-color-scheme:dark)').matches))
 document.documentElement.dataset.style=Object.hasOwn(themes,recall('style'))?recall('style'):'modern'
+document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
+function restoreMode() {
+  theme(technical()?recall('technical-mode')!=='light':
+    recall('theme')==='dark' || (!recall('theme') && matchMedia('(prefers-color-scheme:dark)').matches),false)
+}
+restoreMode()
+function geometry(kind) {
+  document.documentElement.dataset.geometry=kind
+  remember('geometry',kind)
+  if(model.valid) board.draw(model,scope,file.source,false)
+}
 function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
+  restoreMode()
   library()
-  deselect()
-  render()
+  if(model.valid) board.draw(model,scope,file.source,false)
 }
 function appearance(el) {
   const current=themeName()
@@ -45,7 +55,10 @@ function appearance(el) {
      <svg width="27" height="21" viewBox="0 0 27 21"><rect x=".5" y=".5" width="26" height="20" rx="5" fill="${bg}" stroke="var(--border)"/>
      <path d="M5 7h8v7h9" fill="none" stroke="${fg}" stroke-width="1.5"/><g fill="${fg}"><circle cx="6" cy="7" r="3"/><circle cx="21" cy="14" r="3"/></g></svg>
      ${name} ${key===current?icon('check',15):''}</button>`).join('')
-  menu(el, '<small>Diagram style</small>'+items+'<small>Color mode</small>'+button('light','sun','Light')+button('dark','moon','Dark'))
+  const flow=document.documentElement.dataset.geometry==='flow'
+  menu(el, '<small>Shapes</small>'+button('cards','box','Cards',flow?'':'chosen')+
+    button('flow','flow','Flowchart',flow?'chosen':'')+'<small>Theme</small>'+items+
+    '<small>Color mode</small>'+button('light','sun','Light')+button('dark','moon','Dark'))
   for (const choice of $$('[data-style-choice]')) {
     choice.onpointerenter=e=>{if(e.pointerType==='mouse') style(choice.dataset.styleChoice,true)}
     choice.onpointerleave=()=>{if (!$('#menu').hidden) style(current,true)}
@@ -204,8 +217,8 @@ function select(id,focus=false) {
   card?.classList.add('selected')
   // Keep the second click on the block, even at the edge of the canvas.
   inspector.classList.toggle('left',card?.getBoundingClientRect().right>innerWidth-320)
-  inspectNode(selected,model,types,commit,(node,value)=>{
-    const next=recolor(file.source,node,value)
+  inspectNode(selected,model,types,commit,(node,value,shape)=>{
+    const next=restyle(file.source,node,value,shape?isShape:isColor)
     const check=inspect(next)
     if (!check.valid) return toast(check.issues.find(d=>d.error).message)
     change(next,false,false,true)
@@ -495,7 +508,7 @@ function preview() {
 }
 
 const actions={
-  appearance,light:()=>theme(false),dark:()=>theme(true),
+  appearance,cards:()=>geometry('cards'),flow:()=>geometry('flow'),light:()=>theme(false),dark:()=>theme(true),
   sidebar:()=>sidebar.hidden=!sidebar.hidden,
   canvas:()=>toggleCode(false),code:()=>toggleCode(true),
   theme:()=>theme(document.documentElement.dataset.theme!=='dark'),

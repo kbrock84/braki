@@ -59,7 +59,9 @@ export function menu(anchor, html) {
   el.hidden = false
   const r = anchor.getBoundingClientRect()
   el.style.left = Math.max(6, Math.min(r.left, innerWidth-el.offsetWidth-10))+'px'
-  el.style.top = (r.bottom+el.offsetHeight+8 > innerHeight ? r.top-el.offsetHeight-5 : r.bottom+6)+'px'
+  const bottom = innerHeight-el.offsetHeight-6
+  const top = r.bottom+6>bottom && r.top>el.offsetHeight+10 ? r.top-el.offsetHeight-5 : r.bottom+6
+  el.style.top = Math.max(6,Math.min(top,bottom))+'px'
 }
 export function download(name, content, type) {
   const a = document.createElement('a')
