@@ -9,6 +9,7 @@ const target = process.env.CARGO_TARGET_DIR || 'target'
 cpSync('web/site', 'web/dist', { recursive: true })
 cpSync(`${target}/wasm32-unknown-unknown/release/braki.wasm`, 'web/dist/braki.wasm')
 cpSync('docs/guide.md', 'web/dist/guide.md')
+cpSync('docs/architecture-prompt.txt', 'web/dist/architecture-prompt.txt')
 writeFileSync('web/dist/CNAME', 'braki.dev\n')
 
 if (process.argv.includes('--serve')) {

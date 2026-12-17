@@ -2,6 +2,34 @@
   --header:48px;--side:210px;--accent:#415ddc;--highlight:#344fcd;--chosen:#e9efff;
   --board:#f6f8fc;--wire:#8491ab;--ink:#1a263e;--line:#cbd4e4;--dot:#d4dceb;
 }
+.architectureDialog {width:min(568px,94vw);overflow-wrap:anywhere}
+.architectureDialog h2 {display:flex;align-items:center;gap:8px;margin:20px 0 8px;font-size:15px}
+.architectureDialog p,.architectureDialog li {font-size:14px;line-height:1.55}
+.architectureDialog small,.evidence small {display:block;color:var(--sub);font-size:12px;line-height:1.5}
+.archCommand,.archActions,.archAlternative,.systemRow {display:flex;gap:10px;align-items:center}
+.archCommand,.archAlternative {justify-content:space-between}
+.archCommand {background:var(--soft);padding:6px 10px;border:1px solid var(--border);border-radius:7px}
+.archCommand code {color:var(--highlight);font:13px var(--mono)}
+.archCommand button {height:28px;padding:0 6px}
+.archActions {flex-wrap:wrap;margin:14px 0}
+.archActions button,.archAlternative button {height:auto;min-height:32px;white-space:normal}
+.quickFlow i,.archActions i {border-radius:50%;width:8px;height:8px}
+.archPrompt {margin:17px 0;font-size:13px}
+.archPrompt summary {cursor:pointer;color:var(--highlight)}
+.archPrompt a {margin-left:10px;color:var(--highlight)}
+.archAlternative {border-top:1px solid var(--border);padding-top:14px;font-size:14px}
+.systemRow {width:100%;height:auto;text-align:left;white-space:normal;padding:10px 5px;border-top:1px solid var(--border);border-radius:0}
+.systemRow span {flex:1;font-size:13px}
+.systemRow small {margin-top:3px}
+.evidence {border-left:2px solid var(--accent);padding:8px 10px;background:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.evidence p {line-height:1.45;margin:5px 0}
+.evidence code {display:block;white-space:normal;font:11px/1.5 var(--mono);padding:0}
+.evidence small {margin-top:5px}
+#context .quickFlow {max-width:190px;white-space:nowrap;overflow:hidden}
+#context .quickFlow i {flex-shrink:0}
+@media(max-width:900px),(max-height:520px){
+  #context .quickFlow {display:none}
+}
 .changeRow,.diffBar,.diffInfo,#diffPager {display:flex;align-items:center;gap:8px}
 .changeRow .guideRow {flex:1;min-width:0}
 .openDiff {font-size:12px;height:29px;padding:0 8px}

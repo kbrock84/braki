@@ -1,3 +1,4 @@
+import { roleOf, roles } from './architecture.js'
 import { annotate, anchor, hex, sides } from './studio.js'
 import { $, button, close, esc, icon } from './ui.js'
 import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from './model.js'
@@ -10,7 +11,8 @@ const field=(caption,name,value,extra='')=>`<label>${caption}<input name="${name
 const select=(caption,name,choices,current)=>`<label>${caption}<select name="${name}">${choices.map(k=>`<option value="${esc(k)}" ${k===current?'selected':''}>${esc(title(k))}</option>`).join('')}</select></label>`
 const end=`<p class="formError" role="alert"></p><footer>${button('remove','trash','Delete','danger')}<button type="submit" class="primary">Apply</button></footer>`
 const workLabels={run:'Command',input:'Default value',ask:'Question details'}
-export function inspectNode(n,model,types,commit,setColor) {
+export function inspectNode(n,model,types,commit,setColor,info) {
+  const system=roleOf(info)
   const {source:s,kind,id}=n
   const group=kind==='group'
   const kinds = s.step ? steps : [...new Set([kind,...types.filter(t=>!steps.includes(t)&&t!=='group')])]
@@ -29,7 +31,10 @@ export function inspectNode(n,model,types,commit,setColor) {
     ${group||n.file?button('open','layers','Open sub-diagram','border wide'):''}
     <form>
       ${kind==='note' || kind==='text' ? `<label>Text<textarea name="label" rows="4">${esc(s.label)}</textarea></label>` : field('Label','label',s.label,'required')}
-      ${!group&&!n.file?select('Type','kind',kinds,kind):''}
+      ${system?`<label>Architecture role<select name="role">${Object.entries(roles).map(([type,[label]])=>
+        `<option value="${type}" ${type===info.type?'selected':''}>${label}</option>`).join('')}</select></label>
+        <label>Responsibility<textarea name="responsibility" maxlength="1000" rows="3">${esc(info.description)}</textarea></label>`:
+        !group&&!n.file?select('Type','kind',kinds,kind):''}
       ${s.step?`<label>${workLabels[kind]||'Instructions'}<textarea name="work" rows="5" placeholder="${kind==='run'?'git status':agent?'Use the label as instructions':'Optional'}">${esc(s.work)}</textarea></label>
         ${chips.length && kind!=='input'?`<small>Insert a result</small><div class="chips">${insert}</div>`:''}
         ${agent?`<label class="check"><input type="checkbox" name="write" ${canEdit?'checked':''}> Allow agent to edit files</label>`:''}`:
@@ -60,8 +65,16 @@ export function inspectNode(n,model,types,commit,setColor) {
     event.preventDefault()
     const data=Object.fromEntries(new FormData(form))
     const name=data.label.trim()
+    function apply(edit){
+      if(!system)return commit(edit)
+      const description=data.responsibility.trim()
+      return commit(text=>annotate(edit(text),d=>{
+        if(info.type!==data.role||description!==info.description)
+          d.architecture.nodes[id]={type:data.role,description,confidence:'manual'}
+      }))
+    }
     if (group) {
-      return commit(text=>{
+      return apply(text=>{
         const [a,b]=s.labelRange
         return replace(text,[a,b],text[a-1]==='"' ? quoted(name).slice(1,-1) : label(name))
       })
@@ -71,9 +84,9 @@ export function inspectNode(n,model,types,commit,setColor) {
     if (!options.some(visual(isShape))) options.push(...s.looks.filter(visual(isShape)))
     if (data.write) options.push('can','edit')
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'
-    const nextKind=data.kind||kind
+    const nextKind=system?roles[data.role][1]:data.kind||kind
     const text=expression(nextKind,name,data.work,options,s.step,data.details?.trim()?data.details.split('\n'):[])
-    commit(source=>replace(source,s.range,text))
+    apply(source=>replace(source,s.range,text))
   }
 }
 export function inspectEdge(edge,model,commit,key,look={}) {
@@ -107,6 +120,8 @@ export function inspectEdge(edge,model,commit,key,look={}) {
       for(const k of ['start','end'])if(data[k]!=='auto')
         style[k]=anchor(look[k])&&look[k][0]===data[k]?look[k]:[data[k],.5]
       d.wires[key]=style
+      if(d.architecture?.links&&(data.label!==edge.label||data.outcome!==edge.outcome))
+        delete d.architecture.links[key]
     }))
   }
 }

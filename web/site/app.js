@@ -10,11 +10,13 @@ import { themes, themeName, isShape, isDark } from './themes.js'
 import { restyle, isColor } from './color.js'
 
 import { size } from './drawing.js'
-import { freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
+import { studio, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
 import { importMap, findNode, guide, relations, bundle } from './review.js'
 import { highlight } from './highlight.js'
 import { attachPatch, openDiff } from './diff.js'
 import { readPatch } from './patch.js'
+import { architecture, flowScope, roles } from './architecture.js'
+import { codebaseDialog, evidence, summary, connections } from './architecture-ui.js'
 import { impactCount } from './codebase.js'
 
 decorate()
@@ -185,6 +187,8 @@ function render(reset=false) {
   $('#crumbs').innerHTML=scope?button('root','flow',fileTitle(file))+crumbs.join(''):''
   board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
   context()
+  const architecture=!!board.graph.data.architecture
+  if(architecture!==architecturePalette){architecturePalette=architecture;library()}
 }
 function change(text,reset=false,typing=false,keepSelection=false) {
   if (file.pending) return warnPending()
@@ -305,24 +309,27 @@ function select(id,{focus=false,pointer=false}={}) {
     selected=byId(model,node.id)
     $$('.card,.frame').find(el=>el.dataset.id===id)?.classList.add('selected')
     return selected
-  })
+  },board.graph.data.architecture?.nodes?.[id])
+  evidence(board.graph.data.architecture?.nodes?.[id])
   relations(board.graph,model,selected,applyPanel)
   if (focus) inspector.querySelector('[name=label]').select()
 }
-function selectEdge(index) {
+function selectEdge(index,individual=false) {
   deselect()
   edge=model.edges[index]
   if (!edge) return
   if (small()) sidebar.hidden=true
   $(`[data-edge="${index}"]`)?.classList.add('selected')
   const shown=board.graph.edges.find(e=>e.index===index)
-  if(shown?.indices){
+  if(shown?.indices&&!individual){
     edge=null
+    if(board.graph.data.architecture)return connections(board.graph,model,shown.indices,i=>selectEdge(i,true))
     return bundle(board.graph,model,shown.indices)
   }
   const key=edgeKeys(model)[index]
   inspectEdge(edge,model,applyPanel,key,board.graph.data.wires[key])
-  if(!board.graph.pivot&&shown?.a===edge.from&&shown.b===edge.to)board.handles(index)
+  evidence(board.graph.data.architecture?.links?.[key])
+  if(!individual&&!board.graph.pivot&&shown?.a===edge.from&&shown.b===edge.to)board.handles(index)
   const story=traceOf(board.graph.data)
   if(story&&typeof trace==='string'){
     inspector.querySelector('.heading').insertAdjacentHTML('afterend',button('traceEdge','connect',story.edges.includes(key)?'Remove from trace':'Add to trace','wide border'))
@@ -380,6 +387,10 @@ function addBlock(kind,point) {
   const group=point?.group??scope
   const result=add(file.source,model,group,kind)
   let next=result.source
+  const role=roleFor(kind)
+  if(architecturePalette&&role)next=annotate(next,d=>{
+    d.architecture.nodes[result.id]={type:role[0],description:'',confidence:'manual'}
+  })
   if(point?.from){
     const target=kind==='group'?view(inspect(next),result.id).nodes[0]?.id:result.id
     const parent=byId(model,point.from)
@@ -392,7 +403,7 @@ function addBlock(kind,point) {
   if (Number.isFinite(point?.x)) {
     const n=byId(inspect(next),result.id)
     if(!n)return toast('Could not add that block here.')
-    const update={...board.graph.local,[result.id]:freePosition(board.graph,group,point,size(n))}
+    const update={...board.graph.local,[result.id]:freePosition(board.graph,group,point,size(n,architecturePalette?studio(next):null))}
     next=position(next,[...model.nodes,{id:result.id}],update)
   }
   if (!inspect(next).valid) return toast('Check the diagram source before adding this block.')
@@ -403,10 +414,14 @@ function addBlock(kind,point) {
   if (Number.isFinite(point?.x)) board.reveal(result.id)
   else board.fit()
 }
+let architecturePalette=false
+const roleFor=kind=>Object.entries(roles).find(([,r])=>r[1]===kind)
 function blocks(query,all) {
   const q=query.toLowerCase().trim()
-  const items=(q||all?types:basics).filter(t=>(title(t)+' '+t).toLowerCase().includes(q))
-  return items.map(t=>`<button draggable="true" data-kind="${t}" title="Add ${title(t)}">${sprite(t,32)}<span>${esc(title(t))}</span></button>`).join('')||'<small>No matching blocks</small>'
+  const display=t=>architecturePalette&&roleFor(t)?.[1][0]||title(t)
+  const common=architecturePalette?Object.values(roles).map(r=>r[1]):basics
+  const items=(q||all?types:common).filter(t=>(display(t)+' '+t).toLowerCase().includes(q))
+  return items.map(t=>`<button draggable="true" data-kind="${t}" title="Add ${display(t)}">${sprite(t,32)}<span>${esc(display(t))}</span></button>`).join('')||'<small>No matching blocks</small>'
 }
 function library() {
   const value=$('#search').value
@@ -624,6 +639,14 @@ function preview() {
   dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
 }
 
+function openArchitecture(report){
+  const source=architecture(report)
+  const check=compile('architecture.braki',source)
+  if(!check.valid||check.hasSteps)throw Error(check.issues.find(i=>i.error)?.message||'Expected a non-executable architecture diagram.')
+  dialog.close()
+  toggleCode(false)
+  create('architecture.braki',source)
+}
 function openMap(review,incoming){
   importMap(review,(name,text,patch)=>{
     const result=inspect(text)
@@ -663,7 +686,10 @@ function service(){
     const id=ident(name,model.nodes)
     dialog.close()
     focusChanges=false
-    if(commit(text=>annotate(append(text,model,scope,id+' = group['+quoted(name)+'] {\n}'),d=>d.open.push(id))))board.fit()
+    if(commit(text=>annotate(append(text,model,scope,id+' = group['+quoted(name)+'] {\n}'),d=>{
+      d.open.push(id)
+      if(d.architecture)d.architecture.nodes[id]={type:'service',description:'',confidence:'manual'}
+    })))board.fit()
   }
 }
 function redock(index,end,target,at){
@@ -702,12 +728,20 @@ function context(){
   const mode=g.data.map&&!active&&(g.dense||g.pivot)?
     (g.pivot||allLinks?button('overview','grid','Overview','bar'):'')+
     (!allLinks?button('allLinks','connect','All links · '+g.linkCount,'bar'):''):''
-  $('#context').innerHTML=mode+filter+(count?button('guide','book','Review · '+count+' changed · '+impactCount(potential),'bar'):'')+
+  let brief=''
+  if(g.data.architecture){
+    brief=button('summary','flow','Architecture overview','bar')
+    if(!active&&!scope)brief+=g.data.stories.slice(0,3).map((s,i)=>
+      `<button class="bar quickFlow" data-flow="${i}"><i style="background:${s.color}"></i>${esc(s.name)}</button>`).join('')
+  }
+  $('#context').innerHTML=brief+mode+filter+(count?button('guide','book','Review · '+count+' changed · '+impactCount(potential),'bar'):'')+
     (active?`<button class="bar activeTrace" data-action="clearTrace" style="--trace:${active.color}">${icon('close',14)} ${esc(active.name)} · ${active.edges.length}</button>`:'')
 }
 function showTrace(value){
   focusFile=null
   trace=value
+  if(board.graph.data.architecture&&typeof value==='string')
+    return navigate(flowScope(model,traceOf(board.graph.data)))
   deselect()
   render()
 }
@@ -762,7 +796,9 @@ const actions={
   filterChanges:()=>{focusChanges=!focusChanges;deselect();render(true)},
   service,trace:traces,traceEdge,clearTrace:()=>showTrace(null),
   upstream:()=>follow(true),downstream:()=>follow(false),
-  codebase:()=>openMap(false),changes:()=>openMap(true),guide:()=>guide(board.graph),find:()=>findNode(board.graph),
+  codebase:()=>codebaseDialog(openArchitecture),folders:()=>openMap(false),
+  summary:()=>summary(board.graph,showTrace),
+  changes:()=>openMap(true),guide:()=>guide(board.graph),find:()=>findNode(board.graph),
   appearance,cards:()=>geometry('cards'),flow:()=>geometry('flow'),light:()=>theme(false),dark:()=>theme(true),
   sidebar:()=>sidebar.hidden=!sidebar.hidden,
   canvas:()=>toggleCode(false),code:()=>toggleCode(true),
@@ -803,7 +839,8 @@ window.addEventListener('click',async e=>{
   $('#menu').hidden=true
   if (!el || !file) return
   const d=el.dataset
-  if(d.diff)openDiff(board.graph,file,d.diff)
+  if(d.flow!==undefined)showTrace(board.graph.data.stories[+d.flow].name)
+  else if(d.diff)openDiff(board.graph,file,d.diff)
   else if (d.toggle)toggleFrame(d.toggle)
   else if(d.inside)browse({group:d.inside})
   else if(d.jump)jump(d.jump)
@@ -861,7 +898,8 @@ window.onbeforeunload=e=>{
 async function init() {
   const link=location.hash.match(/^#connect=(.+)$/)?.[1]
   const review=location.hash.match(/^#review=(.+)$/)?.[1]
-  if(link||review) history.replaceState(null,'',location.pathname)
+  const report=location.hash.match(/^#architecture=(.+)$/)?.[1]
+  if(link||review||report) history.replaceState(null,'',location.pathname)
   compile=await compiler(await fetch('braki.wasm').then(r=>r.arrayBuffer()))
   const {types:builtins,icons}=compile.catalog
   registerIcons(icons)
@@ -875,7 +913,10 @@ async function init() {
   else setFile(browser.files.find(f=>f.name===(recall('diagram')||'release-pipeline.braki')) || browser.files[0])
   let previous
   try {previous=sessionStorage.getItem('cli')}catch{}
-  if(review){
+  if(report){
+    try {openArchitecture(await bridge(report).architecture())}
+    catch(error){modal('Could not open the architecture report','<p>'+esc(error.message)+'</p>'+button('codebase','flow','Import a report'))}
+  }else if(review){
     try {openMap(true,await readPatch(await bridge(review).patch()))}
     catch(error){modal('Could not load the patch','<p>'+esc(error.message)+'</p>'+button('changes','folder','Import a patch'))}
   }else if (link || previous) {

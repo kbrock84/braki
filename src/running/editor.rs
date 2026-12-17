@@ -160,6 +160,7 @@ impl Workspace {
 enum Access {
     Edit(Mutex<Workspace>),
     Review(String),
+    Architecture(Value),
 }
 
 impl Access {
@@ -168,6 +169,8 @@ impl Access {
             Self::Edit(workspace) => workspace.lock().unwrap_or_else(|broken| broken.into_inner()).action(path, data),
             Self::Review(patch) if path == "/diff" => Ok(json!({"patch":patch})),
             Self::Review(_) => Err("a review link only provides its patch".into()),
+            Self::Architecture(report) if path == "/architecture" => Ok(report.clone()),
+            Self::Architecture(_) => Err("an architecture link only provides its report".into()),
         }
     }
 }
@@ -244,15 +247,23 @@ pub fn review(input: &str, open: bool) -> Result<ExitCode, String> {
     listen(Access::Review(patch), open, "")
 }
 
+pub(super) fn architecture(report: Value, open: bool) -> Result<ExitCode, String> {
+    listen(Access::Architecture(report), open, "")
+}
+
 fn listen(access: Access, open: bool, shown: &str) -> Result<ExitCode, String> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let session = Arc::new(Session { host: format!("127.0.0.1:{port}"), site: origin()?, key: key()?, access });
-    let review = matches!(session.access, Access::Review(_));
-    let kind = if review { "review" } else { "connect" };
+    let kind = match session.access {
+        Access::Edit(_) => "connect",
+        Access::Review(_) => "review",
+        Access::Architecture(_) => "architecture",
+    };
+    let snapshot = kind != "connect";
     let address = format!("{}/#{kind}={port}.{}", session.site, session.key);
-    if review {
-        eprintln!("Allowing {} to read the supplied patch once. Keep this link private:\n{address}", session.site);
+    if snapshot {
+        eprintln!("Allowing {} to read the {kind} snapshot once. Keep this link private:\n{address}", session.site);
     } else {
         eprintln!("Allowing {} to read and save .braki files in {shown} and request live runs.", session.site);
         eprintln!("Keep this link private. Paste it into Connect CLI or open it here:\n{address}\nCtrl+C disconnects.");
@@ -262,7 +273,7 @@ fn listen(access: Access, open: bool, shown: &str) -> Result<ExitCode, String> {
     }
     let count = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming().flatten() {
-        if review {
+        if snapshot {
             // A preflight or failed request must not consume the one-time link.
             if session.respond(stream).unwrap_or(false) {
                 break;
@@ -295,6 +306,15 @@ mod tests {
         }
         assert!(read_patch("".as_bytes()).is_err());
         assert!(read_patch(format!("diff --git a/a b/a\n{}", "X".repeat(8 * 1024 * 1024)).as_bytes()).is_err());
+    }
+    #[test]
+    fn architecture_links_only_allow_reading_the_report() {
+        let report = json!({"version":1,"title":"Example"});
+        let access = Access::Architecture(report.clone());
+        assert_eq!(access.action("/architecture", &json!({})).unwrap(), report);
+        for path in ["/files", "/save", "/run", "/diff"] {
+            assert!(access.action(path, &json!({})).is_err());
+        }
     }
     #[test]
     fn only_diagram_basenames() {

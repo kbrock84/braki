@@ -95,6 +95,7 @@ export function bridge(link) {
     return data
   }
   return {
+    architecture:()=>post('architecture',{}),
     patch:async ()=>(await post('diff',{})).patch,
     list: files => post('files',{known:Object.fromEntries(files.map(f=>[f.name,f.version]))}),
     write: async (name,source,version) => (await post('save',{name,source,version})).version,

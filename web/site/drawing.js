@@ -1,9 +1,10 @@
+import { roleOf } from './architecture.js'
 import { fileNode, fileCard, headingSVG, mapBounds } from './file-map.js'
 import { impactCount, impactDistance } from './codebase.js'
 import { sprite, pixels } from './art.js'
 import { artwork, subtitle, W, H } from './model.js'
 import { esc } from './ui.js'
-import { flowCard, insets, technical, technicalCard, themeName, shaped, shape } from './themes.js'
+import { flowCard, insets, technical, technicalCard, themeName, shaped, shape, isShape } from './themes.js'
 import { colorOf } from './color.js'
 import { anchor, hex } from './studio.js'
 import { glass } from './glass.js'
@@ -12,13 +13,38 @@ const tones = { input:'#ff9252', run:'#629df5', group:'#35bda9', ask:'#efbc3a', 
   deploy:'#50bf8d', chat:'#ff766e', end:'#43bc96', note:'#f5c64d' }
 const trim = (s,n) => [...s].length>n ? [...s].slice(0,n-1).join('') + '…' : s
 
-export function size(node){
+function systemCard(node,info,role) {
+  const [label,kind,tone]=role
+  const color=colorOf(node)||tone
+  const inferred=info.confidence==='inferred'
+  const origin=inferred?' · Inferred':info.confidence==='context'?' · Context':''
+  const detail=node.kind==='group'?node.count+' components · Open ↗':String(info.description||'')
+  return `<title>${esc(node.text)} · ${esc(info.description)}</title>
+    <rect x="1" y="1" rx="9" width="224" height="80" fill="var(--card)" stroke="${color}" stroke-opacity=".8" ${inferred?'stroke-dasharray="5 4"':''}/>
+    <rect x="2" y="2" rx="8" width="222" height="78" fill="${color}" fill-opacity=".055"/>
+    <g transform="translate(11 8)">${sprite(kind,19)}</g>
+    <g font-family="Segoe UI, Arial, sans-serif">
+      <text x="37" y="22" font-size="11" font-weight="600" fill="var(--sub)">${label}${origin}</text>
+      <text x="13" y="45" font-size="15" font-weight="650" fill="var(--ink)">${esc(trim(node.text,24))}</text>
+      <text x="13" y="66" font-size="11.5" fill="var(--sub)">${esc(trim(detail,33))}</text>
+    </g>`
+}
+function system(node,data){
+  return roleOf(data?.architecture?.nodes?.[node.id])&&!node.source.looks.some(isShape)&&
+    globalThis.document?.documentElement.dataset.geometry!=='flow'
+}
+export function size(node,data){
+  if(system(node,data))return {w:W,h:H}
   if(themeName()!=='studio'||shaped(node)||['note','text'].includes(node.kind))return {w:W,h:H}
   return node.kind==='group'?{w:208,h:60}:{w:178,h:44}
 }
 
 export function block(node,graph) {
   if(fileNode(node,graph?.data))return fileCard(node,graph)
+  if(system(node,graph?.data)){
+    const info=graph.data.architecture.nodes[node.id]
+    return systemCard(node,info,roleOf(info))
+  }
   const type = artwork(node), sub = node.kind === 'group' || node.file
   const accent=colorOf(node)
   const name = node.text || 'Untitled'
@@ -118,7 +144,7 @@ export function wire(edge, points, graph, direction) {
     const shift=(siblings.indexOf(edge)-(siblings.length-1)/2)*Math.min(across?18:50,span*.78/siblings.length)
     const offset=anchor(hint)?(hint[1]-.5)*span:shift
     const dir=['right','bottom'].includes(side)?1:-1
-    const inset=node&&r.w===W?insets(node,offset,across,dir):0
+    const inset=node&&r.w===W&&!system(node,graph.data)?insets(node,offset,across,dir):0
     return [r.x+r.w/2+(across?dir*(r.w/2-1-inset):offset),r.y+r.h/2+(across?offset:dir*(r.h/2-1-inset)),across?dir:0,across?0:dir]
   }
   const sign=Math.sign(flat?dx:dy)||1
@@ -143,7 +169,7 @@ export function wire(edge, points, graph, direction) {
     cx=(ax+bx)/2;cy=(ay+by)/2
     path=`M${x} ${y}L${ax} ${ay}`+(i?`V${cy}H${bx}`:`H${cx}V${by}`)+`L${bx} ${by}L${u} ${v}`
   }
-  const label = edge.indices?.length>1?edge.indices.length+' imports':trim([edge.outcome,edge.label].filter(Boolean).join(' · '),22)
+  const label = edge.indices?.length>1?edge.indices.length+(graph.data?.architecture?' links':' imports'):trim([edge.outcome,edge.label].filter(Boolean).join(' · '),22)
   const width = Math.max(label.length*7+20,42)
   const tag = /^(yes|ok|true)$/i.test(label) ? 'yes' : /^(no|failed|false)$/i.test(label) ? 'no' : 'label'
   const tagText = label ? `<g transform="translate(${cx} ${cy})">

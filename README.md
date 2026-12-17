@@ -76,6 +76,23 @@ Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable 
 
 The connected editor can read and write regular `.braki` files in that folder. Choose **Save copy to CLI** to put a browser draft there. External changes refresh automatically. If a save conflicts with another edit, keep a copy before reloading. **Run** sends the saved workflow to a separate live page where you review and approve it. Code templates stay disabled in the editor.
 
+### Explore architecture and changes
+
+Choose **Codebase map → Explore Braki** for a working architecture example. Select a card or connection to inspect its evidence, expand a service to see its components, or follow a named flow. **Browse files** runs the local import scanner.
+
+```sh
+braki architecture . --agent gpt --plan
+braki architecture . --agent gpt
+braki architecture . --agent gpt --context systems.md -o report.json
+git diff main...HEAD | braki review -
+```
+
+The first command previews the [investigation prompt](docs/architecture-prompt.txt). The next asks an installed agent to investigate the repository in read-only mode. Choose `gpt`, `claude` or `grok`. Optional context notes can explain external ownership and integrations. The agent can send files and notes to its provider. Braki saves run notes locally. Use `-o` for a new JSON file to import later or omit it to open the report in the editor.
+
+**Change graph** accepts Git and unified patches. Select **Open diff** in a changed file or the review guide. The graph retains paths, change counts, a patch fingerprint and annotations. Patch bodies stay in tab memory. Reopen the matching patch to see lines after reloading. Add a matching source folder to estimate potential impact on importers.
+
+The review and architecture commands each offer one snapshot through a private, single-use link. Neither grants filesystem access or permission to start a workflow. Use `--no-open` to print the link without launching a browser.
+
 ### Run the site locally
 
 With Node 22 or newer and Rust installed, run these commands from the repository root.

@@ -77,7 +77,7 @@ export function canvas(actions) {
     const focused=!scope&&review.affected.size>0&&actions.focusChanges()
     const include=focused?new Set([...review.affected.keys(),...review.counts.keys()]):null
     const trace=actions.trace(data)
-    const measure=n=>fileNode(n,data)?fileSize:size(n)
+    const measure=n=>fileNode(n,data)?fileSize:size(n,data)
     graph=scene(model,scope,source,{data,size:measure,trace,include})
     graph.impact=review
     graph.focused=focused

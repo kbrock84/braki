@@ -13,6 +13,8 @@ export function studio(text) {
     try {data=JSON.parse(match[1])} catch {data.broken=true}
   }
   const strings=a=>Array.isArray(a)?a.filter(v=>typeof v==='string'):[]
+  if(data.architecture&&(!data.architecture.nodes||typeof data.architecture.nodes!=='object'||Array.isArray(data.architecture.nodes)))
+    delete data.architecture
   data.open=strings(data.open)
   data.wires=Object.fromEntries(Object.entries(data.wires||{}).filter(([,v])=>v && typeof v==='object'&&!Array.isArray(v)))
   data.stories=(Array.isArray(data.stories)?data.stories:[]).filter(s=>typeof s?.name==='string'&&hex(s.color))
@@ -52,12 +54,18 @@ export function removeHints(text,model,deleted,ids=[]) {
     for(const field of ['paths','notes','reviewed','diff'])if(data[field]&&typeof data[field]==='object'){
       for(const id of ids)delete data[field][id]
     }
+    const architecture=data.architecture
+    if(architecture?.nodes)for(const id of ids)delete architecture.nodes[id]
+    if(architecture?.links)architecture.links=Object.fromEntries(Object.entries(architecture.links)
+      .filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     data.open=data.open.filter(id=>!ids.includes(id))
     data.wires=Object.fromEntries(Object.entries(data.wires).filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     for(const s of data.stories)s.edges=s.edges.map(k=>keys.get(k)).filter(Boolean)
   })
 }
 export function remap(data,oldKey,newKey) {
+  // Evidence for the previous call does not establish the new relationship.
+  if(data.architecture?.links)delete data.architecture.links[oldKey]
   if(data.wires[oldKey]){
     data.wires[newKey]=data.wires[oldKey]
     delete data.wires[oldKey]
@@ -108,7 +116,7 @@ export function extent(points) {
 
 // Lay out one scope at a time. A group's position is the origin of its local
 // coordinate space, so a frame drag edits one point, even for nested services.
-function arrange({nodes,edges},sizes,direction,isMap) {
+function arrange({nodes,edges},sizes,direction,isMap,architecture) {
   const horizontal=['Left','Right'].includes(direction)
   const reverse=['Up','Left'].includes(direction)
   const main=horizontal?'w':'h',cross=horizontal?'h':'w'
@@ -140,6 +148,7 @@ function arrange({nodes,edges},sizes,direction,isMap) {
     bands.get(r).push(id)
   })
   const result=Object.create(null)
+  const clearance=architecture?edges.reduce((gap,e)=>Math.max(gap,Math.min(22,e.label?.length||0)*7+48),90):106
   let start=0
   for(const ids of bands.values()){
     const depth=Math.max(...ids.map(id=>sizes[id][main]))
@@ -150,7 +159,7 @@ function arrange({nodes,edges},sizes,direction,isMap) {
       result[id]=horizontal?{x:along,y:across}:{x:across,y:along}
       across+=size[cross]+gap
     }
-    start+=depth+(horizontal?106:80)
+    start+=depth+(horizontal?clearance:80)
   }
   return result
 }
@@ -179,7 +188,7 @@ export function scene(model,scope,text,options={}) {
         sizes[n.id]={w:Math.max(245,bounds.x+bounds.w+44),h:Math.max(128,bounds.y+bounds.h+74)}
       }else sizes[n.id]=options.size?.(n)||{w:W,h:H}
     }
-    const initial=arrange(graph,sizes,model.direction,!!data.map)
+    const initial=arrange(graph,sizes,model.direction,!!data.map,!!data.architecture)
     // Within an expanded frame, reserve empty space left by an intentional drag.
     if(group!==scope&&graph.nodes.length){
       const x=Math.min(...Object.values(initial).map(p=>p.x))
@@ -227,15 +236,18 @@ export function scene(model,scope,text,options={}) {
     if(!a||!b||(a===b&&(edge.from!==a||edge.to!==b)))return
     const key=keys[index],hit=highlighted.has(key)
     const info={...edge,a,b,index,key,look:data.wires[key]||{},hit,muted:!!options.trace&&!hit,trace:hit?options.trace.color:null}
-    if(data.map&&(a!==edge.from||b!==edge.to)){
+    if(data.architecture||data.map&&(a!==edge.from||b!==edge.to)){
       const pair=a+'>'+b
       if(bundles.has(pair)){
         const bundle=bundles.get(pair)
+        bundle.indices??=[bundle.index]
         bundle.indices.push(index)
+        if(data.architecture)bundle.dashed&&=edge.dashed
         if(hit){bundle.hit=true;bundle.muted=false;bundle.trace=options.trace.color}
         return
       }
-      info.indices=[index];bundles.set(pair,info)
+      if(data.map)info.indices=[index]
+      bundles.set(pair,info)
     }
     edges.push(info)
   })

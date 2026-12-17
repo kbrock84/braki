@@ -33,8 +33,34 @@ Click the + at the edge of a block to choose the next block. Drag it onto anothe
 Choose **Trace**, name a feature and pick a color. Select each wire and choose **Add to trace**. Creating a connected block with + also extends the active trace. A wire can belong to several stories. Click the trace chip to return to the whole drawing.
 
 To start from an existing flow, select a block and choose **Upstream** or **Downstream**. Open Trace to save those highlighted connections. Export Canvas SVG to capture the current view. Position and Studio comments travel in the .braki source. Preserve them when editing with an agent. If you rename a block identifier by hand, update references in those comments too.`,
-  'Codebase maps': `## Map a local folder
-Open **Codebase map** in the sidebar. Choose a folder or try the example. Each folder is a sub-diagram. Expand a folder to see its files alongside neighboring services or double-click to focus on it. Search the canvas by path. A bundled arrow between folders represents one or more imports. Click it to see the files on both ends.
+  'Codebase maps': `## Investigate an architecture
+Open **Codebase map** and choose **Explore Braki** to try an investigation of this editor. Choose **Architecture overview** for the system’s purpose, responsibilities, open questions and flows. Select **Run an AI step** to follow a request across process boundaries. **Validate a diagram** opens the two components inside the editor.
+
+## Generate a report
+Run these commands at the repository root. The first prints the instructions. The second asks before starting an installed agent. Choose ¦gpt¦ for Codex, ¦claude¦ or ¦grok¦.
+
+~~~sh
+braki architecture . --agent gpt --plan
+braki architecture . --agent gpt
+~~~
+
+The agent examines entry points, calls, configuration, tests and documentation. It distinguishes independently owned systems from components in the repository. Use an optional text file for systems it cannot inspect. For example, list the team that owns a queue, which service consumes its messages and how environments differ. Label sections so the agent can cite them. Leave out credentials. Context can be up to 64 KiB.
+
+~~~sh
+braki architecture . --agent gpt --context systems.md -o report.json
+~~~
+
+With ¦-o¦, choose a new file and open it with **Import report**. Without ¦-o¦ the CLI opens a one-use local link to the report. Use ¦--no-open¦ to print that link instead. The agent runs with read-only tools and may send repository content and notes to its provider. Braki keeps the prompt, result and report in its local runs folder. Review them before sharing.
+
+Without the CLI, expand **Use another agent**. Give the investigation prompt to an agent with repository access and import its JSON report. Braki accepts version 1 reports up to 512 KiB. It turns the report into an editable drawing with no executable steps. Every import creates a separate draft.
+
+## Read and refine the map
+Select a card for its responsibility and sources. Select an arrow for the action, protocol and evidence. **Repository evidence** cites a location in code or configuration. **Supplied context** cites your notes. **Inferred** marks a claim to investigate and uses a dashed outline or connection. These are the agent’s assessments. Check references against the revision you asked it to inspect.
+
+Use **+** to expand a system in place or double-click to work inside it. Pick an architecture block from the sidebar, then edit the role, responsibility and color in its inspector. Changing a role or responsibility marks it as your design. Reconnecting a wire removes the old evidence. The overview, references, questions and named traces travel with the exported ¦.braki¦ file.
+
+## Map a local folder
+Choose **Codebase map** then **Browse files** to scan imports locally. Choose a folder or try the example. Each folder is a sub-diagram. Expand a folder to see its files alongside neighboring services or double-click to focus on it. Search the canvas by path. A bundled arrow between folders represents one or more imports. Click it to see the files on both ends.
 
 ## Read a busy folder
 Dense maps start with an overview. A folder of files is grouped by change status in reviews or by dependency role in codebase maps. Select a file to isolate its direct connections, including files in sibling packages. Incoming arrows show its importers and outgoing arrows show what it imports. Choose **Overview** or press Esc to return. Choose **All links** to see every connection and position cards freely.
