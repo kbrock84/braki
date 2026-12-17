@@ -1,6 +1,6 @@
 import { $, $$, esc, toast, button } from './ui.js'
 import { pixels } from './art.js'
-import { W, H, bounds, view, layout, positions, named } from './model.js'
+import { W, H, bounds, view, layout, positions, named, revealOffset } from './model.js'
 import { artworkFile, block, minimap, wires } from './drawing.js'
 
 const board=$('#board')
@@ -10,6 +10,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y)
 export function canvas(actions) {
   let graph, points, direction
   let x=0,y=0,scale=1,tool='select',first=null,gesture,space=false
+  let autoFit=true
   const touches = new Map()
   const screen = event => {
     const r=board.getBoundingClientRect()
@@ -34,12 +35,14 @@ export function canvas(actions) {
     transform()
   }
   function fit() {
+    autoFit=true
     if (!graph || !board.clientWidth) return
     const b=bounds(points)
     scale=Math.min(1,(board.clientWidth-55)/b.w,Math.max(100,board.clientHeight-155)/b.h)
     focus(point(b.x+b.w/2,b.y+b.h/2+7))
   }
   function zoom(value,at=center()) {
+    autoFit=false
     const p=inside(at)
     scale=Math.max(0.1,Math.min(2.5,value))
     x=at.x-p.x*scale; y=at.y-p.y*scale
@@ -122,6 +125,7 @@ export function canvas(actions) {
       g.el.style.left=pos.x+'px';g.el.style.top=pos.y+'px'
       renderEdges()
     } else {
+      autoFit=false
       x=g.x+dx;y=g.y+dy
       transform()
     }
@@ -148,7 +152,7 @@ export function canvas(actions) {
       if (points[g.id]===g.origin) return toast('Give this block a name in Code to position it.')
       actions.position(points)
     } else if (!g.drag) {
-      if (g.id) actions.select(g.id)
+      if (g.id) actions.select(g.id,{pointer:true})
       else if (g.edge!==undefined) actions.edge(+g.edge)
       else if (['note','text'].includes(tool)) {
         actions.add(tool,inside(screen(e)))
@@ -186,20 +190,34 @@ export function canvas(actions) {
   window.addEventListener('keyup',e=>{if(e.code==='Space') space=false})
   const map=$('#map')
   map.onclick=e=>{
+    autoFit=false
     const r=map.getBoundingClientRect(), b=bounds(points), k=Math.min(118/b.w,73/b.h)
     focus(point(b.x+b.w/2+(e.clientX-r.left-74)/k,b.y+b.h/2+(e.clientY-r.top-49)/k))
   }
   map.onkeydown=e=>{if(e.key==='Enter') fit()}
-  new ResizeObserver(fit).observe(board)
+  function reveal(id) {
+    const p=id && points[id]
+    if (p) {
+      const offset=revealOffset(p.x*scale+x,p.y*scale+y,scale,board.clientWidth,board.clientHeight)
+      x+=offset.x
+      y+=offset.y
+    }
+    transform()
+  }
+  // The board clips instead of scrolling so focus never scrolls its tools away.
+  board.onfocusin=e=>{
+    const id=atId(e.target)
+    if (id && e.target.matches(':focus-visible')) reveal(id)
+  }
+  new ResizeObserver(()=>{
+    if (!graph || !board.clientWidth) return
+    if (autoFit) return fit()
+    // A dock opening should not undo a manual pan or zoom.
+    reveal(board.querySelector('.card.selected')?.dataset.id)
+  }).observe(board)
   return {
-    draw,fit,setTool,zoom:factor=>zoom(factor?scale*factor:1),
+    draw,fit,reveal,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
     get graph(){return graph},get points(){return points},
-    reveal(id) {
-      const p=points[id]
-      if (!p) return
-      if (p.x*scale+x<0 || (p.x+W)*scale+x>board.clientWidth || p.y*scale+y<0 || (p.y+H)*scale+y>board.clientHeight-62)
-        focus(point(p.x+W/2,p.y+H/2))
-    }
   }
 }

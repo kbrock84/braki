@@ -17,9 +17,9 @@ export function glass(d, color, width=4, mounting=false) {
   return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
     ${line(5.5,color,.17,shift(1,4)+' '+blur(width*3.3))}
     ${line(2.4,color,.53,shift(0,2)+' '+blur(width*1.42))}
-    ${line(1.52,'#060512',.72,shift(0,2.3)+' '+blur(1.1))}
+    ${line(1.52,'var(--tubeShadow)',.72,shift(0,2.3)+' '+blur(1.1))}
     ${line(1.5,color,.67)}
-    ${line(1.32,'#0b091c',.79)}
+    ${line(1.32,'var(--tubeRim)',.79)}
     ${line(1.06,color,.72)}
     ${line(.79,color)}
     ${line(.6,color,.95,blur(width*.45))}
