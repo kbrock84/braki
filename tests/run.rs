@@ -436,10 +436,11 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
     let data: Value = serde_json::from_str(saved.split_once("\r\n\r\n").unwrap().1).unwrap();
     let body = json!({"name":"flow.braki","version":data["version"]});
 
-    // Remember both permissions from a normal CLI run, in this same folder.
+    // Approval keys include the exact folder spelling. Use the same canonical
+    // path as the editor child even when Windows gives TEMP a short name.
     let mut cli = Command::new(env!("CARGO_BIN_EXE_braki"))
         .args(["run", "flow.braki", "--live", "--no-open"])
-        .current_dir(place.work())
+        .current_dir(place.work().canonicalize().unwrap())
         .env("PATH", path)
         .env("BRAKI_HOME", place.0.join("home"))
         .stderr(Stdio::piped())
@@ -448,6 +449,7 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
     let mut output = BufReader::new(cli.stderr.take().unwrap()).lines().map(Result::unwrap);
     let address = output.find_map(|l| l.strip_prefix("answer on the page: ").map(str::to_owned)).unwrap();
     let mut page = Page::open(&address);
+    let cli_folder = page.next("plan")["folder"].clone();
     assert_eq!(page.answer("always")["question"], "Start?");
     assert_eq!(page.answer("always")["question"], "Can I run this?");
     assert_eq!(page.answer("yes")["question"], "Proceed?");
@@ -467,6 +469,7 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
         let address = log.find_map(|l| l.strip_prefix("answer on the page: ").map(str::to_owned)).unwrap();
         let mut page = Page::open(&address);
         assert_ne!(page.key, key);
+        assert_eq!(page.next("plan")["folder"], cli_folder);
         let question = page.next("question");
         assert_eq!(question["question"], "Start?");
         assert_eq!(question["always"], "");
