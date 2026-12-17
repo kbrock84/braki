@@ -136,6 +136,8 @@ button.bar:hover {background:var(--soft)}
 .issue {white-space:normal;justify-content:start;text-align:left;font-size:13px;height:auto;padding:10px 14px;border-top:1px solid var(--border);width:100%;border-radius:0}
 .ref {color:var(--sub);font:13px var(--mono);margin:-8px 0 20px;overflow-wrap:anywhere}
 .colorPanel {margin:10px 0 18px}
+#diskUpdate {padding:12px;margin-bottom:14px;background:var(--soft);border:1px solid var(--accent);border-radius:8px;font-size:13px}
+#diskUpdate p {margin:6px 0 10px;line-height:1.45}
 .colorTitle,.swatches,.custom {display:flex;align-items:center;justify-content:space-between}
 .colorTitle {font-size:13px;margin-bottom:8px}
 .colorTitle small {text-transform:capitalize}

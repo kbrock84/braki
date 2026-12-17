@@ -214,9 +214,10 @@ function ask(question) {
     else card.append(make('p', 'about', 'Below is everything this would do.'));
     card.append(heading);
     button('Yes, this once', 'yes', 'main');
-    button('Always', 'always');
+    if (question.always) button('Always', 'always');
     button('No, stop', 'no');
-    card.append(buttons, make('p', 'always', `Always covers ${question.always}`));
+    card.append(buttons);
+    if (question.always) card.append(make('p', 'always', `Always covers ${question.always}`));
   } else if (question.kind === 'choice') {
     card.append(heading);
     if (question.details) card.append(make('pre', '', question.details));

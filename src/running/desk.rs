@@ -61,7 +61,18 @@ impl Desk<'_> {
     }
 
     /// Whether the whole plan may run.
-    pub fn agree(&mut self, here: bool, description: &str) -> Result<bool, String> {
+    pub fn agree(&mut self, here: bool, description: &str, from_editor: bool) -> Result<bool, String> {
+        // A remembered CLI plan never authorizes a website to start another run.
+        if from_editor {
+            let question = Question {
+                step: None,
+                about: String::new(),
+                command: String::new(),
+                question: "Start?",
+                always: String::new(),
+            };
+            return Ok(self.talk.permission(&question)? == Permission::Yes);
+        }
         let key = self.approvals.key("plan", &[format!("{:?}", self.plan).as_bytes(), &[u8::from(here)]]);
         if self.approvals.has(&key) {
             return Ok(true);

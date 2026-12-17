@@ -142,7 +142,7 @@ impl Workspace {
                 }
                 let exe = env::current_exe().map_err(|e| e.to_string())?;
                 let mut command = Command::new(exe);
-                command.current_dir(&self.folder).args(["run", name, "--live"]).stdin(Stdio::null());
+                command.current_dir(&self.folder).args(["run", name, "--from-editor"]).stdin(Stdio::null());
                 if !self.open {
                     command.arg("--no-open");
                 }
@@ -209,7 +209,8 @@ pub fn serve(folder: &Path, open: bool) -> Result<ExitCode, String> {
         workspace: Mutex::new(Workspace { folder: folder.clone(), open, child: None, result: None }),
     });
     let address = format!("{}/#connect={port}.{}", session.site, session.key);
-    eprintln!("Allowing {} to read and save .braki files in {} and request live runs.", session.site, folder.display());
+    let shown = super::words::shown_path(&braki::plain_path(&folder));
+    eprintln!("Allowing {} to read and save .braki files in {shown} and request live runs.", session.site);
     eprintln!("Keep this link private. Paste it into Connect CLI or open it here:\n{address}\nCtrl+C disconnects.");
     if open {
         let _ = super::live::show_page(&address, &super::home()?)?;

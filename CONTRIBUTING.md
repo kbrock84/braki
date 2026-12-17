@@ -78,6 +78,10 @@ The tests on GitHub fail if a licence isn't one of those. Icons and other art ha
 
 ## Release
 
+Before tagging a release that includes `braki edit`, deploy `web/dist` to [braki.dev](https://braki.dev) over HTTPS. Check that the public editor loads, pairs with a local CLI in a disposable folder and asks for approval on each run. The CLI opens that origin by default.
+
+For local checks, run `rustup target add wasm32-unknown-unknown`, then `npm --prefix web test` and `npm --prefix web run dev`. In a second terminal set `BRAKI_EDITOR_ORIGIN` to `http://127.0.0.1:4173` and run `cargo run -- edit path/to/folder`. Build the deployable site with `npm --prefix web run build`.
+
 Set the version in `Cargo.toml` and push a matching tag, such as `v0.1.0`. [The workflow](.github/workflows/release.yml) builds Windows, macOS and Linux, for x64 and ARM, and publishes to npm with the `NPM_TOKEN` secret. Each platform is its own small package, with the licences of everything built into it, and `braki` pulls in the one that fits.
 
 To try the packages locally, run `cargo build --release`, then `node npm/build.mjs`.

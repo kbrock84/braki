@@ -71,7 +71,7 @@ impl FileOpener {
 }
 
 /// Windows canonical paths start with `\\?\`, which other programs and people stumble over.
-fn plain(path: &Path) -> PathBuf {
+pub fn plain(path: &Path) -> PathBuf {
     match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
         Some(short) if short.as_bytes().get(1) == Some(&b':') => PathBuf::from(short),
         _ => path.to_path_buf(),
