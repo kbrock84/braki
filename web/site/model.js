@@ -162,6 +162,20 @@ export function view(model, scope) {
 }
 
 export const W = 226, H = 82
+
+// Pan only as far as needed to keep the selection and its port reachable.
+// An oversized block stays centered on the axis that cannot fit it.
+export function revealOffset(left,top,scale,width,height) {
+  function shift(start,size,min,max) {
+    if (size>max-min) return (min+max-size)/2-start
+    return Math.max(min-start,Math.min(0,max-start-size))
+  }
+  return {
+    x:shift(left,W*scale,12,width-12-10*scale),
+    y:shift(top,H*scale,62,height-72)
+  }
+}
+
 export function layout(graph, direction, hints={}) {
   const {nodes,edges} = graph
   const rank = new Map()

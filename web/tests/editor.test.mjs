@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { add, byId, compiler, expression, layout, position, positions, samples, view } from '../site/model.js'
+import { add, byId, compiler, expression, layout, position, positions, revealOffset, samples, view } from '../site/model.js'
 import { colorOf, colorPanel, isColor, restyle } from '../site/color.js'
 import { isDark, isShape, shape, shapes, themes } from '../site/themes.js'
 import { artworkFile } from '../site/drawing.js'
@@ -124,6 +124,16 @@ test('all themes export cards and flowcharts in both modes with custom colors in
   } finally {
     delete globalThis.document
   }
+})
+
+test('docking the inspector moves a zoomed block only on clipped axes', () => {
+  // A 226px card and its 10px port were visible before a 288px dock opened.
+  assert.deepEqual(revealOffset(700,160,1,1048,734),{x:0,y:0})
+  assert.deepEqual(revealOffset(700,160,1,760,734),{x:-188,y:0})
+  assert.deepEqual(revealOffset(512,160,1,760,734),{x:0,y:0})
+  assert.deepEqual(revealOffset(80,300,1,390,380),{x:0,y:-74})
+  assert.deepEqual(revealOffset(-20,0,1,390,380),{x:32,y:62})
+  assert.deepEqual(revealOffset(0,100,2,390,380),{x:-41,y:0})
 })
 
 test('positions round-trip through comments, even for IDs shared with object properties', () => {

@@ -11,7 +11,9 @@ import { restyle, isColor } from './color.js'
 
 decorate()
 const dialog=$('#modal'), editor=$('#source'), sidebar=$('#sidebar'), inspector=$('#inspector')
-const small=()=>matchMedia('(max-width: 850px)').matches
+const compact=matchMedia('(max-width: 980px)')
+const small=()=>compact.matches
+compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', disk=[], file, model, scope=null, selected, edge, code=false
 let placement, saveTimer, lastInput=0, polling=false, running=false, online=false
 const board=canvas({select,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
@@ -204,10 +206,12 @@ function goIssue(i) {
   locate([start,start+(lines[d.line-1]?.length||0)])
 }
 
+let opening
 function deselect() {
   selected=edge=null
+  clearTimeout(opening)
   inspector.hidden=true
-  inspector.classList.remove('left')
+  inspector.classList.remove('opening')
   for(const el of $$('.selected')) el.classList.remove('selected')
   if (file?.pending && receiveDisk(file,file.pending)) {
     render()
@@ -253,14 +257,19 @@ function commit(edit) {
   deselect()
   return true
 }
-function select(id,focus=false) {
+function select(id,{focus=false,pointer=false}={}) {
+  const waitForDoubleClick=pointer && (inspector.hidden || inspector.classList.contains('opening'))
   deselect()
   selected=byId(model,id)
   if (!selected) return
+  if (small()) sidebar.hidden=true
   const card=$$('.card').find(el=>el.dataset.id===id)
   card?.classList.add('selected')
-  // Keep the second click on the block, even at the edge of the canvas.
-  inspector.classList.toggle('left',card?.getBoundingClientRect().right>innerWidth-320)
+  // Highlight immediately, but keep the target still for a second click.
+  if (waitForDoubleClick) {
+    inspector.classList.add('opening')
+    opening=setTimeout(()=>inspector.classList.remove('opening'),250)
+  }
   inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
     if (file.pending) return warnPending()
     const next=restyle(file.source,node,value,shape?isShape:isColor)
@@ -277,6 +286,7 @@ function selectEdge(index) {
   deselect()
   edge=model.edges[index]
   if (!edge) return
+  if (small()) sidebar.hidden=true
   $(`[data-edge="${index}"]`)?.classList.add('selected')
   inspectEdge(edge,model,applyPanel)
 }
@@ -284,7 +294,7 @@ function openNode(id) {
   const n=byId(model,id)
   if (n.kind==='group') return navigate(id)
   if (n.file) return setFile(workspace().find(f=>f.name===n.file))
-  select(id,true)
+  select(id,{focus:true})
 }
 function remove() {
   if (edge) {
@@ -333,9 +343,11 @@ function addBlock(kind,point) {
     next=position(next,[...model.nodes,{id:result.id}],update)
   }
   if (!inspect(next).valid) return toast('Check the diagram source before adding this block.')
-  change(next,!point)
-  board.reveal(result.id)
-  select(result.id,true)
+  change(next)
+  select(result.id,{focus:true})
+  // Measure the final docked canvas, even when replacing an open inspector.
+  if (point) board.reveal(result.id)
+  else board.fit()
 }
 function blocks(query,all) {
   const q=query.toLowerCase().trim()
@@ -622,6 +634,7 @@ window.addEventListener('keydown',e=>{
       $('#menu').hidden=true
       style(recall('style')||'modern',true)
     }
+    else if (small() && !sidebar.hidden && !code) sidebar.hidden=true
     else if (!inspector.hidden) deselect()
     else if (code) toggleCode(false)
     else if (scope && $('#board').dataset.tool==='select') navigate(byId(model,scope).group)
