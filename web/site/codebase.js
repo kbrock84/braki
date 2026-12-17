@@ -136,12 +136,15 @@ export function buildMap(sources,changes=new Map()){
     }
   }
   const lines=['diagram['+(changes.size?'Change graph':'Codebase map')+'](right)']
-  function walk(folder,indent){
+  const folders=new Map()
+  function walk(folder,indent,prefix=''){
     for(const [name,item] of folder){
       if(typeof item==='string')lines.push(indent+item+' = ['+quoted(name)+']')
       else {
-        lines.push(indent+'pkg'+(++seq)+' = group['+quoted(name)+'] {')
-        walk(item,indent+'  ')
+        const key='pkg'+(++seq)
+        folders.set(prefix+name+'/',key)
+        lines.push(indent+key+' = group['+quoted(name)+'] {')
+        walk(item,indent+'  ',prefix+name+'/')
         lines.push(indent+'}')
       }
     }
@@ -163,7 +166,10 @@ export function buildMap(sources,changes=new Map()){
     d.map=true
     d.paths=paths
     if(changes.size)d.diff=diff
-    if(root.size===1&&seq>files.size)d.open=['pkg'+(files.size+1)]
+    // A review scoped to one package would otherwise start as one closed box.
+    // Open only shared ancestors, keeping unrelated subsystems compact.
+    const targets=[...(changes.size?changes.keys():files)]
+    d.open=[...folders].filter(([prefix])=>targets.every(p=>p.startsWith(prefix))).map(([,id])=>id)
   })
   if(new TextEncoder().encode(source).length>524288)throw Error('Map exceeds 512 KiB. Select a smaller folder.')
   return source

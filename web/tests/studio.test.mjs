@@ -75,6 +75,15 @@ test('impacts follow importers with shortest paths, cycles, renames and deleted 
   assert.ok(reachable(model,id('src/convert.ts'),true).length>=3)
 })
 
+test('a focused review starts inside shared folders even with unrelated top-level code',()=>{
+  const sources=new Map([['web/site/view.js',''],['web/tests/view.js',''],['core/lib.rs','']])
+  const changes=parseDiff('diff --git a/web/site/view.js b/web/site/view.js\ndiff --git a/web/tests/view.js b/web/tests/view.js')
+  const text=buildMap(sources,changes)
+  const graph=scene(parse(text),null,text)
+  assert.deepEqual(graph.frames.map(n=>n.text),['web'])
+  assert.deepEqual(graph.nodes.map(n=>n.text).sort(),['core','site','tests'])
+})
+
 test('local folder import skips generated and secret files before reading, and enforces limits',async()=>{
   const file=(path,size=100)=>({webkitRelativePath:'root/'+path,size,text:async()=>{assert.equal(path,'lib/source.ts');return 'data'}})
   const sources=await readFolder(['lib/source.ts','.git/file.ts','foo/node_modules/build.ts','dist/min.js','.env.js','target/lib.rs','lib/source.d.ts'].map(p=>file(p)))
