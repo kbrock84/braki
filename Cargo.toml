@@ -1,12 +1,14 @@
 [package]
 name = "braki"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 edition = "2024"
 rust-version = "1.88"
 description = "A small, bracket-driven diagramming language that renders to SVG or HTML."
 license = "Apache-2.0"
 repository = "https://github.com/kbrock84/braki"
-include = ["src", "docs", "README.md", "LICENSE"]
+keywords = ["diagram", "flowchart", "svg", "dsl", "cli"]
+categories = ["visualization", "command-line-utilities"]
+include = ["/src", "/docs", "/README.md", "/LICENSE"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ctrlc = { version = "3", features = ["termination"] }

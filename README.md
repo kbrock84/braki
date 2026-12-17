@@ -44,10 +44,16 @@ grid {
 
 ## Use it
 
-Braki is one small program with nothing else to install. It isn't on npm or crates.io yet, so for now build it with [Rust](https://rustup.rs) 1.88 or newer:
+Braki is one small program with nothing else to install. It's in beta, so the language and the library may still change. Get it ready built from npm:
 
 ```sh
-cargo install --git https://github.com/kbrock84/braki
+npm install -g braki@beta
+```
+
+Or build it with [Rust](https://rustup.rs) 1.88 or newer:
+
+```sh
+cargo install braki --version 0.1.0-beta.1 --locked
 ```
 
 The examples below are in [this repository](examples), so clone it to follow along.
@@ -58,8 +64,6 @@ braki examples/checkout.braki -o out.html
 braki check examples/checkout.braki        # only report mistakes
 braki guide                                # print the guide, e.g. for a prompt
 ```
-
-Once it's on npm, `npm install braki` will fetch the same program, ready built.
 
 It's a Rust library too:
 
@@ -72,7 +76,7 @@ println!("{}", result.output.unwrap());
 
 Open the editor and choose a sample or start a blank diagram. Connect blocks on the canvas, double-click a group to work inside it, and switch to **Code** to edit the same Braki source. **Docs** includes a walkthrough and the language reference.
 
-Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable copy. To edit the same files as an agent, install the CLI from this checkout with `cargo install --path .` and run `braki edit path/to/folder`. It opens the editor at `https://braki.dev` with a private connection to the folder. Keep the link private and stop the server with Ctrl+C.
+Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable copy. To edit the same files as an agent, run `braki edit path/to/folder`. It opens the editor at `https://braki.dev` with a private connection to the folder. That site isn't online yet, so for now [run the editor locally](#run-the-site-locally). Keep the link private and stop the server with Ctrl+C.
 
 The connected editor can read and write regular `.braki` files in that folder. Choose **Save copy to CLI** to put a browser draft there. External changes refresh automatically. If a save conflicts with another edit, keep a copy before reloading. **Run** sends the saved workflow to a separate live page where you review and approve it. Code templates stay disabled in the editor.
 

@@ -78,11 +78,17 @@ The tests on GitHub fail if a license isn't one of those. Icons and other art ha
 
 ## Release
 
-Before tagging a release that includes `braki edit`, deploy `web/dist` to [braki.dev](https://braki.dev) over HTTPS. Check that the public editor loads, pairs with a local CLI in a disposable folder and asks for approval on each run. The CLI opens that origin by default.
+The editor site isn't online yet, and the README and `braki --help` say so. Before removing those notes, deploy `web/dist` to [braki.dev](https://braki.dev) over HTTPS. Check that the public editor loads, pairs with a local CLI in a disposable folder and asks for approval on each run. The CLI opens that origin by default.
 
 For local checks, run `rustup target add wasm32-unknown-unknown`, then `npm --prefix web test` and `npm --prefix web run dev`. In a second terminal set `BRAKI_EDITOR_ORIGIN` to `http://127.0.0.1:4173` and run `cargo run -- edit path/to/folder`. Build the deployable site with `npm --prefix web run build`.
 
-Set the version in `Cargo.toml` and push a matching tag, such as `v0.1.0`. [The workflow](.github/workflows/release.yml) builds Windows, macOS and Linux, for x64 and ARM, and publishes to npm with the `NPM_TOKEN` secret. Each platform is its own small package, with the licenses of everything built into it, and `braki` pulls in the one that fits.
+1. Set the version in `Cargo.toml` and in the README's install command. Run `cargo check` so that `Cargo.lock` follows, and merge that into `main`.
+2. Rehearse with `gh workflow run release.yml --ref main`. It builds Windows, macOS and Linux, for x64 and ARM, then installs the finished npm package and runs it. Nothing is published.
+3. Push a matching tag, such as `v0.1.0-beta.1`. [The workflow](.github/workflows/release.yml) does the same again, then waits for approval in the `release` environment before it publishes to npm and crates.io.
+
+The `release` environment holds two secrets, `NPM_TOKEN` and `CARGO_REGISTRY_TOKEN`. A version such as `0.1.0-beta.1` goes out under npm's `beta` tag, and one without a suffix under `latest`.
+
+On npm each platform is its own small package, such as `@braki/linux-x64`, with the licenses of everything built into it. `braki` pulls in the one that fits. If publishing stops halfway, run the failed job again: it skips what's already out. A published version can never be replaced, so a fix needs a new one.
 
 To try the packages locally, run `cargo build --release`, then `node npm/build.mjs`.
 

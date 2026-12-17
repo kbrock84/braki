@@ -17,6 +17,12 @@ const PLATFORMS = {
   'linux-arm64': 'aarch64-unknown-linux-musl',
 };
 
+// npm turns away some names that end in a platform, unless they're in a scope.
+const SCOPE = '@braki';
+
+// These crates leave out the license text that their repository has, so it's kept here.
+const LEFT_OUT = { 'https://github.com/madsmtm/objc2': 'objc2-MIT.txt' };
+
 const root = join(import.meta.dirname, '..');
 const dist = join(import.meta.dirname, 'dist');
 const artifacts = process.argv[2];
@@ -53,11 +59,14 @@ function notices(target) {
   };
   visit(resolve.root);
   used.delete(resolve.root);
-  const parts = packages.filter(({ id }) => used.has(id)).map(({ name, version, license, manifest_path }) => {
+  const parts = packages.filter(({ id }) => used.has(id)).map(({ name, version, license, repository, manifest_path }) => {
     const folder = dirname(manifest_path);
-    const files = readdirSync(folder).filter((file) => /^(licen[sc]e|copying|copyright|notice|unlicense)/i.test(file));
+    const files = readdirSync(folder)
+      .filter((file) => /^(licen[sc]e|copying|copyright|notice|unlicense)/i.test(file))
+      .map((file) => join(folder, file));
+    if (!files.length && LEFT_OUT[repository]) files.push(join(import.meta.dirname, LEFT_OUT[repository]));
     if (!files.length) throw new Error(`${name} comes without the text of its license`);
-    const texts = files.map((file) => readFileSync(join(folder, file), 'utf8').trim());
+    const texts = files.map((file) => readFileSync(file, 'utf8').trim());
     return [`${name} ${version} (${license})`, ...texts].join('\n\n');
   });
   return ['braki is built with these.', ...parts].join(`\n\n${'-'.repeat(80)}\n\n`) + '\n';
@@ -70,7 +79,7 @@ for (const platform of names) {
   const [os, cpu] = platform.split('-');
   const binary = os === 'win32' ? 'braki.exe' : 'braki';
   const from = artifacts ? join(artifacts, PLATFORMS[platform]) : join(root, 'target', 'release');
-  const folder = writePackage(`braki-${platform}`, [[join(from, binary), binary], license], {
+  const folder = writePackage(`${SCOPE}/${platform}`, [[join(from, binary), binary], license], {
     os: [os],
     cpu: [cpu],
     files: [binary, 'THIRD-PARTY.txt'],
@@ -79,9 +88,16 @@ for (const platform of names) {
   // Uploading build artifacts loses the executable bit.
   chmodSync(join(folder, binary), 0o755);
 }
-writePackage('braki', [[join(root, 'npm', 'braki.js'), 'braki.js'], [join(root, 'README.md'), 'README.md'], license], {
+const main = writePackage('braki', [[join(root, 'npm', 'braki.js'), 'braki.js'], license], {
   bin: { braki: 'braki.js' },
   files: ['braki.js'],
   engines: { node: '>=18' },
-  optionalDependencies: Object.fromEntries(names.map((platform) => [`braki-${platform}`, common.version])),
+  optionalDependencies: Object.fromEntries(names.map((platform) => [`${SCOPE}/${platform}`, common.version])),
 });
+
+// npm shows the README without the repository around it, so its links need to be whole.
+const at = field('repository').replace('https://github.com/', '');
+const readme = readFileSync(join(root, 'README.md'), 'utf8')
+  .replace(/src="(examples\/[^"]+)"/g, `src="https://raw.githubusercontent.com/${at}/v${common.version}/$1"`)
+  .replace(/\]\(((?:docs|examples|src)\b[^)]*|[A-Z]+(?:\.md)?)\)/g, `](https://github.com/${at}/blob/v${common.version}/$1)`);
+writeFileSync(join(main, 'README.md'), readme);
