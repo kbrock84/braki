@@ -47,12 +47,10 @@ grid {
 Braki is one small program with nothing else to install. It isn't on npm or crates.io yet, so for now build it with [Rust](https://rustup.rs) 1.88 or newer:
 
 ```sh
-git clone https://github.com/kbrock84/braki
-cd braki
-cargo install --path .
+cargo install --git https://github.com/kbrock84/braki
 ```
 
-Then draw one of the [examples](examples):
+The examples below are in [this repository](examples), so clone it to follow along.
 
 ```sh
 braki examples/checkout.braki              # writes examples/checkout.svg
