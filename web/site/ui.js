@@ -36,6 +36,35 @@ export function decorate() {
 }
 export const button = (action, key, label, css='') => `<button type="button" class="${css}" data-action="${action}">${key ? icon(key) : ''}${esc(label)}</button>`
 export const close = `<button data-action="close" class="icon" title="Close" aria-label="Close">${icon('close')}</button>`
+
+// Docking refits the diagram. Keep the original target under the pointer
+// through a double-click or a follow-up drag, including connection handles.
+export function inspectorDelay(panel,events) {
+  let timer
+  const held=new Set()
+  function schedule() {
+    clearTimeout(timer)
+    if (!held.size && panel.classList.contains('opening')) {
+      timer=setTimeout(()=>panel.classList.remove('opening'),500)
+    }
+  }
+  events.addEventListener('pointerdown',e=>{
+    if (!panel.classList.contains('opening')) return
+    held.add(e.pointerId)
+    clearTimeout(timer)
+  })
+  function release(e) {
+    if (held.delete(e.pointerId)) schedule()
+  }
+  events.addEventListener('pointerup',release)
+  events.addEventListener('pointercancel',release)
+  events.addEventListener('blur',()=>{held.clear();schedule()})
+  return waiting=>{
+    panel.classList.toggle('opening',waiting)
+    schedule()
+  }
+}
+
 let timeout
 export function toast(message, time=3600) {
   const el = $('#toast')

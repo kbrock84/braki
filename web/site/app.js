@@ -1,4 +1,4 @@
-import { $, $$, decorate, icon, button, esc, menu, modal, toast, download } from './ui.js'
+import { $, $$, decorate, icon, button, esc, menu, modal, toast, download, inspectorDelay } from './ui.js'
 import { add, append, byId, compiler, connection, ident, label, named, position, quoted, removeRanges,
   replace, samples, title, basics, view, W, H } from './model.js'
 import { sprite, registerIcons } from './art.js'
@@ -206,12 +206,11 @@ function goIssue(i) {
   locate([start,start+(lines[d.line-1]?.length||0)])
 }
 
-let opening
+const deferInspector=inspectorDelay(inspector,window)
 function deselect() {
   selected=edge=null
-  clearTimeout(opening)
   inspector.hidden=true
-  inspector.classList.remove('opening')
+  deferInspector(false)
   for(const el of $$('.selected')) el.classList.remove('selected')
   if (file?.pending && receiveDisk(file,file.pending)) {
     render()
@@ -265,11 +264,7 @@ function select(id,{focus=false,pointer=false}={}) {
   if (small()) sidebar.hidden=true
   const card=$$('.card').find(el=>el.dataset.id===id)
   card?.classList.add('selected')
-  // Highlight immediately, but keep the target still for a second click.
-  if (waitForDoubleClick) {
-    inspector.classList.add('opening')
-    opening=setTimeout(()=>inspector.classList.remove('opening'),250)
-  }
+  if (waitForDoubleClick) deferInspector(true)
   inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
     if (file.pending) return warnPending()
     const next=restyle(file.source,node,value,shape?isShape:isColor)
