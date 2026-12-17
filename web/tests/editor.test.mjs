@@ -1,0 +1,158 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { add, byId, compiler, expression, layout, position, positions, samples, view } from '../site/model.js'
+import { colorOf, colorPanel, isColor, restyle } from '../site/color.js'
+import { isShape, shape, shapes, themes } from '../site/themes.js'
+import { artworkFile } from '../site/drawing.js'
+import { draft, save } from '../site/storage.js'
+
+const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
+const release = samples['release-pipeline.braki']
+function parse(source, files) {
+  const result = inspect('example.braki', source, files)
+  assert.ok(result.valid, JSON.stringify(result.issues))
+  return result
+}
+
+test('the editor and review examples use the real Braki parser and planner', async () => {
+  for (const source of Object.values(samples)) parse(source)
+  const source = await readFile(new URL('../../examples/editor-review.braki',import.meta.url),'utf8')
+  const review = parse(source)
+  assert.equal(review.runnable, true)
+  assert.equal(review.nodes.filter(n=>n.kind==='prompt').length, 4)
+  assert.equal(review.edges.filter(e=>e.to==='summary').length, 3)
+  assert.equal(review.nodes.some(n=>n.source.looks.includes('edit')), false)
+  assert.equal(inspect('broken.braki','diagram[').valid, false)
+})
+
+test('collapsed groups show boundary wires and hide their internal steps', () => {
+  const m = parse(release)
+  assert.ok(m.runnable)
+  const root = view(m,null), nested = view(m,'build')
+  assert.equal(root.nodes.length,7)
+  assert.equal(root.edges.length,8)
+  assert.ok(root.edges.some(e=>e.a==='release' && e.b==='build'))
+  assert.ok(root.edges.some(e=>e.a==='build' && e.b==='approve'))
+  assert.deepEqual(nested.nodes.map(n=>n.id),['compile','pack'])
+  assert.equal(nested.edges.length,1)
+  const next = add(release,m,'build','group')
+  assert.equal(byId(parse(next.source),next.id).group,'build')
+})
+
+test('styling a nested workflow preserves instructions, comments and native options', () => {
+  const source = '// 🧪 Ünicode\r\n' + release.replace('Review code','Review (red) 🚀').replace('blockers.")','blockers.")(model blue can edit) // keep')
+  let text = source
+  function style(id,value,match) {
+    text=restyle(text,byId(parse(text),id),value,match)
+  }
+  style('review','#FcA',isColor)
+  style('review','diamond',isShape)
+  const node = byId(parse(text),'review')
+  assert.equal(colorOf(node),'#ffccaa')
+  assert.equal(shape(node),'diamond')
+  assert.equal(node.source.work,byId(parse(source),'review').source.work)
+  assert.ok(text.includes('(model blue can edit #FcA diamond) // keep'))
+  style('review','',isColor)
+  style('review','',isShape)
+  assert.equal(text,source)
+  style('build','frame',isShape)
+  style('build','pink',isColor)
+  assert.equal(text,source.replace('(teal) {','(frame pink) {'))
+  assert.ok(parse(text).runnable)
+})
+
+test('inline labels and group boundaries survive changing color and shape', () => {
+  const source = 'a = [First]\n{a} > '+expression('node','Last | "step" >')
+  const last = parse(source).nodes.find(n=>n.id!=='a')
+  const changed = restyle(source,last,'#013abc',isColor)
+  assert.equal(changed,source+'(#013abc)')
+  assert.equal(parse(changed).edges.length,1)
+  assert.equal(parse(changed).nodes.find(n=>n.id!=='a').text,'Last | "step" >')
+})
+
+test('diagram swatches deduplicate custom colors from nested and visible blocks', () => {
+  const m = parse(release.replace('Build assets", "npm run build")','Build assets", "npm run build")(#abc)')
+    .replace('(chat red)','(chat #AABBCC)').replace('(deploy green)','(deploy #123456)'))
+  const panel = colorPanel(byId(m,'ship'),m.nodes)
+  assert.equal(panel.match(/aria-label="Use #aabbcc"/g)?.length,1)
+  assert.doesNotMatch(panel,/aria-label="Use #123456"/)
+  assert.doesNotMatch(panel,/aria-label="Use #0d949e"/)
+})
+
+test('every selectable shape compiles, can be cleared and coexists with custom color', () => {
+  const source = 'n = run("Check", "echo (green)")(#0099aa)'
+  const node = byId(parse(source),'n')
+  for (const name of Object.keys(shapes)) {
+    const text = restyle(source,node,name,isShape)
+    const styled = byId(parse(text),'n')
+    assert.equal(shape(styled),name)
+    assert.equal(colorOf(styled),'#0099aa')
+    assert.equal(restyle(text,styled,'',isShape),source)
+  }
+})
+
+test('all themes export both cards and flowcharts as self-contained, escaped SVG', () => {
+  const m = parse(release.replace('Release version','<script>&').replace('teal','#123abc'))
+  const graph = view(m,null)
+  const css = {getPropertyValue:()=> '#223344'}
+  for (const style of Object.keys(themes)) {
+    for (const geometry of ['flow','cards']) {
+      globalThis.document={documentElement:{dataset:{style,geometry}}}
+      try {
+        const svg = artworkFile(graph,layout(graph,m.direction),m.direction,css)
+        assert.match(svg,/^<svg /)
+        assert.match(svg,/&lt;script&gt;&amp;/)
+        assert.match(svg,/#123abc/)
+        assert.doesNotMatch(svg,/<script>|undefined|NaN|var\(/)
+        assert.equal(svg.includes('M113 1 224 41 113 81 2 41Z'),geometry==='flow')
+      } finally {
+        delete globalThis.document
+      }
+    }
+  }
+})
+
+test('positions round-trip through comments, even for IDs shared with object properties', () => {
+  const source='constructor = [Start]\nnext = [Next]\n{constructor} > {next}\n'
+  const m = parse(source)
+  const moved = position(source,m.nodes,{next:{x:-20.3,y:17}})
+  const points = layout(view(m,null),m.direction,positions(moved))
+  assert.deepEqual(points.next,{x:-20,y:17})
+  assert.ok(Number.isFinite(points.constructor.x))
+  assert.equal(position(moved,m.nodes),moved)
+  assert.equal(parse(moved).nodes.length,2)
+})
+
+test('a second save waits for the first and uses its new version', async () => {
+  const f = draft('local.braki','v1',1)
+  const writes = []
+  const store = {async write(name,source,version) {
+    writes.push([source,version])
+    return version+1
+  }}
+  f.source='v2'
+  f.changes++
+  const work=save(f,store,()=>{})
+  f.source='v3'
+  f.changes++
+  await Promise.all([work, save(f,store,()=>{})])
+  assert.deepEqual(writes,[['v2',1],['v3',2]])
+  assert.equal(f.saved,'v3')
+  assert.equal(f.savedChanges,f.changes)
+})
+
+test('a stale disk save keeps local edits and does not retry over the external version', async () => {
+  const f = draft('local.braki','old','v1',true)
+  f.source='mine'
+  f.changes++
+  let attempts=0
+  const store={async write(){attempts++; throw Error('changed on disk')}}
+  await save(f,store,()=>{})
+  await save(f,store,()=>{})
+  assert.equal(attempts,1)
+  assert.equal(f.error,'changed on disk')
+  assert.equal(f.saved,'old')
+  assert.equal(f.source,'mine')
+  assert.equal(f.version,'v1')
+})

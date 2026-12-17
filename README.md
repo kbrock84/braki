@@ -70,6 +70,27 @@ let result = braki::render("[a] -hello> [b]", &braki::Options::default());
 println!("{}", result.output.unwrap());
 ```
 
+## Edit visually
+
+Open the editor and choose a sample or start a blank diagram. Connect blocks on the canvas, double-click a group to work inside it, and switch to **Code** to edit the same Braki source. **Docs** includes a walkthrough and the language reference.
+
+Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable copy. To edit the same files as an agent, install the CLI from this checkout with `cargo install --path .` and run `braki edit path/to/folder`. It opens the editor at `https://braki.dev` with a private connection to the folder. Keep the link private and stop the server with Ctrl+C.
+
+The connected editor can read and write regular `.braki` files in that folder. Choose **Save copy to CLI** to put a browser draft there. External changes refresh automatically. If a save conflicts with another edit, keep a copy before reloading. **Run** sends the saved workflow to a separate live page where you review and approve it. Code templates stay disabled in the editor.
+
+### Run the site locally
+
+With Node 22 or newer and Rust installed, run these commands from the repository root.
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm --prefix web run dev
+```
+
+Visit [the local editor](http://127.0.0.1:4173/). To pair with that preview, set `BRAKI_EDITOR_ORIGIN` to `http://127.0.0.1:4173` in a second terminal before running `cargo run -- edit path/to/folder`. The URL must match the preview exactly.
+
+`npm --prefix web test` builds the WebAssembly module and tests the editor. `npm --prefix web run build` creates the static site in `web/dist`. Serve the directory at the site root with `application/wasm` for `.wasm` files. The [editor review workflow](examples/editor-review.braki) checks usability, file integrity and run permissions. [See the review instructions](examples/README.md#ones-that-run).
+
 ## What's in the box
 
 Over 90 ready-made elements for engineering diagrams and user flows: queues, events, servers, documents, devices, screens, payments and more. Each name is a type, as in `server[Orders]`, and also a look, as in `db[Passwords](lock)`.

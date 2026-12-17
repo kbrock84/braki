@@ -11,10 +11,6 @@ on:
 permissions:
   contents: read
 
-# This repository uses SHA-256, which the checkout only notices if git starts that way.
-env:
-  GIT_DEFAULT_HASH: sha256
-
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -37,6 +33,11 @@ jobs:
           if grep -vE '\b(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Zlib)\b' licences.txt; then exit 1; fi
           if grep -E 'AND .*(GPL|MPL|EPL|CDDL)|(GPL|MPL|EPL|CDDL)[^ ]* AND' licences.txt; then exit 1; fi
       - run: cargo test --locked -- --include-ignored
+      - name: Build and test the diagram editor
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          npm --prefix web test
       - run: cargo bench --locked
 
   build:
