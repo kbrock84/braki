@@ -21,7 +21,7 @@ pub struct Link {
     pub label_across: f64,
 }
 
-/// Part of an edge, between neighbouring ranks.
+/// Part of an edge, between neighboring ranks.
 pub struct Segment {
     /// Positions across the flow.
     pub start: f64,
@@ -126,8 +126,8 @@ fn order(links: &[Link], items: &mut Vec<Item>) -> (Vec<Vec<usize>>, Vec<Step>) 
         let (first, last) = (items[ends[0].0].rank, items[ends[1].0].rank);
         let mut path = vec![ends[0]];
         for rank in first + 1..last {
-            let labelled = l.label_across > 0.0 && rank == (first + last) / 2;
-            let half = if labelled { l.label_across / 2.0 + 4.0 } else { LANE / 2.0 };
+            let labeled = l.label_across > 0.0 && rank == (first + last) / 2;
+            let half = if labeled { l.label_across / 2.0 + 4.0 } else { LANE / 2.0 };
             path.push((items.len(), 0.0));
             items.push(Item { rank, before: half, after: half, lane: true });
         }
@@ -144,7 +144,7 @@ fn order(links: &[Link], items: &mut Vec<Item>) -> (Vec<Vec<usize>>, Vec<Step>) 
 }
 
 /// Positions for every item. Chains of items get the very same one, so their arrows are straight; parents are
-/// centred over their children where there is no one chain to follow.
+/// centered over their children where there is no one chain to follow.
 fn line_up(items: &[Item], ranks: &[Vec<usize>], steps: &[Step], gap: f64) -> Vec<f64> {
     let next = chain_up(items, ranks, steps);
 
@@ -166,7 +166,7 @@ fn line_up(items: &[Item], ranks: &[Vec<usize>], steps: &[Step], gap: f64) -> Ve
         count += 1;
     }
 
-    // How far apart neighbouring chains have to stay.
+    // How far apart neighboring chains have to stay.
     let mut apart: Vec<(usize, usize, f64)> = Vec::new();
     for pair in ranks.iter().flat_map(|rank| rank.windows(2)) {
         let (a, b) = (pair[0], pair[1]);
@@ -181,7 +181,7 @@ fn line_up(items: &[Item], ranks: &[Vec<usize>], steps: &[Step], gap: f64) -> Ve
         left_of[*b].push((*a, *distance));
         right_of[*a].push((*b, *distance));
     }
-    // What arrows out and arrows in pull each chain towards: some distance from another chain.
+    // What arrows out and arrows in pull each chain toward: some distance from another chain.
     let mut pulls: Vec<[Vec<(usize, f64)>; 2]> = vec![Default::default(); count];
     for s in steps {
         let (a, b) = (chain_of[s.from], chain_of[s.to]);
@@ -209,8 +209,8 @@ fn line_up(items: &[Item], ranks: &[Vec<usize>], steps: &[Step], gap: f64) -> Ve
             }
         }
         for Family { parent, children } in &families {
-            // The smallest moves that centre it. Anything larger could make families push each other ever further.
-            let by = off_centre(&x, *parent, children) / (children.len() + 1) as f64;
+            // The smallest moves that center it. Anything larger could make families push each other ever further.
+            let by = off_center(&x, *parent, children) / (children.len() + 1) as f64;
             x[*parent] -= by * children.len() as f64;
             children.iter().for_each(|(c, _)| x[*c] += by);
         }
@@ -231,7 +231,7 @@ fn line_up(items: &[Item], ranks: &[Vec<usize>], steps: &[Step], gap: f64) -> Ve
     let mut x: Vec<f64> = right.iter().zip(&left).map(|(r, l)| (r + l) / 2.0).collect();
 
     for Family { parent, children } in &families {
-        let by = off_centre(&x, *parent, children);
+        let by = off_center(&x, *parent, children);
         let own = |c: &usize| children.iter().any(|(child, _)| child == c);
         let free = children.iter().all(|(c, _)| {
             left_of[*c].iter().all(|(a, d)| own(a) || x[*a] + d <= x[*c] + by + 0.01)
@@ -248,7 +248,7 @@ fn line_up(items: &[Item], ranks: &[Vec<usize>], steps: &[Step], gap: f64) -> Ve
         blocks_in[chain_of[i]].push(offsets[i]);
     }
     for c in 0..count {
-        // What is centred on something, or over several others, stays there.
+        // What is centered on something, or over several others, stays there.
         if pulls[c].iter().any(|side| side.len() > 1) || in_family(c) {
             continue;
         }
@@ -278,7 +278,7 @@ struct Family {
 }
 
 /// How far the parent is beyond the middle of its children.
-fn off_centre(x: &[f64], parent: usize, children: &[(usize, f64)]) -> f64 {
+fn off_center(x: &[f64], parent: usize, children: &[(usize, f64)]) -> f64 {
     children.iter().map(|(c, distance)| x[parent] + distance - x[*c]).sum::<f64>() / children.len() as f64
 }
 

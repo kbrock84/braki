@@ -68,17 +68,17 @@ The built-in types are written in braki, in [types.braki](src/types.braki), and 
 
 ## Dependencies
 
-Braki has few, and each should earn its place. Their licences must be permissive, such as MIT, Apache 2.0, BSD or Zlib. Nothing under the GPL, AGPL, LGPL or another copyleft licence can go in, unless it also offers a permissive one. This lists them all:
+Braki has few, and each should earn its place. Their licenses must be permissive, such as MIT, Apache 2.0, BSD or Zlib. Nothing under the GPL, AGPL, LGPL or another copyleft license can go in, unless it also offers a permissive one. This lists them all:
 
 ```sh
 cargo tree --target all --prefix none -f "{p}: {l}"
 ```
 
-The tests on GitHub fail if a licence isn't one of those. Icons and other art have to be your own work, or come with a licence that permissive too.
+The tests on GitHub fail if a license isn't one of those. Icons and other art have to be your own work, or come with a license that permissive too.
 
 ## Release
 
-Set the version in `Cargo.toml` and push a matching tag, such as `v0.1.0`. [The workflow](.github/workflows/release.yml) builds Windows, macOS and Linux, for x64 and ARM, and publishes to npm with the `NPM_TOKEN` secret. Each platform is its own small package, with the licences of everything built into it, and `braki` pulls in the one that fits.
+Set the version in `Cargo.toml` and push a matching tag, such as `v0.1.0`. [The workflow](.github/workflows/release.yml) builds Windows, macOS and Linux, for x64 and ARM, and publishes to npm with the `NPM_TOKEN` secret. Each platform is its own small package, with the licenses of everything built into it, and `braki` pulls in the one that fits.
 
 To try the packages locally, run `cargo build --release`, then `node npm/build.mjs`.
 

@@ -469,7 +469,7 @@ impl Parser<'_> {
 
     /// ```text
     /// >  <  <>            bare arrows
-    /// -label>  <label-    labelled, pointing right or left
+    /// -label>  <label-    labeled, pointing right or left
     /// <label>             both ways
     /// -  -label-          plain line
     /// ```

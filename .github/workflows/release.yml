@@ -25,13 +25,13 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: examples
-      - name: Check that every licence is permissive
+      - name: Check that every license is permissive
         if: runner.os == 'Linux'
         run: |
-          cargo tree --locked --target all -e normal,build,dev --prefix none -f '{l}' | sed 's/ (\*)$//' | sort -u > licences.txt
-          cat licences.txt
-          if grep -vE '\b(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Zlib)\b' licences.txt; then exit 1; fi
-          if grep -E 'AND .*(GPL|MPL|EPL|CDDL)|(GPL|MPL|EPL|CDDL)[^ ]* AND' licences.txt; then exit 1; fi
+          cargo tree --locked --target all -e normal,build,dev --prefix none -f '{l}' | sed 's/ (\*)$//' | sort -u > licenses.txt
+          cat licenses.txt
+          if grep -vE '\b(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Zlib)\b' licenses.txt; then exit 1; fi
+          if grep -E 'AND .*(GPL|MPL|EPL|CDDL)|(GPL|MPL|EPL|CDDL)[^ ]* AND' licenses.txt; then exit 1; fi
       - run: cargo test --locked -- --include-ignored
       - run: cargo bench --locked
 

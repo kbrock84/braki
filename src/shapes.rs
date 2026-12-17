@@ -24,7 +24,7 @@ pub struct Shape {
     pub path: Option<fn(f64, f64) -> String>,
     /// SVG path data for extra lines drawn on top, unfilled.
     pub detail: Option<fn(f64, f64) -> String>,
-    /// Where the text is centred.
+    /// Where the text is centered.
     pub text_center: fn(f64, f64) -> Point,
     /// The height that arrows from the side aim at.
     pub middle: fn(f64, f64) -> f64,
@@ -362,7 +362,7 @@ fn rounded(w: f64, h: f64, r: f64, top: f64) -> String {
     )
 }
 
-/// Where the line from inside a closed outline towards `toward` crosses it.
+/// Where the line from inside a closed outline toward `toward` crosses it.
 pub fn crossing(outline: &[Point], inside: Point, toward: Point) -> Point {
     let (dx, dy) = (toward.x - inside.x, toward.y - inside.y);
     let mut best = 0.0;

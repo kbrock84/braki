@@ -45,7 +45,7 @@ pub struct Placing {
     pub across: Align,
     /// Top, middle or bottom, within a row.
     pub down: Align,
-    /// The least space between neighbours, across and down.
+    /// The least space between neighbors, across and down.
     pub gap: Option<(f64, f64)>,
     /// Scales the usual space between things. Without one, it is the same as outside.
     pub scale: Option<f64>,

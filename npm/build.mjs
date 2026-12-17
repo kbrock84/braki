@@ -40,7 +40,7 @@ function writePackage(name, files, details) {
   return folder;
 }
 
-/** The licences of everything that is built into a binary. They ask to be passed on with it. */
+/** The licenses of everything that is built into a binary. They ask to be passed on with it. */
 function notices(target) {
   const call = ['metadata', '--format-version', '1', '--locked', '--filter-platform', target];
   const { packages, resolve } = JSON.parse(execFileSync('cargo', call, { cwd: root, maxBuffer: 1 << 28 }));
@@ -56,7 +56,7 @@ function notices(target) {
   const parts = packages.filter(({ id }) => used.has(id)).map(({ name, version, license, manifest_path }) => {
     const folder = dirname(manifest_path);
     const files = readdirSync(folder).filter((file) => /^(licen[sc]e|copying|copyright|notice|unlicense)/i.test(file));
-    if (!files.length) throw new Error(`${name} comes without the text of its licence`);
+    if (!files.length) throw new Error(`${name} comes without the text of its license`);
     const texts = files.map((file) => readFileSync(join(folder, file), 'utf8').trim());
     return [`${name} ${version} (${license})`, ...texts].join('\n\n');
   });
