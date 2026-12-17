@@ -5,17 +5,28 @@ export function glass(d, color, width=4, mounting=false) {
   const line=(w,c,opacity=1,extra='')=>`<path d="${d}" stroke="${c}" stroke-width="${(w*width).toFixed(2)}" opacity="${opacity}" ${extra}/>`
   const blur=v=>`filter="blur(${v}px)"`
   const shift=(x,y)=>`transform="translate(${x} ${y})"`
+  // A small diameter tube (wires and icons) needs a simpler profile at 1x.
+  if (!mounting) return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    ${line(4.5,color,.24,blur(width*2))}
+    ${line(1.45,color,.85,blur(width*.55))}
+    ${line(1,color)}
+    ${line(.45,'#fff',.9)}
+  </g>`
+  // Light spills onto the surface behind the tube. Keep the lower lip in
+  // shadow and offset the long reflections from the luminous gas inside.
   return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    ${mounting?line(1.7,'#010107',.88,shift(1,4)+' '+blur(1.8)):''}
-    ${line(5,color,.18,blur(width*3.1))}
-    ${line(2.4,color,.44,blur(width*1.35))}
-    ${line(1.28,'#080717',.7)}
-    ${line(1.10,color,.74)}
-    ${line(.90,'#120e2e',.38)}
-    ${line(.77,color)}
-    ${line(.58,color,1,blur(width*.42))}
-    ${line(.39,'#fff',.9)}
-    ${line(.12,'#fff',.63,shift(-width*.34,-width*.34)+' stroke-dasharray="36 15 7 40 18 11"')}
+    ${line(5.5,color,.17,shift(1,4)+' '+blur(width*3.3))}
+    ${line(2.4,color,.53,shift(0,2)+' '+blur(width*1.42))}
+    ${line(1.52,'#060512',.72,shift(0,2.3)+' '+blur(1.1))}
+    ${line(1.5,color,.67)}
+    ${line(1.32,'#0b091c',.79)}
+    ${line(1.06,color,.72)}
+    ${line(.79,color)}
+    ${line(.6,color,.95,blur(width*.45))}
+    ${line(.46,'#fff',.82)}
+    ${line(.22,'#fff')}
+    ${line(.14,'#fff',.75,shift(-width*.56,-width*.56)+' stroke-dasharray="42 7 9 35 21 54"')}
+    ${line(.12,color,.87,shift(width*.59,width*.59))}
   </g>`
 }
 
