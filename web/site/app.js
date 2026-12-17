@@ -6,7 +6,7 @@ import { canvas } from './canvas.js'
 import { inspectNode, inspectEdge } from './inspect.js'
 import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage.js'
 import { docs, keys } from './docs.js'
-import { themes, themeName, isShape, technical } from './themes.js'
+import { themes, themeName, isShape, isDark } from './themes.js'
 import { restyle, isColor } from './color.js'
 
 decorate()
@@ -21,21 +21,29 @@ const workspace=()=>file.disk ? disk : browser.files
 const fileTitle=f=>f===file&&model?.title || f.source.match(/^\s*diagram\[([^\]\n]+)\]/m)?.[1] || f.name.slice(0,-6)
 const store=f=>f.disk?cli:browser
 const sourceMap=f=>Object.fromEntries((f.disk?disk:browser.files).map(d=>[d.name,d.source]))
-const inspect=text=>compile(file.name,text,{...sourceMap(file),[file.name]:text})
+const inspect=text=>compile(file.name,text,{...sourceMap(file),[file.name]:text},isDark())
 function remember(key,value) {try {localStorage.setItem(key,value)} catch {}}
 function recall(key) {try {return localStorage.getItem(key)} catch {}}
+const systemMode=matchMedia('(prefers-color-scheme:dark)')
+// Earlier versions remembered a second preference for the technical themes.
+let preference=recall('theme')||recall('technical-mode')
 function theme(dark,save=true) {
   document.documentElement.dataset.theme=dark?'dark':'light'
-  $('[data-action="theme"]').innerHTML=icon(dark?'sun':'moon')
-  if(save) remember(technical()?'technical-mode':'theme',dark?'dark':'light')
+  const toggle=$('[data-action="theme"]')
+  toggle.innerHTML=icon(dark?'sun':'moon')
+  toggle.title=dark?'Switch to light mode':'Switch to dark mode'
+  if (save) {
+    preference=document.documentElement.dataset.theme
+    remember('theme',preference)
+  }
+  // The live canvas uses CSS colors. Only the standalone Braki SVG needs
+  // recompiling, so a mode change leaves selection, edits and zoom intact.
+  if (file && model) model.svg=inspect(file.source).svg
 }
 document.documentElement.dataset.style=Object.hasOwn(themes,recall('style'))?recall('style'):'modern'
 document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
-function restoreMode() {
-  theme(technical()?recall('technical-mode')!=='light':
-    recall('theme')==='dark' || (!recall('theme') && matchMedia('(prefers-color-scheme:dark)').matches),false)
-}
-restoreMode()
+theme(preference?preference==='dark':systemMode.matches,false)
+systemMode.addEventListener('change',event=>{if (!preference) theme(event.matches,false)})
 function geometry(kind) {
   document.documentElement.dataset.geometry=kind
   remember('geometry',kind)
@@ -44,21 +52,24 @@ function geometry(kind) {
 function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
-  restoreMode()
   library()
   if(model.valid) board.draw(model,scope,file.source,false)
 }
 function appearance(el) {
   const current=themeName()
-  const items=Object.entries(themes).map(([key,[name,bg,fg]])=>
-    `<button data-style-choice="${key}" class="${key===current?'chosen':''}">
+  const items=Object.entries(themes).map(([key,[name,light,dark]])=>{
+    const [bg,fg]=isDark()?dark:light
+    return `<button data-style-choice="${key}" class="${key===current?'chosen':''}">
      <svg width="27" height="21" viewBox="0 0 27 21"><rect x=".5" y=".5" width="26" height="20" rx="5" fill="${bg}" stroke="var(--border)"/>
      <path d="M5 7h8v7h9" fill="none" stroke="${fg}" stroke-width="1.5"/><g fill="${fg}"><circle cx="6" cy="7" r="3"/><circle cx="21" cy="14" r="3"/></g></svg>
-     ${name} ${key===current?icon('check',15):''}</button>`).join('')
+     ${name} ${key===current?icon('check',15):''}</button>`
+  }).join('')
   const flow=document.documentElement.dataset.geometry==='flow'
   menu(el, '<small>Shapes</small>'+button('cards','box','Cards',flow?'':'chosen')+
     button('flow','flow','Flowchart',flow?'chosen':'')+'<small>Theme</small>'+items+
-    '<small>Color mode</small>'+button('light','sun','Light')+button('dark','moon','Dark'))
+    '<small>Color mode</small>'+button('light','sun','Light',isDark()?'':'chosen')+
+    button('dark','moon','Dark',isDark()?'chosen':''))
+  for (const option of $$('#menu button')) option.setAttribute('aria-pressed',option.classList.contains('chosen'))
   for (const choice of $$('[data-style-choice]')) {
     choice.onpointerenter=e=>{if(e.pointerType==='mouse') style(choice.dataset.styleChoice,true)}
     choice.onpointerleave=()=>{if (!$('#menu').hidden) style(current,true)}
@@ -549,7 +560,7 @@ const actions={
   appearance,cards:()=>geometry('cards'),flow:()=>geometry('flow'),light:()=>theme(false),dark:()=>theme(true),
   sidebar:()=>sidebar.hidden=!sidebar.hidden,
   canvas:()=>toggleCode(false),code:()=>toggleCode(true),
-  theme:()=>theme(document.documentElement.dataset.theme!=='dark'),
+  theme:()=>theme(!isDark()),
   file:fileMenu,export:exportMenu,storage,preview,
   import:()=>$('#picker').click(),new:()=>nameDialog('new'),rename:()=>nameDialog('rename'),duplicate:()=>nameDialog('duplicate'),
   embed,delete:()=>modal('Delete browser draft?',`<p>${esc(file.name)} will be removed from this browser.</p><footer>${button('close','','Cancel')}${button('confirmDelete','trash','Delete','danger border')}</footer>`),
