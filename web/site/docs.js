@@ -21,6 +21,23 @@ const articles = {
 Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, scripts and questions do work. Drag a block from the library to put it exactly where you want. Double-click empty space for the library at that point. Drag the background to pan, scroll to zoom and press F to fit.
 
 Auto layout clears manual positions at the current level. The editor keeps positions as ¦// @position¦ comments. Braki's own SVG renderer lays out from the language, including rows, columns and grids. Use Export → Canvas SVG for the illustrated view, or Braki SVG for that renderer's precise placement, sequence diagrams and shapes.`,
+  'Shapes and color': `## Change the whole canvas
+Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
+
+Pick Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. Each theme works with both layouts. Hover over a theme to preview it. Light and Dark control the interface. Technical themes keep their dark drawing surface. The browser remembers these preferences.
+
+## Make one step stand out
+Select a block, choose a swatch or open the color picker. You can paste a three- or six-digit hex value such as ¦#df347b¦ and press Enter. Custom colors on other blocks appear under **In this diagram**, including colors from nested groups. Use **Reset** to restore the default.
+
+Choose **Shape** to override a single block even in Cards. **Automatic** returns it to the canvas setting.
+
+Colors and shapes apply immediately. Undo reverses the last change. Use **Apply** for text and command edits. The block's explicit style travels with the .braki file. For example, this command stays a script even when drawn as a hexagon.
+
+~~~braki
+tests = run("Run tests", "npm test")(hexagon #df347b)
+~~~
+
+Export **Canvas SVG** to share the current theme, shapes and positions. Export **Braki source** to let someone edit the diagram.`,
   'Sub-diagrams': `A sub-diagram can keep ten related steps under one card. Double-click the card, use the sidebar tree, or choose Open in its inspector. Use the breadcrumb to come back.
 
 ## Steps in one workflow

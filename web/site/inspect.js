@@ -22,7 +22,7 @@ export function inspectNode(n,model,types,commit,setColor) {
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${sprite(n.file?'group':kind)}<h2>${esc(title(n.file?'group':kind))}</h2>${close}</div>
     <div class="ref">${named(n)?`{${id}}`:'Unnamed block'}</div>
-    ${colorPanel(n)}
+    ${colorPanel(n,model.nodes)}
     <label>Shape<select id="shape"><option value="">Automatic</option>${Object.entries(shapes).map(([value,name])=>
       `<option value="${value}" ${s.looks.findLast(visual(isShape))===value?'selected':''}>${name}</option>`).join('')}</select></label>
     ${group||n.file?button('open','layers','Open sub-diagram','border wide'):''}

@@ -27,13 +27,21 @@ export function restyle(text,node,value,matches) {
   return replace(text,[start+at,start+section.length],style)
 }
 
-export function colorPanel(n) {
+const swatches={auto:null,...palette}
+function selection(n) {
   const active=colorOf(n)
-  const swatches={auto:null,...palette}
-  const activeWord=Object.keys(swatches).find(k=>swatches[k]===active)
-  const hex=active||n.color||palette.gray
+  const word=Object.keys(swatches).find(k=>swatches[k]===active)||'Custom'
+  return {active,word,hex:active||n.color||palette.gray}
+}
+
+// Draw the extra palette from the file itself, so agent-authored colors and
+// colors used inside a collapsed sub-diagram are immediately reusable.
+export function colorPanel(n,nodes) {
+  const {active,word,hex}=selection(n)
+  const shared=new Set(nodes.filter(other=>other.id!==n.id).map(colorOf))
+  for (const color of Object.values(swatches)) shared.delete(color)
   return `<div class="colorPanel">
-    <div class="colorTitle"><b>Block color</b><small>${esc(activeWord||'Custom')}</small></div>
+    <div class="colorTitle"><b>Block color</b><small>${esc(word)}</small></div>
     <div class="swatches">${Object.entries(swatches).map(([word,value])=>
       `<button type="button" class="swatch" aria-label="${word==='auto'?'Reset color':word}" aria-pressed="${active===value}" title="${word==='auto'?'Use type default':word+' · '+value}" data-color="${value?word:''}" style="--swatch:${value||'var(--bg)'}">${value?icon('check',14):''}</button>`
     ).join('')}</div>
@@ -41,6 +49,9 @@ export function colorPanel(n) {
       <input type="text" aria-label="Hex color" maxlength="7" value="${hex}" spellcheck="false" placeholder="#64748b">
       <button type="button" data-color="" title="Use type default">Reset</button>
     </div>
+    ${shared.size?`<div class="sharedColors"><small>In this diagram</small><div>${[...shared].map(c=>
+      `<button type="button" class="swatch" data-color="${c}" title="${c}" aria-label="Use ${c}" aria-pressed="${active===c}" style="--swatch:${c}">${icon('check',14)}</button>`
+    ).join('')}</div></div>`:''}
   </div>`
 }
 
@@ -49,9 +60,16 @@ export function bindColor(panel,n,set) {
   const picker=el.querySelector('[type=color]'), hex=el.querySelector('[type=text]')
   const apply=value=>{
     if(!set(value)) return
-    const next=panel.querySelector('.colorPanel')
-    next.outerHTML=colorPanel(n)
-    bindColor(panel,n,set)
+    // Replacing the focused input fires another change event during Enter.
+    // Keep the controls mounted so keyboard focus and pending edits survive.
+    const selected=selection(n)
+    el.querySelector('.colorTitle small').textContent=selected.word
+    for (const b of el.querySelectorAll('.swatch')) {
+      const color=b.dataset.color||'auto'
+      b.setAttribute('aria-pressed',color===selected.word||color===selected.active)
+    }
+    hex.setCustomValidity('')
+    hex.value=picker.value=selected.hex
   }
   for (const b of el.querySelectorAll('[data-color]')) b.onclick=()=>apply(b.dataset.color)
   picker.oninput=()=>hex.value=picker.value
@@ -63,7 +81,8 @@ export function bindColor(panel,n,set) {
       hex.reportValidity()
       return
     }
-    apply(value.toLowerCase())
+    if (value.toLowerCase()!==colorOf(n)) apply(value.toLowerCase())
+    else hex.value=colorOf(n)
   }
   hex.oninput=()=>hex.setCustomValidity('')
   hex.onchange=useHex
