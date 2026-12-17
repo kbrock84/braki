@@ -1,41 +1,42 @@
 import { $, button, esc, icon, modal, close, download } from './ui.js'
-import { buildMap, example, parseDiff, readFolder } from './codebase.js'
+import { buildMap, example, samplePatch, readFolder, impactLabel, impactCount, impactDistance } from './codebase.js'
 import { annotate } from './studio.js'
 
-export function importMap(review,create){
+import { diffButton, formPatch, patchFields } from './diff.js'
+import { readPatch } from './patch.js'
+
+export function importMap(review,create,incoming){
   const dialog=modal(review?'Change graph':'Codebase map',`
-    <p>${review?'Start with a Git patch. Add the repository folder at the same revision to trace potential impact through imports.':'Explore folders as sub-diagrams. Arrows point from a file to the module it imports.'}</p>
+    <p>${review?'Start with a Git or unified diff. Add the repository folder at the same revision to trace potential impact through imports.':'Explore folders as sub-diagrams. Arrows point from a file to the module it imports.'}</p>
     <form id="mapForm">
-      ${review?`<label>Git diff or patch<input type="file" name="patch" accept=".diff,.patch,.txt"></label>
-        <label>Or paste a diff<textarea name="diff" rows="3" placeholder="diff --git a/… b/…"></textarea></label>
-        <code>git -c core.quotePath=false diff --find-renames --output=review.diff main...HEAD</code>`:''}
+      ${incoming?`<strong>CLI patch · ${incoming.changes.size} changed files</strong>`:
+        review?patchFields+'<code>git -c core.quotePath=false diff main...HEAD | braki review -</code>':''}
       <label>${review?'Repository folder · optional':'Source folder'}<input name="folder" type="file" webkitdirectory multiple ${review?'':'required'}></label>
       <small>Local analysis of JS, TS, Rust and Python. Up to 400 files. Only paths, relationships, review metadata and notes are saved in this browser. No source or patch bodies.</small>
       <p class="formError" role="status"></p>
       <footer><button type="button" id="sampleMap">Try an example</button><button class="primary">Build graph</button></footer>
     </form>`)
   const form=$('#mapForm'),message=form.querySelector('.formError')
-  const finish=text=>{
-    if(dialog.open&&form.isConnected)create(review?'change-graph.braki':'codebase-map.braki',text)
+  const finish=(text,patch)=>{
+    if(dialog.open&&form.isConnected)create(review?'change-graph.braki':'codebase-map.braki',text,patch)
   }
-  $('#sampleMap').onclick=()=>finish(example(review))
+  $('#sampleMap').onclick=async()=>{
+    const patch=review?await readPatch(samplePatch):null
+    finish(annotate(example(review),d=>{if(patch)d.patchHash=patch.fingerprint}),patch)
+  }
   form.onsubmit=async e=>{
     e.preventDefault()
     const submit=form.querySelector('.primary')
     submit.disabled=true
     message.textContent='Reading locally…'
     try{
-      const {folder,patch,diff}=form.elements
-      let changes
-      if(review){
-        const file=patch.files[0]
-        if((file?.size??diff.value.length)>8*1024*1024)throw Error('Choose a patch under 8 MiB.')
-        changes=parseDiff(file?await file.text():diff.value)
-      }
+      const {folder}=form.elements
+      const patch=review?incoming||await formPatch(form):null
+      const changes=patch?.changes
       const sources=folder.files.length?await readFolder(folder.files):new Map()
       if(sources.size&&review&&![...changes.keys()].some(p=>sources.has(p)))
         throw Error('No changed paths match this folder. Select the Git root or import just the patch.')
-      finish(annotate(buildMap(sources,changes),d=>{if(review)d.scanned=sources.size}))
+      finish(annotate(buildMap(sources,changes),d=>{if(review){d.scanned=sources.size;d.patchHash=patch.fingerprint}}),patch)
     }catch(err){message.textContent=err.message}
     finally{submit.disabled=false}
   }
@@ -55,19 +56,19 @@ export function guide(graph){
   const summary=graph.data.scanned===0?'Patch only. Include a folder to estimate potential impact.':
     'Potential impact follows resolved imports. Runtime behavior and removed dependencies can be missed.'
   const row=([id,info])=>`<button class="guideRow" data-jump="${esc(id)}">
-    <span class="status ${info.status}">${reviewed(graph,id)?'✓ ':''}${info.status}</span>
+    <span class="status ${info.status}">${reviewed(graph,id)?'✓ ':''}${info.depth?impactLabel:info.status}</span>
     <span>${esc(pathOf(graph,id))}${note(graph,id)?`<small>${esc(note(graph,id))}</small>`:''}</span>
     <small>${info.depth?'via '+esc(pathOf(graph,info.via)):stats(info)}</small></button>`
-  modal('Review guide',`<p>${done} of ${changes.length} reviewed · ${potential} potentially affected</p>
+  modal('Review guide',`<p>${done} of ${changes.length} reviewed · ${impactCount(potential)}</p>
     <small>${summary}</small><h2>In the diff</h2>
-    ${changes.map(row).join('')}
-    ${potential?'<h2>Potentially affected</h2>'+[...affected].filter(([,info])=>info.depth).map(row).join(''):''}
+    ${changes.map(entry=>'<div class="changeRow">'+row(entry)+diffButton(entry[0])+'</div>').join('')}
+    ${potential?'<h2>'+impactLabel+'</h2>'+[...affected].filter(([,info])=>info.depth).map(row).join(''):''}
     <footer><button id="saveGuide" class="border">${icon('download')} Download guide</button>
     ${button('root','fit','Overview','primary')}</footer>`,'reviewDialog')
   $('#saveGuide').onclick=()=>{
     const lines=['Change graph',summary,'']
     for(const [id,info] of affected){
-      lines.push((info.depth?'Potential · via '+pathOf(graph,info.via):(reviewed(graph,id)?'[x] ':'[ ] ')+info.status+' '+stats(info))+' · '+pathOf(graph,id))
+      lines.push((info.depth?impactDistance(info.depth)+' via '+pathOf(graph,info.via):(reviewed(graph,id)?'[x] ':'[ ] ')+info.status+' '+stats(info))+' · '+pathOf(graph,id))
       if(info.previous)lines.push('  Previously '+info.previous)
       if(note(graph,id))lines.push('  '+note(graph,id))
     }
@@ -109,8 +110,9 @@ export function relations(graph,model,node,apply){
   }
   const changes=[...graph.impact.affected].filter(([,v])=>!v.depth)
   const next=changes.find(([key])=>key!==id&&!reviewed(graph,key))
-  const detail=!info?'':info.depth?`<small>Potential impact · ${info.depth} hop(s) via</small>${jumpButton(graph,info.via)}`:
+  const detail=!info?'':info.depth?`<small>${impactDistance(info.depth)} via</small>${jumpButton(graph,info.via)}`:
     `<b class="status ${info.status}">${info.status} · ${stats(info)}</b>
+    ${diffButton(id)}
     ${info.previous?'<small>From '+esc(String(info.previous))+'</small>':''}
     ${Array.isArray(info.hunks)?'<small>'+info.hunks.filter(Array.isArray).map(([a,b])=>'L'+Number(a)+' → L'+Number(b)).join(' · ')+'</small>':''}`
   panel.querySelector('.heading').insertAdjacentHTML('afterend',`<section class="relations">

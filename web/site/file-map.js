@@ -2,6 +2,7 @@ import { esc } from './ui.js'
 import { colorOf } from './color.js'
 import { themeName, shaped } from './themes.js'
 import { extent } from './studio.js'
+import { impactLabel, impactDistance } from './codebase.js'
 
 const width=222,height=56
 export const fileSize={w:width,h:height}
@@ -27,7 +28,7 @@ export function fileCard(n,g){
   const border=active?accent:'var(--edge)'
   const meta=g.overview&&g.columns.length&&info&&!info.depth&&!info.binary?
     '+'+Number(info.added)+'  −'+Number(info.removed)+'  ·  '+(incoming+outgoing)+' links':
-    info?.depth?('Potential · '+info.depth+(info.depth===1?' hop':' hops')):
+    info?.depth?impactDistance(info.depth):
     info?(info.binary?status+' · binary':status+'   +'+Number(info.added)+'  −'+Number(info.removed)):
     (incoming+' in · '+outgoing+' out')
   const title=trim(name,note||checked?19:22)
@@ -67,7 +68,8 @@ function overview(g){
     if(!files.length)continue
     const chunk=Math.ceil(files.length/Math.ceil(files.length/rows))
     for(let i=0;i<files.length;i+=chunk){
-      column(g,i?heading+' (cont.)':heading,files.slice(i,i+chunk),x,0)
+      const label=heading==='Potential'?impactLabel:heading
+      column(g,i?label+' (cont.)':label,files.slice(i,i+chunk),x,0)
       x+=width+26
     }
   }

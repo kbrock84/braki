@@ -1,52 +1,10 @@
 import { quoted } from './model.js'
 import { annotate } from './studio.js'
+import { checkPath, parseDiff } from './patch.js'
+export { parseDiff } from './patch.js'
 
 const sourceFile=/\.(?:[cm]?[jt]sx?|rs|py)$/i
 const generated=/(^|\/)(?:\.git|\.env[^/]*|\.venv|venv|__pycache__|node_modules|vendor|dist|build|coverage|target|\.next|out|\.cache)(\/|$)|\.(?:min\.js|d\.ts)$/i
-const checkPath=path=>{
-  if (!path || path.length>512 || /[\x00-\x1f\\]/.test(path) || path.split('/').some(p=>!p||p==='..'||p==='.') || path.split('/').length>24)
-    throw Error('Unsupported path. Choose a shallower folder or a Git patch with plain relative paths.')
-  return path
-}
-
-// Read only file headers, line counts and ranges. Never keep patch bodies.
-export function parseDiff(diff) {
-  const files=new Map()
-  let current,body=false
-  function finish(){
-    if(!current)return
-    const {before,after}=current
-    if(!before&&!after)throw Error('Missing file name in diff.')
-    current.status=!before?'Added':!after?'Deleted':before!==after?'Renamed':'Modified'
-    files.set(checkPath(after||before),current)
-  }
-  for(const line of diff.split(/\r?\n/)){
-    if(line.startsWith('diff --git ')){
-      finish()
-      const match=/^diff --git a\/(.+?) b\/(.+)$/.exec(line)
-      if(!match)throw Error('Use a plain Git patch with a/ and b/ prefixes and core.quotePath=false.')
-      current={before:match[1],after:match[2],added:0,removed:0,hunks:[]}
-      body=false
-    }else if(current){
-      if(line.startsWith('@@ ')){
-        body=true
-        const range=/^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line)
-        if(range&&current.hunks.length<30)current.hunks.push([+range[1],+range[2]])
-      }else if(body){
-        if(line.startsWith('+'))current.added++
-        if(line.startsWith('-'))current.removed++
-      }else if(line.startsWith('new file mode '))current.before=null
-      else if(line.startsWith('deleted file mode '))current.after=null
-      else if(line.startsWith('rename from '))current.before=checkPath(line.slice(12))
-      else if(line.startsWith('rename to '))current.after=checkPath(line.slice(10))
-      else if(line.startsWith('Binary files ')||line==='GIT binary patch')current.binary=true
-    }
-  }
-  finish()
-  if(!files.size)throw Error('No Git changes found. Use git diff, including its diff --git headers.')
-  return files
-}
-
 function resolve(base,relative) {
   const parts=base.split('/').filter(Boolean)
   for(const piece of relative.split('/')){
@@ -175,6 +133,10 @@ export function buildMap(sources,changes=new Map()){
   return source
 }
 
+export const impactLabel='Potential impact'
+export const impactCount=count=>impactLabel+' ('+count+')'
+export const impactDistance=depth=>impactLabel+' · '+depth+(depth===1?' hop':' hops')
+
 // Follow imports backwards. Breadth first gives each potential consumer a
 // shortest explanation, including in cycles with multiple changed files.
 export function impact(model,data){
@@ -199,6 +161,20 @@ export function impact(model,data){
   return {affected,counts}
 }
 
+export const samplePatch=`diff --git a/media/render/thumb.ts b/media/render/thumb.ts
+--- a/media/render/thumb.ts
++++ b/media/render/thumb.ts
+@@ -14 +14,2 @@ export function thumbnail(photo) {
+-  return resize(photo)
++  const area = crop(photo)
++  return resize(area)
+diff --git a/tests/thumb.test.ts b/tests/thumb.test.ts
+new file mode 100644
+--- /dev/null
++++ b/tests/thumb.test.ts
+@@ -0,0 +1 @@
++expect(thumbnail(photo)).toEqual(preview)`
+
 export function example(review){
   const sources=new Map([
     ['client/editor/page.ts',"import { publish } from '../../media/api'"],
@@ -209,7 +185,7 @@ export function example(review){
     ['tools/icons.ts',''],
     ['tests/thumb.test.ts',"import '../media/render/thumb'"]
   ])
-  const changes=review?parseDiff('diff --git a/media/render/thumb.ts b/media/render/thumb.ts\n@@ -14 +14,2 @@\n-old\n+new\n+new\ndiff --git a/tests/thumb.test.ts b/tests/thumb.test.ts\nnew file mode 100644\n@@ -0,0 +1 @@\n+test'):undefined
+  const changes=review?parseDiff(samplePatch):undefined
   return annotate(buildMap(sources,changes),data=>{
     data.open=review?['pkg8','pkg10','pkg11']:['pkg8','pkg10']
     if(review)data.notes={f4:'Check that the preview and published photo use the same crop.'}

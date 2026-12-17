@@ -13,6 +13,9 @@ import { size } from './drawing.js'
 import { freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
 import { importMap, findNode, guide, relations, bundle } from './review.js'
 import { highlight } from './highlight.js'
+import { attachPatch, openDiff } from './diff.js'
+import { readPatch } from './patch.js'
+import { impactCount } from './codebase.js'
 
 decorate()
 const dialog=$('#modal'), editor=$('#source'), sidebar=$('#sidebar'), inspector=$('#inspector')
@@ -621,14 +624,14 @@ function preview() {
   dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
 }
 
-function openMap(review){
-  importMap(review,(name,text)=>{
+function openMap(review,incoming){
+  importMap(review,(name,text,patch)=>{
     const result=inspect(text)
     if(!result.valid)throw Error(result.issues.find(i=>i.error)?.message||'Invalid map')
     dialog.close()
     toggleCode(false)
-    create(name,text)
-  })
+    attachPatch(create(name,text),patch)
+  },incoming)
 }
 function jump(id){
   const n=byId(model,id)
@@ -694,12 +697,12 @@ function mapMode(all){
 function context(){
   const g=board.graph,active=traceOf(g.data)
   const count=[...g.impact.affected.values()].filter(info=>!info.depth).length
-  const possible=g.impact.affected.size-count
+  const potential=g.impact.affected.size-count
   const filter=count&&!scope?button('filterChanges','layers',g.focused?'Full map':'Impact only','bar'):''
   const mode=g.data.map&&!active&&(g.dense||g.pivot)?
     (g.pivot||allLinks?button('overview','grid','Overview','bar'):'')+
     (!allLinks?button('allLinks','connect','All links · '+g.linkCount,'bar'):''):''
-  $('#context').innerHTML=mode+filter+(count?button('guide','book','Review · '+count+' changed · '+possible+' potential','bar'):'')+
+  $('#context').innerHTML=mode+filter+(count?button('guide','book','Review · '+count+' changed · '+impactCount(potential),'bar'):'')+
     (active?`<button class="bar activeTrace" data-action="clearTrace" style="--trace:${active.color}">${icon('close',14)} ${esc(active.name)} · ${active.edges.length}</button>`:'')
 }
 function showTrace(value){
@@ -800,7 +803,8 @@ window.addEventListener('click',async e=>{
   $('#menu').hidden=true
   if (!el || !file) return
   const d=el.dataset
-  if (d.toggle)toggleFrame(d.toggle)
+  if(d.diff)openDiff(board.graph,file,d.diff)
+  else if (d.toggle)toggleFrame(d.toggle)
   else if(d.inside)browse({group:d.inside})
   else if(d.jump)jump(d.jump)
   else if(d.styleChoice) style(d.styleChoice)
@@ -856,7 +860,8 @@ window.onbeforeunload=e=>{
 }
 async function init() {
   const link=location.hash.match(/^#connect=(.+)$/)?.[1]
-  if(link) history.replaceState(null,'',location.pathname)
+  const review=location.hash.match(/^#review=(.+)$/)?.[1]
+  if(link||review) history.replaceState(null,'',location.pathname)
   compile=await compiler(await fetch('braki.wasm').then(r=>r.arrayBuffer()))
   const {types:builtins,icons}=compile.catalog
   registerIcons(icons)
@@ -870,7 +875,10 @@ async function init() {
   else setFile(browser.files.find(f=>f.name===(recall('diagram')||'release-pipeline.braki')) || browser.files[0])
   let previous
   try {previous=sessionStorage.getItem('cli')}catch{}
-  if (link || previous) {
+  if(review){
+    try {openMap(true,await readPatch(await bridge(review).patch()))}
+    catch(error){modal('Could not load the patch','<p>'+esc(error.message)+'</p>'+button('changes','folder','Import a patch'))}
+  }else if (link || previous) {
     try {await pair(link||previous,true)} catch (e) {toast(e.message,6000)}
   }
   if (location.hash==='#docs') docs()

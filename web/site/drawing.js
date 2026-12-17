@@ -1,4 +1,5 @@
 import { fileNode, fileCard, headingSVG, mapBounds } from './file-map.js'
+import { impactCount, impactDistance } from './codebase.js'
 import { sprite, pixels } from './art.js'
 import { artwork, subtitle, W, H } from './model.js'
 import { esc } from './ui.js'
@@ -171,8 +172,8 @@ export function wires(graph,points,direction) {
 
 export function reviewBadge(graph,id){
   const info=graph.impact?.affected.get(id),counts=graph.impact?.counts.get(id)
-  const label=info?(info.depth?'Potential · '+info.depth:info.status):counts?
-    [counts.changed?counts.changed+' changed':'',counts.potential?counts.potential+' possible':''].filter(Boolean).join(' · '):''
+  const label=info?(info.depth?impactDistance(info.depth):info.status):counts?
+    [counts.changed?counts.changed+' changed':'',counts.potential?impactCount(counts.potential):''].filter(Boolean).join(' · '):''
   const note=typeof graph.data?.notes?.[id]==='string'?graph.data.notes[id]:''
   if(!label&&!note)return null
   const status=info?.status||(counts&&!counts.changed?'Potential':'')

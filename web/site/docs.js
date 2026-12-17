@@ -46,16 +46,27 @@ This is a snapshot. Local static analysis recognizes common relative JS and TS i
 
 Select up to 400 supported files and 16 MiB of source. Common dependency and build folders are skipped. File names, folder structure and relationships are stored in a browser draft. Braki does not execute the selected files or save their source. Review paths and annotations before sharing a map.`,
   'Change graphs': `## Prepare a review
-Choose **Change graph** and paste a Git diff or select a patch. For a branch targeting main, run this from the repository root.
+Choose **Change graph** and paste a Git or unified diff or select a patch. Tools that write paired ¦---¦ and ¦+++¦ file headers with relative paths can use the same viewer. With the Braki CLI you can pipe a single comparison straight into the editor.
+
+~~~sh
+git -c core.quotePath=false diff main...HEAD | braki review -
+~~~
+
+The review link allows the editor to read only the patch. It expires after one transfer. To save a patch for later, run this from the repository root.
 
 ~~~sh
 git -c core.quotePath=false diff --find-renames --output=review.diff main...HEAD
 ~~~
 
-Include the matching repository folder for an impact estimate. Without it, the graph shows only files in the patch. Use a single plain Git diff with standard a/ and b/ prefixes, up to 8 MiB. Combined merge diffs and quoted paths are unsupported.
+Include the matching repository folder for an impact estimate. Without it, the graph shows only files in the patch. Use a single UTF-8 comparison up to 8 MiB. Git headers use standard a/ and b/ prefixes. Combined merge diffs and quoted paths are unsupported.
+
+## Inspect changed lines
+Select **Open diff** on a changed file or beside its row in the review guide. The two number columns track the old and new file. Switch files at the top, enable wrapping for long lines or jump back to the graph. Binary changes and pure renames show metadata. You can reopen a saved patch with ¦braki review review.diff¦.
+
+The browser keeps patch text in this tab’s memory. After a reload, Open diff asks for the original patch and checks its fingerprint. Older diagrams use file names and change statistics, which cannot confirm the exact revision.
 
 ## Review in context
-**Changed** files come directly from the diff. **Potential** files import a changed file directly or indirectly in the supplied snapshot. Follow the via link for the shortest known path. This estimate cannot establish runtime impact. In particular, removed imports may be absent in the new tree. Use **Full map** to inspect the surrounding code.
+**Changed** files come directly from the diff. **Potential impact** counts unchanged files that import a changed file directly (one hop) or through other files (two or more hops). Follow the via link for the shortest known path. This estimate cannot establish runtime impact. In particular, removed imports may be absent in the new tree. Use **Full map** to inspect the surrounding code.
 
 Open **Review** to jump to a changed file, inspect added and removed line counts and the start of each hunk (up to 30), and leave a note. Check Reviewed and save. Download the guide as plain text, or export the .braki file for an editable handoff. Review status is local to that drawing. It does not post comments or approve a pull request. The patch body stays out of the drawing.`,
   'Shapes and color': `## Change the whole canvas
