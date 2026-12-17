@@ -27,7 +27,7 @@ One statement per line. Order doesn't matter: a node can be used above the line 
 ## Nodes
 
 - `[label]` is a plain node. `type[label]` is a typed one.
-- `name = type[label]` names it, and `{name}` refers to it afterwards.
+- `name = type[label]` names it, and `{name}` refers to it afterward.
 - **Every `type[label]` makes a new node.** To connect one node twice, name it.
 - `[label | detail | detail]` adds small text under the label, or rows in a `table`.
 
@@ -56,15 +56,15 @@ orders = service[Orders]
 {phone} > {orders} ~order placed~> queue[Jobs] > worker[Mailer]
 ```
 
-A type's name is also a look, so anything can have its icon and colour: `db[Passwords](lock)`, `if[too late?](timer yellow)`, `group[Our network](network blue)`.
+A type's name is also a look, so anything can have its icon and color: `db[Passwords](lock)`, `if[too late?](timer yellow)`, `group[Our network](network blue)`.
 
 ## Arrows
 
 | Write                 | It draws                        |
 | --------------------- | ------------------------------- |
 | `{a} > {b}`           | an arrow                        |
-| `{a} -label> {b}`     | a labelled arrow                |
-| `{a} <label- {b}`     | a labelled arrow from b to a    |
+| `{a} -label> {b}`     | a labeled arrow                |
+| `{a} <label- {b}`     | a labeled arrow from b to a    |
 | `{a} <label> {b}`     | an arrow both ways              |
 | `{a} -label- {b}`     | a line without arrowheads       |
 | `{a} ~label~> {b}`    | dashed: use `~` instead of `-`  |
@@ -85,7 +85,7 @@ ok = if[in stock?]
 
 Looks are plain words, in any order. Later words win. There are no `property: value` pairs.
 
-- Colours: `gray` `red` `orange` `yellow` `green` `teal` `blue` `purple` `pink`, or `#5b21b6`
+- Colors: `gray` `red` `orange` `yellow` `green` `teal` `blue` `purple` `pink`, or `#5b21b6`
 - Shapes: `box` `round` `pill` `circle` `diamond` `triangle` `hexagon` `octagon` `slant` `cylinder` `tube` `page` `pages` `window` `bubble` `frame` `cloud` `person` `badge` `table` `plain`
 - Style: `solid` `outline` `soft` `dashed` `thick` `faded`
 - Icons: the name of any type that has one, such as `server` or `lock`
@@ -136,7 +136,7 @@ grid {
 ```
 
 - `row { {a}, {b} }` puts things side by side, with their middles in line.
-- `column { {a}, {b} }` stacks them, with their centres in line.
+- `column { {a}, {b} }` stacks them, with their centers in line.
 - `grid { ... }` makes each line a row, and lines up the columns too. `.` is an empty cell.
 
 These positions are exact: arrows go around them, and never move them. Rows, columns and grids aren't drawn. They nest, and can hold groups. A name works too, and an arrow to a row goes to everything in it: `top = row { {a}, {b} }`.
@@ -189,7 +189,7 @@ With `" "` in parentheses instead of `[ ]`, a step does something. `braki flow.b
 
 ```braki
 ticket = input("Which ticket?")
-find   = claude("Investigate", "Investigate ticket ${ticket} and summarise the cause")
+find   = claude("Investigate", "Investigate ticket ${ticket} and summarize the cause")
 fix    = gpt("Fix it", "Fix only this: ${find}")(can edit)
 tests  = run("Run the tests", "cargo test")
 

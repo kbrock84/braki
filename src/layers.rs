@@ -6,7 +6,7 @@
 type Arrow = (usize, usize);
 
 /// For each thing, what its arrows lead to.
-fn neighbours(count: usize, arrows: impl Iterator<Item = Arrow>) -> Vec<Vec<usize>> {
+fn neighbors(count: usize, arrows: impl Iterator<Item = Arrow>) -> Vec<Vec<usize>> {
     let mut lists = vec![Vec::new(); count];
     for (from, to) in arrows {
         lists[from].push(to);
@@ -67,7 +67,7 @@ fn without_loops(count: usize, arrows: &[Arrow]) -> Vec<Arrow> {
 
 /// Ranks counted back from the ends.
 fn as_late_as_possible(count: usize, arrows: &[Arrow]) -> Vec<i32> {
-    let before = neighbours(count, arrows.iter().map(|(from, to)| (*to, *from)));
+    let before = neighbors(count, arrows.iter().map(|(from, to)| (*to, *from)));
     let mut waiting = vec![0; count];
     for (from, _) in arrows {
         waiting[*from] += 1;
@@ -131,7 +131,7 @@ impl Tree {
                         }
                     }
                 }
-                // Move all of it towards the nearest thing outside.
+                // Move all of it toward the nearest thing outside.
                 let leaving = arrows.iter().filter(|(from, to)| inside[*from] != inside[*to]);
                 let Some((from, to)) = leaving.min_by_key(|(from, to)| ranks[*to] - ranks[*from]) else { break };
                 let slack = ranks[*to] - ranks[*from] - 1;
@@ -233,8 +233,8 @@ fn shorten(ranks: &mut [i32], arrows: &[Arrow]) {
 /// The order within each rank. Every arrow goes from a thing to one in the next rank.
 pub fn order(ranks: &[usize], arrows: &[Arrow]) -> Vec<Vec<usize>> {
     let count = ranks.len();
-    let down = neighbours(count, arrows.iter().copied());
-    let up = neighbours(count, arrows.iter().map(|(from, to)| (*to, *from)));
+    let down = neighbors(count, arrows.iter().copied());
+    let up = neighbors(count, arrows.iter().map(|(from, to)| (*to, *from)));
     let mut layers = as_met(ranks, &down);
     let mut place = vec![0; count];
     for layer in &layers {
@@ -254,7 +254,7 @@ pub fn order(ranks: &[usize], arrows: &[Arrow]) -> Vec<Vec<usize>> {
             arrange(&mut layers[layer], others, &place, sweep % 4 >= 2);
             put(&layers[layer], &mut place);
         }
-        swap_neighbours(&mut layers, [&up, &down], &mut place);
+        swap_neighbors(&mut layers, [&up, &down], &mut place);
         let crossings = count_all(&layers, &place);
         since_best += 1;
         // If it makes no difference, things stay in the order they were written in.
@@ -311,8 +311,8 @@ fn arrange(layer: &mut [usize], others: &[Vec<usize>], place: &[usize], later_fi
 }
 
 /// Swaps things that are side by side wherever that leaves fewer crossings.
-fn swap_neighbours(layers: &mut [Vec<usize>], others: [&[Vec<usize>]; 2], place: &mut [usize]) {
-    // How many crossings two neighbours have with each other, less what they would have the other way around.
+fn swap_neighbors(layers: &mut [Vec<usize>], others: [&[Vec<usize>]; 2], place: &mut [usize]) {
+    // How many crossings two neighbors have with each other, less what they would have the other way around.
     let gain = |a: usize, b: usize, place: &[usize]| {
         let mut gain = 0;
         for others in others {

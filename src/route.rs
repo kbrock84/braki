@@ -66,7 +66,7 @@ struct Link {
     from: usize,
     to: usize,
     style: usize,
-    labelled: bool,
+    labeled: bool,
     in_flow: bool,
 }
 
@@ -219,7 +219,7 @@ impl<'a> Router<'a> {
             from: number[e.from.as_str()],
             to: number[e.to.as_str()],
             style: e.style,
-            labelled: e.label_width > 0.0,
+            labeled: e.label_width > 0.0,
             in_flow: course.is_some(),
         });
         let all = Rect::around(things.iter().map(|t| t.rect)).grown(100.0);
@@ -267,14 +267,14 @@ impl<'a> Router<'a> {
         // Only a flow keeps room for a label after they part.
         a.style == b.style
             && (a.from == b.from) != (a.to == b.to)
-            && ((a.in_flow && b.in_flow) || !(a.labelled || b.labelled))
+            && ((a.in_flow && b.in_flow) || !(a.labeled || b.labeled))
     }
 
     fn connect(&self, i: usize, search: &mut Search) -> Vec<Point> {
         let l = &self.links[i];
         let (from, to) = (self.end(l.from, l.to), self.end(l.to, l.from));
         // A label doesn't fit beside another arrow between the same two nodes, so it goes around.
-        let crowded = l.labelled && self.connected.contains(&(l.from.min(l.to), l.from.max(l.to)));
+        let crowded = l.labeled && self.connected.contains(&(l.from.min(l.to), l.from.max(l.to)));
         let starts = self.slots(i, &from, &to, true, crowded);
         let ends = self.slots(i, &to, &from, false, crowded);
 
@@ -408,7 +408,7 @@ impl<'a> Router<'a> {
         let (e, l) = (&self.input.edges[i], &self.links[i]);
         let last = points.len() - 1;
         self.connected.insert((l.from.min(l.to), l.from.max(l.to)));
-        if last == 1 && l.labelled {
+        if last == 1 && l.labeled {
             let middle = point((points[0].x + points[1].x) / 2.0, (points[0].y + points[1].y) / 2.0);
             let label = around(middle, e.label_width, e.label_height).grown(-2.0);
             for vertical in [false, true] {
@@ -486,7 +486,7 @@ impl<'a> Router<'a> {
 
         let length = |points: &[Point]| points.windows(2).map(|p| distance(p[0], p[1])).sum::<f64>();
         let mut order: Vec<(f64, usize)> = (self.links.iter().enumerate())
-            .filter(|(_, l)| l.labelled && l.from != l.to)
+            .filter(|(_, l)| l.labeled && l.from != l.to)
             .map(|(i, _)| (length(&placed[i].points), i))
             .collect();
         // Those with the least choice go first.
@@ -641,7 +641,7 @@ impl Search {
         self.known.resize(xs.len() + ys.len(), NOWHERE);
         let mut used = 0;
 
-        // Arriving means travelling against the side that the slot is on.
+        // Arriving means traveling against the side that the slot is on.
         let mut arrivals: Vec<(usize, f64, usize)> = Vec::new();
         let mut goals: Vec<Goal> = Vec::new();
         for (slot, s) in stops.iter().enumerate() {

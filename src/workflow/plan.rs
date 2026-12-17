@@ -223,9 +223,9 @@ pub fn plan(diagram: &Diagram, source: &Source, reporter: &mut Reporter, default
             reporter.error(source, node.span, "nothing decides this", Some(hint.to_string()));
         }
         let labels = || diagram.edges.iter().filter(|e| e.arrow_end && e.from == node.id && e.outcome.is_empty());
-        let labelled: Vec<_> = labels().filter(|e| !e.label.is_empty()).collect();
-        if step.answers.is_empty() && labelled.len() > 1 && node.step.is_some() {
-            let label = labelled[0].label.replace('\n', " ");
+        let labeled: Vec<_> = labels().filter(|e| !e.label.is_empty()).collect();
+        if step.answers.is_empty() && labeled.len() > 1 && node.step.is_some() {
+            let label = labeled[0].label.replace('\n', " ");
             let hint = format!("labels don't decide anything; to choose one, write {{{}:{label}}}", step.name);
             reporter.warn(source, node.span, "all of the arrows from here will be followed", Some(hint));
         }

@@ -59,7 +59,7 @@ fn hub(count: usize) -> String {
     nodes(count) + &(1..count).map(|i| format!("{{n{i}}} > {{n0}}\n")).collect::<String>()
 }
 
-/// Services in groups, mostly talking to their neighbours.
+/// Services in groups, mostly talking to their neighbors.
 fn groups(count: usize, size: usize) -> String {
     let mut random = Random(13);
     let mut out = String::new();

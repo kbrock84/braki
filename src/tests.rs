@@ -672,7 +672,7 @@ fn html_templates_are_filled_safely() {
 }
 
 #[test]
-fn svg_templates_keep_their_size_and_take_the_colour() {
+fn svg_templates_keep_their_size_and_take_the_color() {
     let folder = temp_folder("svg");
     let icon = r#"<?xml version="1.0"?><svg viewBox="0 0 24 24" stroke="currentColor"><path d="M0 0h9"/></svg>"#;
     fs::write(folder.join("i.svg"), icon).unwrap();
@@ -740,7 +740,7 @@ fn sequences_repeat_arrows() {
 }
 
 #[test]
-fn plugins_add_shapes_layouts_colours_and_types() {
+fn plugins_add_shapes_layouts_colors_and_types() {
     let wedge = Shape { outline: |w, h| vec![point(0.0, 0.0), point(w, h), point(0.0, h)], ..Shape::default() };
     let plugin = Plugin {
         shapes: vec![("wedge".to_string(), wedge)],

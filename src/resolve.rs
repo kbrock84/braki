@@ -319,7 +319,7 @@ impl Resolver<'_> {
         (self.open)(&target, source).map_err(|message| self.reporter.error(source, path.span, message, None)).ok()
     }
 
-    // --- Pass 2: learn every name, so arrows can point forwards. ---
+    // --- Pass 2: learn every name, so arrows can point forward. ---
 
     fn name_nodes(&mut self, list: &[Statement]) {
         let entry = self.entry.clone();
@@ -889,7 +889,7 @@ impl Resolver<'_> {
         Some(match usual_name(word).or_else(|| closest(word, known)) {
             Some(near) => format!("did you mean '{near}'?"),
             None => format!(
-                "colours: {} or #hex; shapes: {}; also: {}",
+                "colors: {} or #hex; shapes: {}; also: {}",
                 colors().collect::<Vec<_>>().join(" "),
                 shapes().collect::<Vec<_>>().join(" "),
                 MODIFIERS.join(" "),

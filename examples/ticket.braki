@@ -2,7 +2,7 @@
 diagram[Fix a ticket](down)
 
 ticket      = input("Which ticket?")
-investigate = claude("Investigate", "Investigate ticket ${ticket} in this repository, and summarise what causes it.")
+investigate = claude("Investigate", "Investigate ticket ${ticket} in this repository, and summarize what causes it.")
 fix         = gpt("Fix it", "
   Fix only this problem, with the smallest change that works:
 

@@ -1,4 +1,4 @@
-// Every built-in element. Each name is also a look: [Anything](server) gets the same colour and icon.
+// Every built-in element. Each name is also a look: [Anything](server) gets the same color and icon.
 diagram[Elements](column left gap 22)
 
 group[Steps](grid gap 18x16) {

@@ -28,7 +28,7 @@ These also do what they show. Both ask before they start anything.
 braki run first-run.braki --live
 ```
 
-`--live` shows it on a page in your browser. Agents use your own accounts, so a run counts towards your usage.
+`--live` shows it on a page in your browser. Agents use your own accounts, so a run counts toward your usage.
 
 ## Templates
 
