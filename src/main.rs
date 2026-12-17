@@ -102,6 +102,10 @@ fn read_arguments() -> Result<Arguments, lexopt::Error> {
             Long("root") => arguments.root = Some(parser.value()?.into()),
             Long("allow-code") => arguments.allow_code = true,
             Long("live") => arguments.settings.live = true,
+            Long("from-editor") => {
+                arguments.settings.live = true;
+                arguments.settings.from_editor = true;
+            }
             Long("no-open") => arguments.settings.open = false,
             Long("plan") => arguments.settings.show_only = true,
             Long("yes") => arguments.settings.yes = true,

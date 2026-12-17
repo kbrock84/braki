@@ -78,7 +78,10 @@ impl Talk for Live {
     }
 
     fn permission(&mut self, question: &Question) -> Result<Permission, String> {
-        let allowed = ["yes", "no", "always"].map(str::to_string).to_vec();
+        let mut allowed = vec![String::from("yes"), String::from("no")];
+        if !question.always.is_empty() {
+            allowed.push(String::from("always"));
+        }
         let shown = json!({
             "kind": "permission", "step": question.step, "about": question.about, "command": question.command,
             "question": question.question, "always": question.always,
