@@ -124,6 +124,16 @@ test('positions round-trip through comments, even for IDs shared with object pro
   assert.equal(parse(moved).nodes.length,2)
 })
 
+test('Auto layout clears only the visible positions, including blocks that were never moved', () => {
+  const m = parse(release)
+  const moved = position(release,m.nodes,{release:{x:8,y:14},compile:{x:30,y:10}})
+  const reset = Object.fromEntries(view(m,null).nodes.map(n=>[n.id,null]))
+  const cleared = position(moved,m.nodes,reset)
+  assert.deepEqual(positions(cleared),{compile:{x:30,y:10}})
+  assert.equal(position(cleared,m.nodes,{compile:null}),release)
+  assert.equal(position(release,m.nodes,reset),release)
+})
+
 test('a second save waits for the first and uses its new version', async () => {
   const f = draft('local.braki','v1',1)
   const writes = []

@@ -130,7 +130,7 @@ export function positions(text) {
 }
 export function position(text, nodes, update={}) {
   const hints = {...positions(text), ...update}
-  const kept = nodes.filter(n=>named(n) && Object.hasOwn(hints,n.id)).map(n => {
+  const kept = nodes.filter(n=>named(n) && Object.hasOwn(hints,n.id) && hints[n.id]!=null).map(n => {
     const {x,y} = hints[n.id]
     return `// @position ${n.id} ${Math.round(x)} ${Math.round(y)}`
   })
