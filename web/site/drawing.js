@@ -3,6 +3,7 @@ import { artwork, subtitle, W, H, bounds } from './model.js'
 import { esc } from './ui.js'
 import { flowCard, insets, technical, technicalCard, themeName } from './themes.js'
 import { colorOf } from './color.js'
+import { glass } from './glass.js'
 
 const tones = { input:'#ff9252', run:'#629df5', group:'#35bda9', ask:'#efbc3a', prompt:'#aa82ee',
   deploy:'#50bf8d', chat:'#ff766e', end:'#43bc96', note:'#f5c64d' }
@@ -89,8 +90,9 @@ export function wire(edge, points, graph, direction) {
   </g>` : ''
   return `<g data-edge="${edge.index}" class="wire">
     <path fill="none" stroke="transparent" stroke-width="18" d="${path}"/>
+    ${themeName()==='glass'&&!edge.dashed?glass(path,'var(--wire)',2.35):''}
     ${themeName()==='neon'?`<path fill="none" stroke="var(--wire)" stroke-width="5" opacity=".52" filter="blur(3px)" d="${path}"/>`:''}
-    <path fill="none" stroke="var(--wire)" stroke-width="1.8" d="${path}" ${edge.dashed?'stroke-dasharray="6 5"':''}
+    <path fill="none" stroke="var(--wire)" stroke-opacity="${themeName()==='glass'&&!edge.dashed?0:1}" stroke-width="1.8" d="${path}" ${edge.dashed?'stroke-dasharray="6 5"':''}
       ${edge.arrow?'marker-end="url(#arrow)"':''} ${edge.back?'marker-start="url(#arrow)"':''}/>
     ${edge.back?'':`<circle cx="${x}" cy="${y}" r="4" fill="var(--card)" stroke="var(--wire)" stroke-width="1.7"/>`}
     ${tagText}</g>`

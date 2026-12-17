@@ -336,3 +336,22 @@ tr:first-child {background:var(--soft);font-weight:600}
 :root:is([data-style=terminal],[data-style=neon],[data-style=blueprint]) button.primary:hover {filter:brightness(1.14)}
 .face>svg {overflow:visible}
 :root[data-style=flow] .face {filter:none}
+:root[data-style=glass][data-theme] {
+  color-scheme:dark;
+  --bg:#11121d;--card:#12131e;--board:#080911;--dot:#1e202f;
+  --highlight:#78fff6;--ink:#fffaff;--sub:#b1bcd0;--wire:#6ccfff;
+  --soft:#1b1c2c;--chosen:#1b343f;--border:#242836;--edge:#35394b;
+  --accent:#78fff6;--line:#649fbc;
+  --yes:#0a281e;--yesLine:#43f6bf;--yesInk:#bcffe1;
+  --no:#340f27;--noLine:#ff5188;--noInk:#ffcfdd
+}
+:root[data-style=glass] #board {
+  background-image:radial-gradient(circle,var(--dot) .9px,transparent 1.1px),linear-gradient(145deg,#15152527,transparent)
+}
+:root[data-style=glass] #board:before {
+  position:absolute;inset:0;content:'';pointer-events:none;
+  background:radial-gradient(ellipse at 50% 50%,#29234541,transparent 74%)
+}
+:root[data-style=glass] .wordmark {filter:drop-shadow(0 0 6px #72fff872)}
+:root[data-style=glass] button.primary {background:#78fff6;color:#09122a;border-color:#c8ffff;box-shadow:0 0 16px #38ffe33d}
+:root[data-style=glass] .face {filter:none}

@@ -1,6 +1,7 @@
 import { esc } from './ui.js'
 import { artwork, subtitle } from './model.js'
 import { colorOf } from './color.js'
+import { glass, clips } from './glass.js'
 
 export const themes = {
   modern:['Modern','#fafaff','#7660ee'],
@@ -8,10 +9,11 @@ export const themes = {
   blueprint:['Blueprint','#15448e','#9ad9ff'],
   terminal:['Terminal','#071810','#4be790'],
   neon:['Neon','#1b0e31','#f856e0'],
+  glass:['Neon glass','#090911','#74fff9'],
   pixel:['Pixel art','#fff4e4','#ff7437']
 }
 export const themeName = () => globalThis.document?.documentElement.dataset.style || 'modern'
-export const technical = () => ['blueprint','terminal','neon'].includes(themeName())
+export const technical = () => ['blueprint','terminal','neon','glass'].includes(themeName())
 const drawings = {
   input:'M5 3h10l4 4v14H5zM14 3v6h5M9 13h6M9 17h4',
   run:'M3 4h18v16H3zM7 9l3 3-3 3m6 0h4',
@@ -31,9 +33,10 @@ const alias={claude:'prompt',gpt:'prompt',grok:'prompt',if:'ask',ok:'end',io:'in
 const hues={input:'#ffad4c',prompt:'#bf88ff',run:'#59bfff',ask:'#ffe568',group:'#37fdd5',
   deploy:'#46fc98',chat:'#ff6eac',note:'#ffe568',end:'#46fc98',node:'#6fdbff',
   app:'#cf89ff',api:'#68bfff',queue:'#ffae5e',worker:'#5bfcbf',db:'#44ede8'}
-const color = type => themeName()==='neon' ? hues[alias[type]||type]||'#5defff' : 'var(--highlight)'
+const color = type => ['neon','glass'].includes(themeName()) ? hues[alias[type]||type]||'#5defff' : 'var(--highlight)'
 
 function tube(d,ink,width) {
+  if (themeName()==='glass') return glass(d,ink,width)
   const path=(line,opacity,blur=0)=>`<path d="${d}" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="${line}" opacity="${opacity}" ${blur?`filter="blur(${blur}px)"`:''}/>`
   return (themeName()==='neon'?path(width*3.2,.48,2)+path(width*1.8,.25):'')+path(width,1)
 }
@@ -45,11 +48,12 @@ const truncate = (s,max) => esc(s.length>max?s.slice(0,max-1)+'…':s)
 export function technicalCard(n,art) {
   const ink=colorOf(n)||color(artwork(n)), style=themeName()
   if (colorOf(n)) art=art.replaceAll(color(artwork(n)),ink)
-  const neon=style==='neon', terminal=style==='terminal'
+  const neon=style==='neon'||style==='glass', terminal=style==='terminal'
   const border=neon?'M17 1H209Q224 1 224 16V65Q224 80 209 80H17Q2 80 2 65V16Q2 1 17 1Z':
     terminal?'M1 1H224V80H1Z':'M1 1H211L225 15V81H1Z'
   const corners=style==='blueprint'?tube('M-2 9V-2H9M215 83h12V72M206 1v17h19',ink,1.5):''
-  return `<path d="${border}" fill="var(--card)"/>${tube(border,ink,neon?1.5:1.2)}${corners}
+  const outline=style==='glass'?glass(border,ink,4.8,true)+clips():tube(border,ink,neon?1.5:1.2)
+  return `<path d="${border}" fill="var(--card)"/>${outline}${corners}
     <g transform="translate(10 17)">${art}</g>
     <text x="64" y="37" fill="var(--ink)" font-family="${neon?'Segoe UI, sans-serif':'Consolas, monospace'}" font-weight="600" font-size="${n.text.length>15?14:16}">${truncate(n.text,18)}</text>
     <text x="64" y="58" font-size="13" font-family="Consolas, monospace" fill="${ink}">${terminal?'&gt; ':''}${truncate(subtitle(n),17)}${terminal?' _':''}</text>`
