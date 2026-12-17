@@ -3,6 +3,7 @@
 
 mod approvals;
 mod desk;
+pub mod editor;
 mod live;
 mod server;
 mod terminal;
@@ -35,6 +36,8 @@ pub struct Settings {
     pub json: bool,
     /// Whether to show it on a page, and take answers from there.
     pub live: bool,
+    /// A paired web page can request a run, but only the user can start it.
+    pub from_editor: bool,
     /// Whether to open that page.
     pub open: bool,
     /// Commands that may run without asking, as they are in the diagram.
@@ -53,6 +56,7 @@ impl Default for Settings {
             here: false,
             json: false,
             live: false,
+            from_editor: false,
             open: true,
             allow: Vec::new(),
             set: BTreeMap::new(),
@@ -125,7 +129,7 @@ fn go(
     description: &str,
 ) -> Result<(bool, String), String> {
     let (plan, folder) = (desk.plan, desk.folder.clone());
-    if !settings.yes && !desk.agree(settings.here, description)? {
+    if (settings.from_editor || !settings.yes) && !desk.agree(settings.here, description, settings.from_editor)? {
         return Ok((false, "not started".to_string()));
     }
     let mut inputs = BTreeMap::new();

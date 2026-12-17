@@ -33,6 +33,11 @@ jobs:
           if grep -vE '\b(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Zlib)\b' licenses.txt; then exit 1; fi
           if grep -E 'AND .*(GPL|MPL|EPL|CDDL)|(GPL|MPL|EPL|CDDL)[^ ]* AND' licenses.txt; then exit 1; fi
       - run: cargo test --locked -- --include-ignored
+      - name: Build and test the diagram editor
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          npm --prefix web test
       - run: cargo bench --locked
 
   build:

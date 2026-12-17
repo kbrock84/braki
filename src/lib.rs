@@ -8,6 +8,8 @@
 mod arrange;
 mod components;
 mod diagnostics;
+#[cfg(any(target_arch = "wasm32", test))]
+mod editor;
 mod files;
 mod icons;
 mod layers;
@@ -40,7 +42,7 @@ use render::{Drawing, RenderContext, draw};
 use resolve::{Diagram, Vocabulary, resolve};
 
 pub use diagnostics::{Diagnostic, Severity, Source};
-pub use files::FileOpener;
+pub use files::{FileOpener, plain as plain_path};
 pub use layout::{Layout, LayoutEdge, LayoutGroup, LayoutInput, LayoutNode, PlacedEdge, Placement, Rect};
 pub use looks::{Color, Paint};
 pub use placing::{Align, Arrangement, Direction, Placing};

@@ -78,7 +78,10 @@ impl Talk for Live {
     }
 
     fn permission(&mut self, question: &Question) -> Result<Permission, String> {
-        let allowed = ["yes", "no", "always"].map(str::to_string).to_vec();
+        let mut allowed = vec![String::from("yes"), String::from("no")];
+        if !question.always.is_empty() {
+            allowed.push(String::from("always"));
+        }
         let shown = json!({
             "kind": "permission", "step": question.step, "about": question.about, "command": question.command,
             "question": question.question, "always": question.always,
@@ -176,7 +179,7 @@ impl Worker for Watched<'_> {
 ///
 /// Other people on a shared computer can often see how programs were started, and with the key they could answer. So
 /// on those, the browser gets a file that only its owner can read, which leads to the page.
-fn show_page(address: &str, home: &Path) -> Result<Option<PathBuf>, String> {
+pub(super) fn show_page(address: &str, home: &Path) -> Result<Option<PathBuf>, String> {
     let (mut command, link) = if cfg!(windows) {
         let system = env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
         let mut command = Command::new(Path::new(&system).join("System32").join("rundll32.exe"));
