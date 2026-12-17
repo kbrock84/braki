@@ -1,7 +1,10 @@
-import { $, $$, esc, toast, button } from './ui.js'
+import { $, $$, esc, toast, button, icon } from './ui.js'
 import { pixels } from './art.js'
-import { W, H, bounds, view, layout, positions, named, revealOffset } from './model.js'
-import { artworkFile, block, minimap, wires } from './drawing.js'
+import { named, revealOffset } from './model.js'
+import { scene, extent, nearestAnchor, studio } from './studio.js'
+import { impact } from './codebase.js'
+import { colorOf } from './color.js'
+import { size, reviewBadge, artworkFile, block, minimap, wires } from './drawing.js'
 
 const board=$('#board')
 const point = (x,y) => ({x,y})
@@ -25,7 +28,7 @@ export function canvas(actions) {
     const step=20*scale*(scale<0.55?2:1)
     board.style.backgroundSize=`${step}px ${step}px`
     $('#scale').textContent=Math.round(scale*100)+'%'
-    $('#map').innerHTML=minimap(graph,points,bounds(points),{
+    $('#map').innerHTML=minimap(graph,points,extent(points),{
       ...inside(point(0,0)),w:board.clientWidth/scale,h:board.clientHeight/scale
     })
   }
@@ -37,7 +40,7 @@ export function canvas(actions) {
   function fit() {
     autoFit=true
     if (!graph || !board.clientWidth) return
-    const b=bounds(points)
+    const b=extent(points)
     scale=Math.min(1,(board.clientWidth-55)/b.w,Math.max(100,board.clientHeight-155)/b.h)
     focus(point(b.x+b.w/2,b.y+b.h/2+7))
   }
@@ -48,7 +51,13 @@ export function canvas(actions) {
     x=at.x-p.x*scale; y=at.y-p.y*scale
     transform()
   }
+  function handles(index){
+    const wire=$('[data-edge="'+index+'"]')
+    $('#handles').innerHTML=wire?[...wire.querySelectorAll('[data-end]')].map(c=>
+      '<circle data-edge="'+index+'" data-end="'+c.dataset.end+'" cx="'+c.getAttribute('cx')+'" cy="'+c.getAttribute('cy')+'" r="8"/>').join(''):''
+  }
   function renderEdges() {
+    handles(null)
     $('#wires').innerHTML=wires(graph,points,direction)
   }
   function setTool(value,source=null) {
@@ -61,34 +70,86 @@ export function canvas(actions) {
     if (['text','note'].includes(tool)) toast(`Click the canvas to add a ${tool}`)
   }
   function draw(model,scope,source,reset) {
-    graph=view(model,scope)
+    const data=studio(source)
+    const review=impact(model,data)
+    const focused=!scope&&review.affected.size>0&&actions.focusChanges()
+    const include=focused?new Set([...review.affected.keys(),...review.counts.keys()]):null
+    const trace=actions.trace(data)
+    graph=scene(model,scope,source,{data,size,trace,include})
+    graph.impact=review
+    graph.focused=focused
+    if(review.affected.size&&!trace){
+      for(const edge of graph.edges){
+        const targets=(edge.indices||[edge.index]).map(i=>model.edges[i])
+          .filter(e=>review.affected.has(e.from)&&review.affected.has(e.to))
+        edge.muted=!targets.length
+        if(targets.length)edge.trace=targets.some(e=>!review.affected.get(e.to).depth)?'var(--highlight)':'#ce8e3d'
+      }
+    }
+    points=graph.points
     direction=model.direction
-    points=layout(graph,direction,positions(source))
+    const style=n=>{
+      const p=points[n.id]
+      return 'left:'+p.x+'px;top:'+p.y+'px;width:'+p.w+'px;height:'+p.h+'px;--tone:'+(colorOf(n)||'var(--accent)')
+    }
+    const badge=n=>{
+      const tag=reviewBadge(graph,n.id)
+      return tag?`<span class="badge status ${tag.status}">${esc(tag.text)}</span>`:''
+    }
+    const toggle=(n,open)=>`<button class="toggle" data-toggle="${esc(n.id)}" aria-expanded="${open}" title="${open?'Collapse':'Expand'} ${esc(n.text)}">${icon(open?'minus':'plus',15)}</button>`
+    $('#frames').innerHTML=graph.frames.map(n=>`<div class="frame" data-id="${esc(n.id)}" style="${style(n)}">
+      <div class="frameHeader">${toggle(n,true)}
+        <button class="grip" title="Drag to move · Double-click to open"><span>${esc(n.text)}</span> <small>${n.count}</small></button>
+        <button data-inside="${esc(n.id)}" title="Add inside ${esc(n.text)}">${icon('plus',15)}</button>
+        <button data-open="${esc(n.id)}" title="Open sub-diagram">${icon('open',15)}</button>
+      </div>${badge(n)}</div>`).join('')
     $('#cards').innerHTML=graph.nodes.map(n=>{
       const p=points[n.id]
-      return `<div class="card" data-id="${esc(n.id)}" style="left:${p.x}px;top:${p.y}px">
+      return `<div class="card" data-id="${esc(n.id)}" style="${style(n)}">
         <button class="face" aria-label="${esc(n.text)}" title="${esc(n.text)}${n.kind==='group'||n.file?' · Double-click to open':''}">
-          <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${block(n)}</svg>
+          <svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(n)}</svg>
         </button>
-        <button class="port" aria-label="Connect from ${esc(n.text)}" title="Drag to connect or click to choose a block">+</button>
+        ${n.kind==='group'&&named(n)?toggle(n,false):''}${badge(n)}
+        <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
       </div>`
     }).join('')
     renderEdges()
-    $('#empty').hidden=!!graph.nodes.length
+    $('#empty').hidden=!!(graph.nodes.length+graph.frames.length)
     $('#empty').innerHTML= model.valid ? `<img src="${pixels()?'bot':'mark'}.svg" width="52" alt=""><h2>What happens first?</h2>${button('browse','plus','Add a block','border')}`
       : `<h2>Check the diagram source</h2>${button('code','code','Open code','border')}`
     if (reset) fit()
     else transform()
   }
-  const atId = el => el?.closest('.card')?.dataset.id
+  const atId = el => el?.closest('.card,.frame')?.dataset.id
+  function dropPoint(p,el){
+    const frame=el?.closest('.frame')
+    if(!frame)return p
+    const id=frame.dataset.id,r=points[id]
+    return {x:p.x-r.x-22,y:p.y-r.y-50,group:id}
+  }
+  function quick(id,at){
+    const r=points[id],pos=graph.local[id]
+    const p=at||point(r.x+r.w+180,r.y+r.h/2)
+    actions.browse({x:p.x-r.x+pos.x,y:p.y-r.y+pos.y,group:graph.parents.get(id),from:id})
+  }
+  function dockTarget(e){
+    const {x,y}=inside(screen(e))
+    const direct=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card')
+    if(direct)return direct.dataset.id
+    const gap=10/scale
+    return graph.nodes.find(n=>{
+      const p=points[n.id]
+      return x>=p.x-gap&&y>=p.y-gap&&x<=p.x+p.w+gap&&y<=p.y+p.h+gap
+    })?.id
+  }
   board.onwheel=e=>{
     e.preventDefault()
     zoom(scale*Math.exp(-e.deltaY*0.0016),screen(e))
   }
   board.onpointerdown=e=>{
-    if (e.target.closest('.bar,#map,#empty,#problems,#crumbs') || !graph || e.button===2) return
+    if (e.target.closest('.bar,#map,#empty,#problems,#trail,[data-toggle],[data-inside],[data-open]') || !graph || e.button===2) return
     const start=screen(e), id=atId(e.target)
-    const el=e.target.closest('.card')
+    const el=e.target.closest('.card,.frame')
     const edge=e.target.closest('[data-edge]')?.dataset.edge
     const linking=e.target.closest('.port') || tool==='link'
     const pan=space || tool==='hand' || e.button===1
@@ -99,7 +160,15 @@ export function canvas(actions) {
       return
     }
     const move=el && !pan && !linking
-    gesture={start,x,y,id,el,edge,linking,pan,move,origin:id && points[id]}
+    const end=e.target.dataset.end
+    const moving=[]
+    if(move)for(const child of $$('#world [data-id]')){
+      const key=child.dataset.id
+      for(let parent=key;parent;parent=graph.parents.get(parent)){
+        if(parent===id){moving.push({key,child,origin:points[key]});break}
+      }
+    }
+    gesture={start,x,y,id,el,edge,linking,pan,move,moving,end,port:!!e.target.closest('.port'),origin:id && points[id]}
   }
   board.onpointermove=e=>{
     if (!gesture || !touches.has(e.pointerId)) return
@@ -112,17 +181,29 @@ export function canvas(actions) {
     if (distance(g.start,p)<4 && !g.drag) return
     g.drag=true
     const dx=p.x-g.start.x,dy=p.y-g.start.y
-    if (g.linking && g.id && !g.pan) {
+    if(g.end&&!g.pan){
+      const handle=$('#handles [data-end="'+g.end+'"]')
+      if(!handle)return
+      const b=inside(p)
+      handle.setAttribute('cx',b.x)
+      handle.setAttribute('cy',b.y)
+      $('#handles').style.pointerEvents='none'
+      handle.style.pointerEvents='none'
+      const target=dockTarget(e)
+      for(const c of $$('#cards .card'))c.classList.toggle('docking',c.dataset.id===target)
+    }else if (g.linking && g.id && !g.pan) {
       const a=inside(g.start), b=inside(p)
       renderEdges()
       $('#wires').insertAdjacentHTML('beforeend',`<path d="M${a.x} ${a.y} L${b.x} ${b.y}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>`)
     } else if (g.move) {
-      const node=graph.nodes.find(n=>n.id===g.id)
-      if (!named(node)) return
+      if (!named(graph.byId.get(g.id))) return
+      autoFit=false
       const snap=v=>Math.round(v/5)*5
-      const pos=point(snap(g.origin.x+dx/scale),snap(g.origin.y+dy/scale))
-      points[g.id]=pos
-      g.el.style.left=pos.x+'px';g.el.style.top=pos.y+'px'
+      g.delta=point(snap(dx/scale),snap(dy/scale))
+      for(const {key,origin,child} of g.moving){
+        const pos=points[key]={...origin,x:origin.x+g.delta.x,y:origin.y+g.delta.y}
+        child.style.left=pos.x+'px';child.style.top=pos.y+'px'
+      }
       renderEdges()
     } else {
       autoFit=false
@@ -132,7 +213,11 @@ export function canvas(actions) {
   }
   board.onpointercancel=()=>{
     touches.clear()
-    if (gesture?.move) actions.refresh()
+    if (gesture?.move||gesture?.linking) actions.refresh()
+    if(gesture?.end){
+      handles(gesture.edge)
+      for(const c of $$('#cards .docking'))c.classList.remove('docking')
+    }
     gesture=null
   }
   board.onpointerup=e=>{
@@ -140,6 +225,13 @@ export function canvas(actions) {
     const g=gesture
     gesture=null
     if (!g || 'pinch' in g || g.pan) return
+    if(g.end){
+      const target=dockTarget(e)
+      handles(g.edge)
+      for(const c of $$('#cards .docking'))c.classList.remove('docking')
+      if(g.drag&&target)actions.redock(+g.edge,g.end,target,nearestAnchor(inside(screen(e)),points[target]))
+      return
+    }
     if (g.linking && g.id) {
       renderEdges()
       const target=atId(document.elementFromPoint(e.clientX,e.clientY))
@@ -147,10 +239,14 @@ export function canvas(actions) {
       if (target && target!==a) {
         setTool('select')
         actions.connect(a,target)
+      } else if(g.port&&(!g.drag||!target||graph.frames.some(n=>n.id===target))){
+        setTool('select')
+        quick(g.id,g.drag?inside(screen(e)):null)
       } else setTool('link',g.id)
     } else if (g.drag && g.move) {
       if (points[g.id]===g.origin) return toast('Give this block a name in Code to position it.')
-      actions.position(points)
+      const local=graph.local[g.id]
+      actions.position({...graph.local,[g.id]:point(local.x+g.delta.x,local.y+g.delta.y)})
     } else if (!g.drag) {
       if (g.id) actions.select(g.id,{pointer:true})
       else if (g.edge!==undefined) actions.edge(+g.edge)
@@ -166,14 +262,16 @@ export function canvas(actions) {
   // Captured mouse events target the board. Resolve double clicks by location.
   board.ondblclick=e=>{
     const target=document.elementFromPoint(e.clientX,e.clientY)
+    if(target?.closest('[data-toggle],[data-open],[data-inside],.port'))return
     const id=atId(target)
     if (id) actions.open(id)
     else if (target===board) actions.browse(inside(screen(e)))
   }
   board.addEventListener('click',e=>{
+    if(e.target.closest('[data-toggle],[data-inside],[data-open]'))return
     const id=atId(e.target)
     if (e.detail===0 && id) {
-      if (e.target.closest('.port')) setTool('link',id)
+      if (e.target.closest('.port')) quick(id)
       else if (first) {actions.connect(first,id);setTool('select')}
       else actions.select(id)
     }
@@ -182,7 +280,7 @@ export function canvas(actions) {
   board.ondrop=e=>{
     e.preventDefault()
     const kind=e.dataTransfer.getData('application/braki')
-    if (kind) actions.add(kind,inside(screen(e)))
+    if (kind) actions.add(kind,dropPoint(inside(screen(e)),e.target))
   }
   window.addEventListener('keydown',e=>{
     if (e.code==='Space' && e.target.matches('body,#board')) {e.preventDefault();space=true}
@@ -191,14 +289,14 @@ export function canvas(actions) {
   const map=$('#map')
   map.onclick=e=>{
     autoFit=false
-    const r=map.getBoundingClientRect(), b=bounds(points), k=Math.min(118/b.w,73/b.h)
+    const r=map.getBoundingClientRect(), b=extent(points), k=Math.min(118/b.w,73/b.h)
     focus(point(b.x+b.w/2+(e.clientX-r.left-74)/k,b.y+b.h/2+(e.clientY-r.top-49)/k))
   }
   map.onkeydown=e=>{if(e.key==='Enter') fit()}
   function reveal(id) {
     const p=id && points[id]
     if (p) {
-      const offset=revealOffset(p.x*scale+x,p.y*scale+y,scale,board.clientWidth,board.clientHeight)
+      const offset=revealOffset(p.x*scale+x,p.y*scale+y,scale,board.clientWidth,board.clientHeight,p.w,p.h)
       x+=offset.x
       y+=offset.y
     }
@@ -216,7 +314,7 @@ export function canvas(actions) {
     reveal(board.querySelector('.card.selected')?.dataset.id)
   }).observe(board)
   return {
-    draw,fit,reveal,setTool,zoom:factor=>zoom(factor?scale*factor:1),
+    draw,fit,reveal,handles,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
     get graph(){return graph},get points(){return points},
   }

@@ -1,3 +1,4 @@
+import { annotate, anchor, hex, sides } from './studio.js'
 import { $, button, close, esc, icon } from './ui.js'
 import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from './model.js'
 import { sprite } from './art.js'
@@ -75,7 +76,7 @@ export function inspectNode(n,model,types,commit,setColor) {
     commit(source=>replace(source,s.range,text))
   }
 }
-export function inspectEdge(edge,model,commit) {
+export function inspectEdge(edge,model,commit,key,look={}) {
   const describe=id=>esc(byId(model,id)?.text||id)
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${icon('connect')}<h2>Connection</h2>${close}</div>
@@ -84,13 +85,28 @@ export function inspectEdge(edge,model,commit) {
       ${field('Outcome','outcome',edge.outcome,'placeholder="yes, no, ok, failed…" pattern="[^{}]*"')}
       <small>Follow this path only for this result. Leave empty for the default path.</small>
       ${field('Label','label',edge.label,'placeholder="Optional description"')}
-      <label class="check"><input name="dashed" type="checkbox" ${edge.dashed?'checked':''}> Dashed line</label>${end}</form>`:
+      <small>Drag either end to move it along a block or reconnect it.</small>
+      <div class="duo">${['start','end'].map(k=>select(k==='start'?'From':'To',k,['auto',...sides],anchor(look[k])?look[k][0]:'auto')).join('')}</div>
+      ${select('Routing','route',['elbow','curve','straight'],look.route)}
+      <div class="duo">${select('Stroke','pattern',['solid','dashed','dots'],look.pattern==='dots'?'dots':edge.dashed?'dashed':'solid')}
+      ${select('Arrow','tip',['forward','both','none'],look.tip)}</div>
+      <div class="duo">${field('Line color','color',hex(look.color)?look.color:'#5478dc','type="color"')}
+        <label class="check"><input name="auto" type="checkbox" ${hex(look.color)?'':'checked'}> Auto</label></div>${end}</form>`:
       '<p>This connection shares a statement or has custom styling. Change it in Code.</p>'}
     ${button('locate','code','Find in code')}`
   const form=panel.querySelector('form')
-  if (form) form.onsubmit=e=>{
+  if(!form)return
+  form.elements.color.oninput=()=>form.elements.auto.checked=false
+  form.onsubmit=e=>{
     e.preventDefault()
-    const {label,outcome,dashed}=Object.fromEntries(new FormData(form))
-    commit(source=>replace(source,edge.source.line,connection(edge.from,edge.to,outcome.trim(),label,!!dashed)))
+    const data=Object.fromEntries(new FormData(form))
+    const line=connection(edge.from,edge.to,data.outcome.trim(),data.label,data.pattern!=='solid')
+    commit(source=>annotate(replace(source,edge.source.line,line),d=>{
+      const style={route:data.route,pattern:data.pattern,tip:data.tip}
+      if(!data.auto)style.color=data.color
+      for(const k of ['start','end'])if(data[k]!=='auto')
+        style[k]=anchor(look[k])&&look[k][0]===data[k]?look[k]:[data[k],.5]
+      d.wires[key]=style
+    }))
   }
 }

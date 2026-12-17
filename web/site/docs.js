@@ -21,6 +21,40 @@ const articles = {
 Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, scripts and questions do work. Drag a block from the library to put it exactly where you want. Double-click empty space for the library at that point. Drag the background to pan, scroll to zoom and press F to fit.
 
 Auto layout clears manual positions at the current level. The editor keeps positions as ¦// @position¦ comments. Braki's own SVG renderer lays out from the language, including rows, columns and grids. Use Export → Canvas SVG for the illustrated view, or Braki SVG for that renderer's precise placement, sequence diagrams and shapes.`,
+  'Services and traces': `## Sketch an architecture
+In Appearance choose Studio for compact cards. Select **Service**, give it a name and use its + button to add blocks. You can also drag a block from the library into a frame. A service is a native Braki group. The service boundary has no execution cost.
+
+Drag the header, border or empty part of the frame to move the service with its contents. Use − to collapse and + on a collapsed group to expand in place. Double-click a group to open its own canvas. Follow the breadcrumb back. Auto layout clears the positions in the current view.
+
+## Draw a path
+Click the + at the edge of a block to choose the next block. Drag it onto another block to connect, or drop it on empty space for a connected block at that location. Select a wire and drag either endpoint to a block edge. Expand groups before reconnecting a wire. The inspector also has side, color, stroke, routing and arrow controls for simple connections.
+
+## Follow a story
+Choose **Trace**, name a feature and pick a color. Select each wire and choose **Add to trace**. Creating a connected block with + also extends the active trace. A wire can belong to several stories. Click the trace chip to return to the whole drawing.
+
+To start from an existing flow, select a block and choose **Upstream** or **Downstream**. Open Trace to save those highlighted connections. Export Canvas SVG to capture the current view. Position and Studio comments travel in the .braki source. Preserve them when editing with an agent. If you rename a block identifier by hand, update references in those comments too.`,
+  'Codebase maps': `## Map a local folder
+Open **Codebase map** in the sidebar. Choose a folder or try the example. Each folder is a sub-diagram. Expand a folder to see its files alongside neighboring services or double-click to focus on it. Search the canvas by path. A bundled arrow between folders represents one or more imports. Click it to see the files on both ends.
+
+Arrows run from importer to dependency. Select a file to see its direct imports and importers, including files outside the open folder. Use the two trace buttons to follow transitive paths. Cycles are visited once.
+
+## Coverage
+This is a snapshot. Local static analysis recognizes common relative JS and TS imports, Python module paths and Rust module declarations and crate paths. It can miss aliases, generated modules, dynamic loading and framework conventions. Text in comments can produce extra links. A blank result does not prove independence.
+
+Select up to 400 supported files and 16 MiB of source. Common dependency and build folders are skipped. File names, folder structure and relationships are stored in a browser draft. Braki does not execute the selected files or save their source. Review paths and annotations before sharing a map.`,
+  'Change graphs': `## Prepare a review
+Choose **Change graph** and paste a Git diff or select a patch. For a branch targeting main, run this from the repository root.
+
+~~~sh
+git -c core.quotePath=false diff --find-renames --output=review.diff main...HEAD
+~~~
+
+Include the matching repository folder for an impact estimate. Without it, the graph shows only files in the patch. Use a single plain Git diff with standard a/ and b/ prefixes, up to 8 MiB. Combined merge diffs and quoted paths are unsupported.
+
+## Review in context
+**Changed** files come directly from the diff. **Potential** files import a changed file directly or indirectly in the supplied snapshot. Follow the via link for the shortest known path. This estimate cannot establish runtime impact. In particular, removed imports may be absent in the new tree. Use **Full map** to inspect the surrounding code.
+
+Open **Review** to jump to a changed file, inspect added and removed line counts and the start of each hunk (up to 30), and leave a note. Check Reviewed and save. Download the guide as plain text, or export the .braki file for an editable handoff. Review status is local to that drawing. It does not post comments or approve a pull request. The patch body stays out of the drawing.`,
   'Shapes and color': `## Change the whole canvas
 Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
 

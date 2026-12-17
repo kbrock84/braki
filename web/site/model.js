@@ -1,4 +1,22 @@
 export const samples = {
+  'photo-studio.braki': `diagram[Photo studio](right)
+capture = group[Capture](blue) {
+  pick = app[Choose photo]
+  edit = app[Adjust crop]
+  {pick} > {edit}
+}
+process = group[Publisher](teal) {
+  resize = worker[Resize photo]
+  stamp = worker[Add watermark]
+  {resize} > {stamp}
+}
+store = db[Gallery]
+queue = queue[Print jobs]
+{edit} -preview> {resize}
+{stamp} > {store}
+{stamp} ~print~> {queue}
+// @studio {"open":["capture","process"],"stories":[{"name":"Print photo","color":"#078caf","edges":["pick>edit","edit>resize","resize>stamp","stamp>queue"]}]}
+`,
   'release-pipeline.braki': `diagram[Release pipeline]
 
 release = input("Release version", "1.0.0")
@@ -165,14 +183,14 @@ export const W = 226, H = 82
 
 // Pan only as far as needed to keep the selection and its port reachable.
 // An oversized block stays centered on the axis that cannot fit it.
-export function revealOffset(left,top,scale,width,height) {
+export function revealOffset(left,top,scale,width,height,w=W,h=H) {
   function shift(start,size,min,max) {
     if (size>max-min) return (min+max-size)/2-start
     return Math.max(min-start,Math.min(0,max-start-size))
   }
   return {
-    x:shift(left,W*scale,12,width-12-10*scale),
-    y:shift(top,H*scale,62,height-72)
+    x:shift(left,w*scale,12,width-12-10*scale),
+    y:shift(top,h*scale,62,height-72)
   }
 }
 

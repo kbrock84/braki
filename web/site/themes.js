@@ -4,6 +4,7 @@ import { colorOf } from './color.js'
 import { glass, clips } from './glass.js'
 
 export const themes = {
+  studio:['Studio',['#f6f8fc','#415ddc'],['#10141e','#87a4ff']],
   modern:['Modern',['#f8f9fc','#6052df'],['#131520','#9888ff']],
   blueprint:['Blueprint',['#edf5ff','#1459aa'],['#143a73','#9cdeff']],
   terminal:['Terminal',['#eff7ed','#086337'],['#040d09','#5ef394']],
@@ -65,7 +66,7 @@ export const shapes = {
   hexagon:'Hexagon',octagon:'Octagon',triangle:'Triangle',window:'Window',bubble:'Speech bubble'
 }
 export const isShape = w=>Object.hasOwn(shapes,w)
-export const shaped = n => n.source.looks.some(visual(isShape)) ||
+export const shaped = n => themeName()==='studio' && ['db','queue'].includes(n.kind) || n.source.looks.some(visual(isShape)) ||
   globalThis.document?.documentElement.dataset.geometry==='flow' && !['text','note'].includes(n.kind)
 
 export function shape(n) {
