@@ -1,7 +1,38 @@
 import { samples } from './model.js'
 
-export const draft = (name,source,version=null,disk=false) =>
-  ({name, source, disk, version, saved:source, undo:[], redo:[], error:'', changes:0, savedChanges:0})
+// Textareas expose only LF offsets. Keep the parser, selections, undo and
+// canvas edits in that coordinate space, and convert at the file boundary.
+function loadText(file,raw,version) {
+  file.eol=raw.match(/\r\n?|\n/)?.[0]||'\n'
+  file.source=file.saved=raw.replace(/\r\n?/g,'\n')
+  file.version=version
+}
+export function draft(name,source,version=null,disk=false) {
+  const file={name,disk,undo:[],redo:[],error:'',pending:null,changes:0,savedChanges:0}
+  loadText(file,source,version)
+  return file
+}
+export const serialize = (file,text=file.source) => file.eol==='\n'?text:text.replaceAll('\n',file.eol)
+
+// A panel holds offsets into the old text. Never use them on a new version.
+export function receiveDisk(file,row,editing=false) {
+  if (file.writing) return false
+  file.pending=null
+  if (file.version===row.version) return false
+  if (file.changes!==file.savedChanges) {
+    file.error='Changed on disk. Keep a copy of your edits before reloading.'
+    return false
+  }
+  if (editing) {
+    file.pending=row
+    return false
+  }
+  file.undo.push(file.source)
+  file.redo=[]
+  file.error=''
+  loadText(file,row.source,row.version)
+  return true
+}
 
 export const fileName = text => (text.toLowerCase().replace(/\.braki$/,'').replace(/[^a-z0-9_-]+/g,'-')
   .replace(/^-+|-+$/g,'').slice(0,100) || 'diagram') + '.braki'
@@ -77,7 +108,7 @@ export function save(file, store, status) {
     while (file.savedChanges!==file.changes && !file.error) {
       const {changes,name,source,version}=file
       try {
-        file.version=await store.write(name,source,version)
+        file.version=await store.write(name,serialize(file,source),version)
         file.saved=source
         file.savedChanges=changes
       } catch (error) {

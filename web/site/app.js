@@ -4,7 +4,7 @@ import { add, append, byId, compiler, connection, ident, label, named, position,
 import { sprite, registerIcons } from './art.js'
 import { canvas } from './canvas.js'
 import { inspectNode, inspectEdge } from './inspect.js'
-import { openDrafts, draft, bridge, fileName, unique, save } from './storage.js'
+import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage.js'
 import { docs, keys } from './docs.js'
 import { themes, themeName } from './themes.js'
 import { recolor } from './color.js'
@@ -54,8 +54,8 @@ function appearance(el) {
 
 function status() {
   if (!file) return
-  const state=file.error?'Save failed':file.changes!==file.savedChanges?'Saving…':file.disk?'On disk':browser.offline?'In memory':'Saved locally'
-  $('#saved').innerHTML=icon(file.error?'warn':'saved')+'<span>'+state+'</span>'
+  const state=file.error?'Save failed':file.pending?'Changed on disk':file.changes!==file.savedChanges?'Saving…':file.disk?'On disk':browser.offline?'In memory':'Saved locally'
+  $('#saved').innerHTML=icon(file.error||file.pending?'warn':'saved')+'<span>'+state+'</span>'
   $('#saved').title=file.error||state+' · '+file.name
   $('#saved').classList.toggle('danger',!!file.error || !!browser.offline&&!file.disk)
   $('#cli').innerHTML=icon('terminal',19)+`<span>${cli?esc(folder):'Connect CLI'}</span>`+
@@ -94,6 +94,7 @@ function tree() {
   status()
 }
 function setFile(f) {
+  if (file?.pending) deselect()
   if (file) saveNow(file)
   file=f; scope=null; lastInput=0
   if (!file.disk) remember('diagram',file.name)
@@ -141,6 +142,7 @@ function render(reset=false) {
   board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
 }
 function change(text,reset=false,typing=false,keepSelection=false) {
+  if (file.pending) return warnPending()
   if (text===file.source) return
   if (!typing || Date.now()-lastInput>700) {
     file.undo.push(file.source)
@@ -154,6 +156,7 @@ function change(text,reset=false,typing=false,keepSelection=false) {
   render(reset)
 }
 function historyMove(from,to) {
+  if (file.pending) return warnPending()
   if (!file[from].length) return
   file[to].push(file.source)
   file.source=file[from].pop()
@@ -182,8 +185,38 @@ function deselect() {
   inspector.hidden=true
   inspector.classList.remove('left')
   for(const el of $$('.selected')) el.classList.remove('selected')
+  if (file?.pending && receiveDisk(file,file.pending)) {
+    render()
+    toast('Updated from disk')
+  }
+}
+function warnPending() {
+  toast('Changed on disk. Close the panel to load the new version.')
+}
+function showPending() {
+  const submit=inspector.querySelector('button[type=submit]')
+  $('#diskUpdate')?.remove()
+  if (submit) submit.textContent=file.pending?'Apply to copy':'Apply'
+  if (!file.pending) return
+  const note=document.createElement('div')
+  note.id='diskUpdate'
+  note.setAttribute('role','status')
+  note.innerHTML='<b>Changed on disk</b><p>Closing this panel loads the new version.'+
+    (submit?' Use Apply to copy to keep your edits in a browser draft.':'')+'</p>'+
+    button('close','folder','Load disk version','wide border')
+  inspector.prepend(note)
+  warnPending()
+}
+function applyPanel(edit) {
+  if (!file.pending) return commit(edit)
+  const text=edit(file.source)
+  if (text===file.source) return deselect()
+  const copy=serialize(file,text)
+  create(file.name,copy)
+  toast('Kept your edits in a browser draft. The original has updated from disk.')
 }
 function commit(edit) {
+  if (file.pending) return warnPending()
   const next=edit(file.source), check=inspect(next)
   if (!check.valid) {
     const problem=check.issues.find(d=>d.error)
@@ -204,7 +237,8 @@ function select(id,focus=false) {
   card?.classList.add('selected')
   // Keep the second click on the block, even at the edge of the canvas.
   inspector.classList.toggle('left',card?.getBoundingClientRect().right>innerWidth-320)
-  inspectNode(selected,model,types,commit,(node,value)=>{
+  inspectNode(selected,model,types,applyPanel,(node,value)=>{
+    if (file.pending) return warnPending()
     const next=recolor(file.source,node,value)
     const check=inspect(next)
     if (!check.valid) return toast(check.issues.find(d=>d.error).message)
@@ -218,8 +252,9 @@ function select(id,focus=false) {
 function selectEdge(index) {
   deselect()
   edge=model.edges[index]
+  if (!edge) return
   $(`[data-edge="${index}"]`)?.classList.add('selected')
-  inspectEdge(edge,model,commit)
+  inspectEdge(edge,model,applyPanel)
 }
 function openNode(id) {
   const n=byId(model,id)
@@ -326,7 +361,7 @@ function nameDialog(mode) {
     const source=range?replace(text,range,value):`diagram[${label(name)}]\n\n`+text
     dialog.close()
     if (rename) change(source)
-    else create(fileName(name),source,!!data.disk)
+    else create(fileName(name),adding?source:serialize(file,source),!!data.disk)
   }
 }
 function embed() {
@@ -350,6 +385,7 @@ $('#picker').onchange=async e=>{
 }
 
 function storage() {
+  if (file.pending) return warnPending()
   modal(file.error?'Save interrupted':'Where this lives',`<p>${esc(file.name)} · ${file.disk?esc(folder):'Browser'}</p>
     <p>${esc(file.error || (file.disk?'Changes save to the connected folder. Agent edits appear here automatically.':
       browser.offline?'Persistent browser storage is unavailable. Export a file before closing this tab.':
@@ -408,23 +444,23 @@ async function poll() {
     for (const row of data.files) {
       const f=disk.find(item=>item.name===row.name)
       if (!f) {disk.push(draft(row.name,row.source,row.version,true));changed=true;continue}
-      if (f.writing || f.version!==snapshot.find(s=>s.name===row.name)?.version || f.version===row.version) continue
-      if (f===file && !inspector.hidden) continue
-      if (f.changes!==f.savedChanges) {
-        f.error='Changed on disk. Keep a copy of your edits before reconnecting.'
-        continue
+      if (f.writing || f.version!==snapshot.find(s=>s.name===row.name)?.version) continue
+      const previous=f.pending?.version
+      if (receiveDisk(f,row,f===file&&!inspector.hidden)) {
+        changed=true
+        if (f===file) {toast('Updated from disk');refresh=true}
       }
-      f.undo.push(f.source)
-      f.redo=[]
-      f.error=''
-      f.source=f.saved=row.source
-      f.version=row.version
-      changed=true
-      if (f===file) {toast('Updated from disk');refresh=true}
+      if (f===file && previous!==f.pending?.version) showPending()
     }
     for (const f of disk) {
       if (snapshot.some(s=>s.name===f.name && s.version && s.version===f.version) &&
-          !data.files.some(r=>r.name===f.name)) f.error='File missing or inaccessible on disk. Save a copy to recover it.'
+          !data.files.some(r=>r.name===f.name)) {
+        if (f.pending) {
+          f.pending=null
+          if (f===file) showPending()
+        }
+        f.error='File missing or inaccessible on disk. Save a copy to recover it.'
+      }
     }
     if (refresh || changed&&file.disk&&file.source.includes('open(')) render(true)
     else if (changed) tree()
@@ -437,17 +473,18 @@ async function disconnect() {
   cli=null; disk=[]; online=running=false
   try {sessionStorage.removeItem('cli')}catch{}
   if (file.disk) setFile(browser.files[0])
-  for (const f of unsaved) create(f.name,f.source)
+  for (const f of unsaved) create(f.name,serialize(f))
   tree()
   if (unsaved.length) toast('Unsaved files kept as browser drafts.')
 }
 async function toDisk() {
-  const f=create(fileName(file.name),file.source,true)
+  const f=create(fileName(file.name),serialize(file),true)
   await saveNow(f)
   if (f.error) return storage()
   toast('Saved '+f.name+' in '+folder)
 }
 function run() {
+  if (file.pending) return warnPending()
   if (running) return modal('Workflow in progress','<p>Open the live page to approve, answer questions or stop. Its private link is in your CLI terminal.</p>')
   if (!model.runnable) {
     return modal('Check workflow',`<p>${model.hasSteps?'Resolve these issues before running.':'Add an AI agent, Decision or Script block to make this drawing runnable.'}</p>
@@ -464,6 +501,7 @@ function run() {
 }
 async function launch() {
   await saveNow()
+  if (file.pending) return warnPending()
   if (file.error) return storage()
   if (!file.disk || !model.runnable) return run()
   const current=file
@@ -509,8 +547,8 @@ const actions={
     if(browser.files.length) setFile(browser.files[0])
     else create('untitled.braki','diagram[Untitled]\n')
   },
-  recover:()=>create(file.name,file.source),
-  download:()=>download(file.name,file.source,'text/plain'),
+  recover:()=>create(file.name,serialize(file)),
+  download:()=>download(file.name,serialize(file),'text/plain'),
   svg:()=>svg('',model.svg),art:()=>svg('-canvas',board.image()),
   copy:async()=>{await navigator.clipboard.writeText(file.source);toast('Source copied')},
   undo:()=>historyMove('undo','redo'),redo:()=>historyMove('redo','undo'),

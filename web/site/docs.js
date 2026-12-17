@@ -63,7 +63,7 @@ approval before the build. Keep existing step names. Run
 braki check release-pipeline.braki and fix any errors.
 ~~~
 
-External edits appear automatically. If both sides edit at once, saving pauses. Save your version as a new browser draft before reloading the disk file. The session link stays in this tab's session storage until you disconnect or close the tab.`,
+External edits appear automatically. If a block or connection panel is open, **Changed on disk** lets you finish reading or editing. Close the panel to load the latest version, or use **Apply to copy** to keep your edits in a separate browser draft. If an unsaved change already conflicts with a disk edit, saving pauses. Save your version as a new draft before reloading. The session link stays in this tab's session storage until you disconnect or close the tab.`,
   'Running workflows': `## Try a run without an agent
 Open Issue triage, connect the CLI and save a copy to its folder. Click Run, review the steps, then open the local run. Approve the plan in the separate live page and answer the questions there. That page can stop the workflow and display results. Check the terminal for the private live link or missing programs.
 
@@ -73,6 +73,8 @@ Multiple plain outgoing arrows run in parallel. When paths meet, Braki waits for
 Use ¦\${name}¦ to insert a result into another step. For scripts, ¦\${check.err}¦, ¦\${check.code}¦ and JSON fields such as ¦\${check.owner}¦ are available. Wire results upstream of their consumers. An input can also supply a value without an arrow.
 
 ## Before approving
+Every run requested by the editor asks **Start?** on its own live page, even if you previously approved the plan in the CLI. After you start, remembered approvals for individual commands still apply.
+
 Prompts go to an installed, signed-in agent. Agents can read beyond the workspace and may send what they read to their provider. Allow editing only when necessary. Editable agents normally work on a separate Git copy made from the last commit.
 
 Scripts run with your permissions. Read each command before accepting. The release example uses npm scripts and a publish dry run, which can still run package hooks. Use a trusted project. Never put secrets in a diagram. Run logs live in ¦~/.braki/runs¦. An “always” approval is stored in ¦~/.braki/approved¦.`,
