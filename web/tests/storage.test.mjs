@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { add, byId, compiler, replace } from '../site/model.js'
-import { draft, receiveDisk, save, serialize } from '../site/storage.js'
+import { add, byId, compiler, replace } from '../src/diagram/model.js'
+import { draft, receiveDisk, save, serialize } from '../src/storage/storage.js'
 
 const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
 const hash = text => createHash('sha256').update(text).digest('hex')

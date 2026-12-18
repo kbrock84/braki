@@ -1,4 +1,4 @@
-import { samples } from './model.js'
+import { samples } from '../diagram/model.js'
 
 // Textareas expose only LF offsets. Keep the parser, selections, undo and
 // canvas edits in that coordinate space, and convert at the file boundary.

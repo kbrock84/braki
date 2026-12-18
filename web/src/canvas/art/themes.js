@@ -1,5 +1,5 @@
-import { esc } from './ui.js'
-import { artwork, subtitle, visual } from './model.js'
+import { esc } from '../../ui/ui.js'
+import { artwork, subtitle, visual } from '../../diagram/model.js'
 import { colorOf, taskColor, typeColor } from './color.js'
 import { glass, clips } from './glass.js'
 

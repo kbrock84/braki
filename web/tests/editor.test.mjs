@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { add, byId, compiler, expression, layout, position, positions, revealOffset, samples, view } from '../site/model.js'
-import { colorOf, colorPanel, isColor, restyle } from '../site/color.js'
-import { isDark, isShape, shape, shapes, themes } from '../site/themes.js'
-import { artworkFile } from '../site/drawing.js'
-import { draft, save } from '../site/storage.js'
+import { add, byId, compiler, expression, layout, position, positions, revealOffset, samples, view } from '../src/diagram/model.js'
+import { colorOf, colorPanel, isColor, restyle } from '../src/canvas/art/color.js'
+import { isDark, isShape, shape, shapes, themes } from '../src/canvas/art/themes.js'
+import { artworkFile } from '../src/canvas/drawing.js'
+import { draft, save } from '../src/storage/storage.js'
 
 const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
 const release = samples['release-pipeline.braki']

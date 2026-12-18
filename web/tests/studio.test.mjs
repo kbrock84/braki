@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { compiler, position, samples, add } from '../site/model.js'
-import { annotate, studio, scene, reachable, nearestAnchor, edgeKeys, removeHints, freePosition, remap, wireStyle } from '../site/studio.js'
-import { buildMap, readFolder, parseDiff, impact, example } from '../site/codebase.js'
-import { highlight } from '../site/highlight.js'
-import { artworkFile, wire } from '../site/drawing.js'
-import { fileView, fileSize } from '../site/file-map.js'
+import { compiler, position, samples, add } from '../src/diagram/model.js'
+import { annotate, studio, scene, reachable, nearestAnchor, edgeKeys, removeHints, freePosition, remap, wireStyle } from '../src/diagram/studio.js'
+import { buildMap, readFolder, parseDiff, impact, example } from '../src/features/review/codebase.js'
+import { highlight } from '../src/features/code/highlight.js'
+import { artworkFile, wire } from '../src/canvas/drawing.js'
+import { fileView, fileSize } from '../src/canvas/file-map.js'
 
 const inspect=await compiler(await readFile(new URL('../dist/braki.wasm',import.meta.url)))
 function parse(source){

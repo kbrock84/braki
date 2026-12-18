@@ -1,5 +1,5 @@
-import { $, esc, modal, icon, button, close } from './ui.js'
-import { sprite } from './art.js'
+import { $, esc, modal, icon, button, close } from '../../ui/ui.js'
+import { sprite } from '../../canvas/art/art.js'
 import { roleOf, reportLimit, sourceNames } from './architecture.js'
 
 export function codebaseDialog(open){

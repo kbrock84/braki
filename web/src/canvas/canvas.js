@@ -1,12 +1,12 @@
 import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.js'
-import { $, $$, esc, toast, button, icon } from './ui.js'
-import { pixels } from './art.js'
-import { named, revealOffset } from './model.js'
+import { $, $$, esc, toast, button, icon } from '../ui/ui.js'
+import { pixels } from './art/art.js'
+import { named, revealOffset } from '../diagram/model.js'
 import { slots, lanes, crossings } from './routing.js'
 import { nearestSegment, slide, turns, usable } from './bends.js'
-import { scene, extent, connectionTarget, nearestAnchor, studio } from './studio.js'
-import { impact } from './codebase.js'
-import { taskColor } from './color.js'
+import { scene, extent, connectionTarget, nearestAnchor, studio } from '../diagram/studio.js'
+import { impact } from '../features/review/codebase.js'
+import { taskColor } from './art/color.js'
 import { size, tabPosition, linkedPreview, reviewBadge, artworkFile, block, minimap, miniWindow, wire, wires } from './drawing.js'
 
 const board=$('#board')
