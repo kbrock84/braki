@@ -1,6 +1,6 @@
-import { $, button, esc, icon, modal, close, download } from './ui.js'
+import { $, button, esc, icon, modal, close, download } from '../../ui/ui.js'
 import { buildMap, example, samplePatch, readFolder, impactLabel, impactCount, impactDistance } from './codebase.js'
-import { annotate } from './studio.js'
+import { annotate } from '../../diagram/studio.js'
 
 import { diffButton, formPatch, patchFields } from './diff.js'
 import { readPatch } from './patch.js'

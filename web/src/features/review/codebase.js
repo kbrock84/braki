@@ -1,5 +1,5 @@
-import { quoted } from './model.js'
-import { annotate } from './studio.js'
+import { quoted } from '../../diagram/model.js'
+import { annotate } from '../../diagram/studio.js'
 import { checkPath, parseDiff } from './patch.js'
 export { parseDiff } from './patch.js'
 

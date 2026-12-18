@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cases, draw, metrics } from '../bench/layout.mjs'
-import { saveLayout, annotate, setBend, setExpansion } from '../site/studio.js'
-import { slide } from '../site/bends.js'
+import { saveLayout, annotate, setBend, setExpansion } from '../src/diagram/studio.js'
+import { slide } from '../src/canvas/bends.js'
 
 test('automatic layers give a shared destination separate, ordered ports',()=>{
   const stats=metrics(draw(cases.hub()))

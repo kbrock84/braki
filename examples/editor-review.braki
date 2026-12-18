@@ -6,7 +6,7 @@ base = input("Base branch or tag", "main")
 files = run("Changed files", "git diff --no-ext-diff --stat ${base}...HEAD")
 
 ux = prompt("Editing experience", "
-  Review the checked-out Braki editor against ${base}. Inspect git diff and web/site.
+  Review the checked-out Braki editor against ${base}. Inspect git diff and web/src.
   Walk through a blank diagram, editing and connecting a branch, nested navigation,
   theme and color changes, keyboard access and a narrow viewport. Look for steps that
   discard work or hide controls. Distinguish browser evidence from source inspection.

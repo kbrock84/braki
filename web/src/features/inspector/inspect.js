@@ -1,10 +1,10 @@
-import { roleOf, roles } from './architecture.js'
-import { annotate, anchor, hex, sides, wireStyle, setBend } from './studio.js'
-import { $, button, close, esc, icon } from './ui.js'
-import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from './model.js'
-import { sprite } from './art.js'
-import { bindColor, colorPanel, isColor, resolvedColor } from './color.js'
-import { shapes, isShape } from './themes.js'
+import { roleOf, roles } from '../architecture/architecture.js'
+import { annotate, anchor, hex, sides, wireStyle, setBend } from '../../diagram/studio.js'
+import { $, button, close, esc, icon } from '../../ui/ui.js'
+import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
+import { sprite } from '../../canvas/art/art.js'
+import { bindColor, colorPanel, isColor, resolvedColor } from '../../canvas/art/color.js'
+import { shapes, isShape } from '../../canvas/art/themes.js'
 
 const panel=$('#inspector')
 const field=(caption,name,value,extra='')=>`<label>${caption}<input name="${name}" value="${esc(value)}" ${extra}></label>`

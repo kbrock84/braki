@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { compiler, expression, position, replace, samples } from '../site/model.js'
-import { annotate, connectionTarget, scene, setExpansion, saveLayout, studio } from '../site/studio.js'
-import { artworkFile, linkedPreview, miniWindow, block, size, tabPosition, wires } from '../site/drawing.js'
-import { crossings, lanes, slots } from '../site/routing.js'
-import { themes } from '../site/themes.js'
-import { taskColor } from '../site/color.js'
+import { compiler, expression, position, replace, samples } from '../src/diagram/model.js'
+import { annotate, connectionTarget, scene, setExpansion, saveLayout, studio } from '../src/diagram/studio.js'
+import { artworkFile, linkedPreview, miniWindow, block, size, tabPosition, wires } from '../src/canvas/drawing.js'
+import { crossings, lanes, slots } from '../src/canvas/routing.js'
+import { themes } from '../src/canvas/art/themes.js'
+import { taskColor } from '../src/canvas/art/color.js'
 
 const inspect=await compiler(await readFile(new URL('../dist/braki.wasm',import.meta.url)))
 const css={getPropertyValue:()=>'#667788'}
@@ -199,7 +199,7 @@ test('a fan of long links detours in separate lanes around the same obstacle',()
 })
 
 test('flowcharts show icons and task colors in every theme while explicit colors and traces take priority',async()=>{
-  const styleSheet=await readFile(new URL('../site/style.css',import.meta.url),'utf8')
+  const styleSheet=await readFile(new URL('../src/ui/style.css',import.meta.url),'utf8')
   const text=`diagram[Paint]
 source = input("Value", "1")
 next = run("Check", "echo hi")(red)

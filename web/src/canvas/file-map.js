@@ -1,8 +1,8 @@
-import { esc } from './ui.js'
-import { accentOf } from './color.js'
-import { themeName, shaped, layers } from './themes.js'
-import { extent } from './studio.js'
-import { impactLabel, impactDistance } from './codebase.js'
+import { esc } from '../ui/ui.js'
+import { accentOf } from './art/color.js'
+import { themeName, shaped, layers } from './art/themes.js'
+import { extent } from '../diagram/studio.js'
+import { impactLabel, impactDistance } from '../features/review/codebase.js'
 
 const width=222,height=56
 export const fileSize={w:width,h:height}

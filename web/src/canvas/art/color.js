@@ -1,5 +1,5 @@
-import { artwork, replace, visual } from './model.js'
-import { esc,icon } from './ui.js'
+import { artwork, replace, visual } from '../../diagram/model.js'
+import { esc,icon } from '../../ui/ui.js'
 
 // These are the language's named colors. "Auto" inherits the block type.
 export const palette={

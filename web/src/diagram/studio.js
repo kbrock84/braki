@@ -1,7 +1,7 @@
-import { arrange } from './arrange.js'
+import { arrange } from '../canvas/arrange.js'
 import { view, position, positions, W, H } from './model.js'
-import { anchor, sides, portSpace, preferSides } from './routing.js'
-export { anchor, sides } from './routing.js'
+import { anchor, sides, portSpace, preferSides } from '../canvas/routing.js'
+export { anchor, sides } from '../canvas/routing.js'
 
 // A drawing hint, ignored by the workflow engine. Do not interpolate unchecked
 // source into CSS or SVG. Unknown fields are left alone on disk.

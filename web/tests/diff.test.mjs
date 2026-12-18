@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildMap, samplePatch, impactCount, impactDistance } from '../site/codebase.js'
-import { readPatch, matchesPatch, diffPage, pageSize } from '../site/patch.js'
-import { rowHTML } from '../site/diff.js'
-import { studio } from '../site/studio.js'
+import { buildMap, samplePatch, impactCount, impactDistance } from '../src/features/review/codebase.js'
+import { readPatch, matchesPatch, diffPage, pageSize } from '../src/features/review/patch.js'
+import { rowHTML } from '../src/features/review/diff.js'
+import { studio } from '../src/diagram/studio.js'
 
 test('unified diffs retain both line numbers, escapes and file boundaries',async()=>{
   const patch=await readPatch(`--- src/example.ts\t2024-01-02
