@@ -112,7 +112,13 @@ export function expression(kind, name, work='', looks=[], executable=steps.inclu
 
 export function append(source, model, scope, line) {
   const parent = byId(model,scope)
-  if (!parent) return source.trimEnd() + '\n' + line + '\n'
+  if (!parent) {
+    // Leave generated hints at the foot of the file, including after an
+    // embed or a link added from the canvas.
+    const end=source.search(/^\/\/ @(?:position|studio)\b/m)
+    if(end<0)return source.trimEnd()+'\n'+line+'\n'
+    return source.slice(0,end).trimEnd()+'\n'+line+'\n\n'+source.slice(end)
+  }
   const end = parent.source.range[1]-1
   const indent = source.slice(0,parent.source.line[0]).split('\n').pop().match(/^\s*/)[0]
   return source.slice(0,end).trimEnd() + '\n' + line.split('\n').map(s=>indent+'  '+s).join('\n') + '\n' + indent + source.slice(end)

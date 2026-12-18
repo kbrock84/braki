@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { compiler, position, samples } from '../site/model.js'
+import { compiler, expression, position, replace, samples } from '../site/model.js'
 import { annotate, connectionTarget, scene, setExpansion, saveLayout, studio } from '../site/studio.js'
 import { artworkFile, linkedPreview, miniWindow, block, size, tabPosition, wires } from '../site/drawing.js'
 import { crossings, lanes, slots } from '../site/routing.js'
@@ -124,6 +124,24 @@ test('reflow protects saved layouts in both axes and collapse restores the origi
     const closed=annotate(saved,d=>setExpansion(d,open.expandable,false))
     assert.deepEqual({...scene(model,null,closed).local},points)
   }
+})
+
+test('single-card file links survive label edits, reference links and previewing a child workflow',()=>{
+  const files={'child.braki':'run("Test", "never run this")\n'}
+  const text='sdk = open("./child.braki")[SDK](blue)\n{sdk} > [Caller]\n'
+  const model=parse(text,files)
+  assert.equal(model.hasSteps,false)
+  const sdk=model.nodes.find(n=>n.id==='sdk')
+  assert.equal(sdk.file,'child.braki')
+  const renamed=replace(text,sdk.source.range,expression(sdk.kind,'Worker SDK','',['teal'],false))
+  assert.match(renamed,/^sdk = open\("\.\/child\.braki"\)\[Worker SDK\]\(teal\)/)
+  const next=parse(renamed,files)
+  assert.equal(next.nodes.find(n=>n.id==='sdk').file,'child.braki')
+  assert.equal(next.edges[0].from,'sdk')
+  const source=annotate(renamed,d=>setExpansion(d,['sdk'],true))
+  const g=scene(next,null,source,{embed:n=>linkedPreview({model:parse(files[n.file]),source:files[n.file]},css)})
+  assert.equal(g.frames[0].count,1)
+  assert.equal(inspect('test.braki',text).valid,false)
 })
 
 test('linked files expand into isolated one-level previews that also export at their frame origin',()=>{

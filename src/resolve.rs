@@ -547,6 +547,9 @@ impl Resolver<'_> {
         let step = literal.step.as_ref().map(|given| self.read_step(kind, literal, given, &mut words));
         let mut look = self.type_look(kind, &[]);
         look.add(self.read_looks(&words, &entry, false, &[]));
+        if let Some(path) = &literal.embed {
+            look.template = self.try_open(path, &entry).map(Rc::new);
+        }
         let group = group.map(str::to_string);
         if let Some(body) = &literal.body {
             let lines = Vec::new();

@@ -15,7 +15,7 @@ import { importMap, findNode, guide, relations, bundle } from './review.js'
 import { highlight } from './highlight.js'
 import { attachPatch, openDiff } from './diff.js'
 import { readPatch } from './patch.js'
-import { architecture, flowScope, roles } from './architecture.js'
+import { architecture, flowScope, legacyName, nameSystems, roles } from './architecture.js'
 import { codebaseDialog, evidence, summary, connections } from './architecture-ui.js'
 import { impactCount } from './codebase.js'
 
@@ -198,6 +198,8 @@ function render(reset=false) {
   board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
   context()
   const architecture=!!board.graph.data.architecture
+  $('[data-action="nameSystems"]').hidden=!(architecture&&model.valid&&!model.hasSteps&&model.nodeNames&&
+    model.nodes.some(n=>legacyName(n.id)))
   if(architecture!==architecturePalette){architecturePalette=architecture;library()}
 }
 function change(text,reset=false,typing=false,keepSelection=false) {
@@ -501,9 +503,8 @@ function embed() {
     (others.map((f,i)=>button('embed-'+i,'layers',fileTitle(f),'wide border')).join('')||'<p>Create or import another file first.</p>'))
   for (const [i,el] of $$('#modal .wide').entries()) el.onclick=()=>{
     const part=others[i], id=ident(fileTitle(part),model.nodes)
-    const type=ident(id+'_diagram',model.nodes)
     dialog.close()
-    if (commit(text=>append(text,model,scope,`${type} = open(${quoted('./'+part.name)})\n${id} = ${type}[${label(fileTitle(part))}]`))) board.fit()
+    if (commit(text=>append(text,model,scope,`${id} = open(${quoted('./'+part.name)})[${label(fileTitle(part))}]`))) board.fit()
   }
 }
 $('#picker').onchange=async e=>{
@@ -847,6 +848,11 @@ function traceEdge(){
 }
 
 const actions={
+  nameSystems:()=>{
+    try{
+      if(commit(text=>nameSystems(text,model)))toast('Replaced numbered names · Undo with Ctrl Z')
+    }catch(error){toast(error.message,6000)}
+  },
   expandHere:()=>toggleFrame(selected.id),
   expandAll:()=>expandInView(board.graph.expandable,true),
   collapseAll:()=>expandInView(board.graph.expandable,false),

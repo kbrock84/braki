@@ -62,6 +62,26 @@ Select a card for its responsibility and sources. Select an arrow for the action
 
 Click the **layers tab** to expand a system in place or double-click to work inside it. **Expand all** shows one level of components across the architecture. Hover over a line or select it to see the action. Active traces keep their labels visible. Pick an architecture block from the sidebar, then edit the role, responsibility and color in its inspector. Changing a role or responsibility marks it as your design. Reconnecting a wire removes the old evidence. The overview, references, questions and named traces travel with the exported ¦.braki¦ file.
 
+## How the code links together
+Use **Code** to read or edit the drawing. Each name on the left of ¦=¦ identifies one block across the file. Braces point to it. A group defines a sub-diagram in the same file. You can connect to the group or to a specific block inside it.
+
+~~~braki
+workflow_sdk = group[Workflow SDK] {
+  poller = worker[Poller]
+  replay = code[Replay]
+  {poller} -activates> {replay}
+}
+task_queue = queue[Tasks]
+{task_queue} -leases> {poller}
+~~~
+
+To reuse a separate file, choose **Embed diagram** from the title menu. The short form ¦worker_sdk = open("./sdk.braki")[Worker SDK]¦ links one card to that file. Import both files in the same workspace. Expanding the card previews the child. Double-click it to edit the original.
+
+Use stable names such as ¦workflow_sdk¦ and ¦task_queue¦ in agent reports. Older architecture imports with numbered names offer **Name blocks** in Code. It updates declarations, references and editor settings together. Undo restores the old names.
+
+## What the editor saves
+The CLI reads the groups, block types, labels and arrows directly. The ¦// @studio¦ comment carries the investigation notes, roles, evidence, traces, wire styles, expanded groups and layouts for each view. Base positions use ¦// @position¦. Keep those comments when an agent edits the file. Removing them leaves the source diagram but loses those editor details.
+
 ## Map a local folder
 Choose **Codebase map** then **Browse files** to scan imports locally. Choose a folder or try the example. Each folder is a sub-diagram. Expand a folder to see its files alongside neighboring services or double-click to focus on it. Search the canvas by path. A bundled arrow between folders represents one or more imports. Click it to see the files on both ends.
 
@@ -142,7 +162,7 @@ review = ask("Approve?", "\${plan}")
 Run always uses the entire active file, including steps in groups. Names are unique across that file. Wires across a boundary are shown in the parent view. A wire pointing at a group itself cannot be executed.
 
 ## Reuse a drawing
-Use the title menu to embed a second drawing in the same workspace. That writes ¦part = open("./part.braki")¦ and a node of that type. Expand the card to preview the linked drawing in place. The preview is read-only and shows only its top level. Double-click to edit the original and return from the sidebar. Save or import both files together. An embedded file supplies an illustration. Its steps never execute from the parent. Use a group for that. Recursive embeds are rejected.`,
+Use the title menu to embed a second drawing in the same workspace. That writes a named link such as ¦part = open("./part.braki")[Part]¦. Expand the card to preview the linked drawing in place. The preview is read-only and shows only its top level. Double-click to edit the original and return from the sidebar. Save or import both files together. An embedded file supplies an illustration. Its steps never execute from the parent. Use a group for that. Recursive embeds are rejected.`,
   'Storage and agents': `## Browser drafts
 Braki saves edits to IndexedDB in this browser profile. No sign-in or cloud upload is involved. Private windows and clearing site data can erase drafts. Export a .braki file to keep a portable copy. Import opens an independent draft. Files with the same name get a numbered copy.
 

@@ -35,6 +35,8 @@ pub struct Ref {
 #[derive(Debug)]
 pub struct Literal {
     pub span: Span,
+    /// A single instance written as name = open("./child.braki")[Label].
+    pub embed: Option<Box<Text>>,
     pub kind: Option<String>,
     pub label: Text,
     pub details: Vec<Text>,
@@ -231,6 +233,16 @@ impl Parser<'_> {
             self.skip_spaces();
             if self.peek() == Some(b'(') {
                 let path = self.path_argument("open")?;
+                self.skip_spaces();
+                if self.peek() == Some(b'[') {
+                    // Keep the editable literal's span on [Label](looks) so
+                    // changing its label or color leaves the path intact.
+                    let mut chain = self.chain(Some(name))?;
+                    if let NodeExpr::Literal(node) = &mut chain.stops[0][0] {
+                        node.embed = Some(Box::new(path));
+                    }
+                    return Ok(StatementKind::Chain(chain));
+                }
                 return Ok(StatementKind::Open { name, path, looks: self.optional_looks()? });
             }
             self.p = before;
@@ -334,7 +346,7 @@ impl Parser<'_> {
             let looks = self.optional_looks()?;
             let body = Some(self.group_body(start, name)?);
             let (span, details) = (self.since(start), Vec::new());
-            return Ok(NodeExpr::Literal(Literal { span, kind, label, details, looks, body, step: None }));
+            return Ok(NodeExpr::Literal(Literal { span, kind, label, details, looks, body, step: None, embed: None }));
         }
         if let Some(name) = kind.as_deref()
             && self.call_starts_at(self.after_gap(self.p))
@@ -351,7 +363,7 @@ impl Parser<'_> {
                 _ => None,
             };
             let span = self.since(start);
-            return Ok(NodeExpr::Literal(Literal { span, kind, label, details, looks, body, step: None }));
+            return Ok(NodeExpr::Literal(Literal { span, kind, label, details, looks, body, step: None, embed: None }));
         }
         if let Some(kind) = kind {
             return problem(
@@ -417,7 +429,7 @@ impl Parser<'_> {
         let instructions = texts.get(1).cloned();
         let (label, kind, looks) = (texts.swap_remove(0), Some(name.to_string()), self.optional_looks()?);
         let (span, step) = (self.since(start), Some(Instructions(instructions)));
-        Ok(Literal { span, kind, label, details: Vec::new(), looks, body: None, step })
+        Ok(Literal { span, kind, label, details: Vec::new(), looks, body: None, step, embed: None })
     }
 
     /// Whether this is the `("` of a step, rather than a list of looks.
