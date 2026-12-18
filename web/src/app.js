@@ -1,11 +1,13 @@
 import { $, $$, decorate, icon, button, esc, menu, modal, toast, download, inspectorDelay } from './ui/ui.js'
 import { add, append, byId, compiler, connection, ident, label, named, position, quoted, removeRanges,
-  replace, samples, title, basics, view } from './diagram/model.js'
+  replace, samples, title, view } from './diagram/model.js'
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
 import { mountHeader } from './features/header/mountHeader.svelte.ts'
 import { mountSidebar } from './features/workspace/mountSidebar.svelte.ts'
+import { blockTypes, roleFor } from './features/blocks/catalog.ts'
+import { openPicker } from './features/blocks/openPicker.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
 import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage/storage.js'
 import { docs, keys } from './features/help/docs.js'
@@ -18,20 +20,25 @@ import { importMap, findNode, guide, relations, bundle } from './features/review
 import { highlight } from './features/code/highlight.js'
 import { attachPatch, openDiff } from './features/review/diff.js'
 import { readPatch } from './features/review/patch.js'
-import { architecture, flowScope, legacyName, nameSystems, roles } from './features/architecture/architecture.js'
+import { architecture, flowScope, legacyName, nameSystems } from './features/architecture/architecture.js'
 import { codebaseDialog, evidence, summary, connections } from './features/architecture/architecture-ui.js'
 import { impactCount } from './features/review/codebase.js'
 
 decorate()
 const header = mountHeader($('header'), runAction)
 const dialog=$('#modal'), editor=$('#source'), sidebar=$('#sidebar'), inspector=$('#inspector')
-const navigation = mountSidebar(sidebar, { onaction: runAction, onopen: openNode })
+const navigation = mountSidebar(sidebar, {
+  onaction: runAction,
+  onopen: openNode,
+  onadd: kind => { if (file) addBlock(kind) },
+  onbrowse: () => { if (file) browse() },
+})
 const compact=matchMedia('(max-width: 980px)')
 const small=()=>compact.matches
 compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', disk=[], file, model, scope=null, selected, edge, code=false
 let allLinks=false,focusFile=null
-let focusChanges=true,trace=null,placement, saveTimer, polling=false, running=false, online=false
+let focusChanges=true,trace=null,saveTimer,polling=false,running=false,online=false
 const board=canvas({select,embedded:name=>{
     const files=sourceMap(file)
     return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
@@ -76,7 +83,7 @@ function geometry(kind) {
 function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
-  library()
+  navigation.blocks.style = value
   if(model.valid) board.draw(model,scope,file.source)
 }
 function appearance(el) {
@@ -211,7 +218,7 @@ function render(reset=false) {
   const architecture=!!board.graph.data.architecture
   $('[data-action="nameSystems"]').hidden=!(architecture&&model.valid&&!model.hasSteps&&model.nodeNames&&
     model.nodes.some(n=>legacyName(n.id)))
-  if(architecture!==architecturePalette){architecturePalette=architecture;library()}
+  navigation.blocks.architecture = architecture
 }
 function change(text, { reset = false, kind = 'command', keepSelection = false } = {}) {
   if (file.pending) return warnPending()
@@ -413,6 +420,7 @@ function addBlock(kind,point) {
   const group=point?.group??scope
   const result=add(file.source,model,group,kind)
   let next=result.source
+  const architecturePalette = !!board.graph.data.architecture
   const role=roleFor(kind)
   if(architecturePalette&&role)next=annotate(next,d=>{
     d.architecture.nodes[result.id]={type:role[0],description:'',confidence:'manual'}
@@ -441,30 +449,12 @@ function addBlock(kind,point) {
   if (Number.isFinite(point?.x)) board.reveal(result.id)
   else board.fit()
 }
-let architecturePalette=false
-const roleFor=kind=>Object.entries(roles).find(([,r])=>r[1]===kind)
-function blocks(query,all) {
-  const q=query.toLowerCase().trim()
-  const display=t=>architecturePalette&&roleFor(t)?.[1][0]||title(t)
-  const common=architecturePalette?Object.values(roles).map(r=>r[1]):basics
-  const items=(q||all?types:common).filter(t=>(display(t)+' '+t).toLowerCase().includes(q))
-  return items.map(t=>`<button draggable="true" data-kind="${t}" title="Add ${display(t)}">${sprite(t,32)}<span>${esc(display(t))}</span></button>`).join('')||'<small>No matching blocks</small>'
-}
-function library() {
-  const value=$('#search').value
-  $('#blocks').innerHTML=blocks(value,false)+(!value?button('browse','plus','More blocks','moreBlocks'):'')
-}
 function browse(point) {
-  placement=point
-  modal(point?.from?'Add after '+byId(model,point.from).text:point?.group?'Add to '+byId(model,point.group).text:'Add a block',`<label class="search">${icon('search')}<input autofocus type="search" id="filter" placeholder="Find a block…" aria-label="Find a block"></label><div id="all">${blocks('',true)}</div>`,'catalog')
-  $('#filter').onkeydown=e=>{if(e.key==='Enter')$('#all [data-kind]')?.click()}
-  $('#filter').oninput=e=>$('#all').innerHTML=blocks(e.target.value,true)
+  let heading = 'Add a block'
+  if (point?.from) heading = 'Add after ' + byId(model, point.from).text
+  else if (point?.group) heading = 'Add to ' + byId(model, point.group).text
+  openPicker(heading, navigation.blocks, kind => addBlock(kind, point))
 }
-document.ondragstart=e=>{
-  const kind=e.target.closest('[data-kind]')?.dataset.kind
-  if(kind) e.dataTransfer.setData('application/braki',kind)
-}
-$('#search').oninput=library
 
 function create(name,source,onDisk=false) {
   const list=onDisk?disk:browser.files
@@ -926,11 +916,7 @@ window.addEventListener('click',e=>{
   else if(d.inside)browse({group:d.inside})
   else if(d.jump)jump(d.jump)
   else if(d.styleChoice) style(d.styleChoice)
-  else if (d.kind) {
-    const point=dialog.open?placement:null
-    dialog.close()
-    addBlock(d.kind,point)
-  } else if (d.open) openNode(d.open)
+  else if (d.open) openNode(d.open)
   else if (d.issue!==undefined) goIssue(+d.issue)
   else if (d.tool) {deselect();board.setTool(d.tool)}
   else if (d.action) runAction(d.action, el)
@@ -978,8 +964,9 @@ async function init() {
   compile=await compiler(await fetch('braki.wasm').then(r=>r.arrayBuffer()))
   const {types:builtins,icons}=compile.catalog
   registerIcons(icons)
-  types=[...new Set([...basics,...builtins.split('\n').map(line=>line.match(/^(\w+)\s*=/)?.[1]).filter(t=>t&&t!=='edge')])]
-  library()
+  types = blockTypes(builtins)
+  navigation.blocks.kinds = types
+  navigation.blocks.style = themeName()
   try {browser=await openDrafts()} catch {
     browser={files:Object.entries(samples).map(([name,text])=>draft(name,text)),offline:true,write:async()=>{throw Error('Browser storage unavailable. Download your draft.')}}
   }

@@ -2,9 +2,10 @@
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import DiagramList from './DiagramList.svelte'
+  import BlockPicker from '../blocks/BlockPicker.svelte'
   import type { SidebarActions, SidebarState } from './mountSidebar.svelte.ts'
 
-  let { state, onopen, onaction }: SidebarActions & { state: SidebarState } = $props()
+  let { state, onopen, onaction, onadd, onbrowse }: SidebarActions & { state: SidebarState } = $props()
   const onmenu = (el: HTMLButtonElement) => onaction('file', el)
 </script>
 
@@ -34,12 +35,9 @@
     <h2>Blocks</h2>
     <IconButton icon="grid" title="All blocks" onpress={el => onaction('browse', el)} />
   </div>
-  <label class="search">
-    <Icon name="search" />
-    <input type="search" id="search" placeholder="Search blocks" aria-label="Search blocks" />
-    <kbd>/</kbd>
-  </label>
-  <div id="blocks"></div>
+  {#if state.blocks.kinds.length}
+    <BlockPicker catalog={state.blocks} onchoose={onadd} {onbrowse} />
+  {/if}
 </section>
 <button id="cli" onclick={e => onaction('connect', e.currentTarget)}>
   <Icon name="terminal" size={19} />

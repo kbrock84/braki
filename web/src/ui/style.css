@@ -84,7 +84,8 @@ main {height:calc(100dvh - var(--header));align-items:stretch;position:relative}
 #blocks,#all {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow:auto;align-content:start;margin:14px -5px 0;padding:0 5px 14px}
 #blocks button:not(.moreBlocks),#all button {border:1px solid var(--border);border-radius:8px;flex-direction:column;height:clamp(64px,8.4vh,80px);gap:5px;font-size:12.5px;font-weight:500;padding:0;cursor:grab;box-shadow:0 1px 1px #24252008;background-color:var(--card)}
 #blocks>button:not(.moreBlocks):hover,#all>button:hover {border-color:var(--accent);background:var(--chosen)}
-#blocks>small,.moreBlocks {grid-column:1/-1;font-size:13px;color:var(--sub)}
+#blocks>small,#all>small,.moreBlocks {grid-column:1/-1;font-size:13px;color:var(--sub)}
+#all button {cursor:pointer}
 #cli {flex:none;margin:0 14px 14px;border:1px solid var(--border);justify-content:flex-start;font-size:13.5px;gap:9px;height:42px;background:var(--soft)}
 #cli svg:last-child,#cli small {margin-left:auto}
 #board {position:relative;min-width:0;min-height:0;flex:1;container-type:inline-size;isolation:isolate;overflow:clip;touch-action:none;user-select:none;outline:none;background-color:var(--board)}
