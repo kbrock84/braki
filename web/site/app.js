@@ -320,7 +320,7 @@ function select(id,{focus=false,pointer=false}={}) {
     $$('.card,.frame').find(el=>el.dataset.id===id)?.classList.add('selected')
     return selected
   },board.graph.data.architecture?.nodes?.[id],
-    board.graph.expandable.includes(id)&&!board.graph.pivot?board.graph.frames.some(n=>n.id===id):undefined)
+    board.graph.toggles.has(id)&&!board.graph.pivot?board.graph.frames.some(n=>n.id===id):undefined)
   evidence(board.graph.data.architecture?.nodes?.[id])
   relations(board.graph,model,selected,applyPanel)
   if (focus) inspector.querySelector('[name=label]').select()
@@ -702,11 +702,14 @@ function moveLayout(points){
 function expandInView(ids,expanded){
   if(!ids.length||!model.valid)return
   focusFile=null
-  editStudio(d=>setExpansion(d,ids,expanded),true)
+  editStudio(d=>setExpansion(d,ids,expanded,board.graph),true)
 }
 function toggleFrame(id){
   const g=board.graph
-  if(g.expandable.includes(id))expandInView([id],!g.frames.some(n=>n.id===id))
+  if(!g.toggles.has(id))return
+  const focused=document.activeElement?.dataset.toggle===id
+  expandInView([id],!g.frames.some(n=>n.id===id))
+  if(focused)$$('#world [data-toggle]').find(b=>b.dataset.toggle===id)?.focus({preventScroll:true})
 }
 function service(){
   if(!model.valid)return toggleCode(true)
@@ -772,8 +775,8 @@ function context(){
     (g.pivot||allLinks?button('overview','grid','Overview','bar'):'')+
     (!allLinks?button('allLinks','connect','All links · '+g.linkCount,'bar'):''):''
   const groups=g.pivot?[]:g.expandable
-  $('#expansion').innerHTML=(groups.length>g.frames.length?
-    button('expandAll','plus','Expand all','bar'):'')+
+  $('#expansion').innerHTML=(groups.some(id=>!g.data.open.includes(id))?
+    button('expandAll','layers','Expand all','bar'):'')+
     (g.frames.length?button('collapseAll','minus','Collapse all','bar'):'')
   for(const b of $('#expansion').children){
     const action=b.dataset.action==='expandAll'?'Expand':'Collapse'

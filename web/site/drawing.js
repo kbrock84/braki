@@ -47,6 +47,35 @@ export function size(node,data,inside=false){
   return node.kind==='group'?{w:208,h:60}:{w:178,h:44}
 }
 
+// Pick an empty stretch of the top edge after routing. Prefer a folder tab
+// on the left, but keep arrowheads, short elbows and review badges clear.
+export function tabPosition({x,y,w},paths,width,review=false){
+  const left=review?w/2:12
+  const blocked=[]
+  for(const {pairs,start,end,labelBox} of paths.values()){
+    for(let i=1;i<pairs?.length;i++){
+      const [a,b]=pairs[i-1],[c,d]=pairs[i]
+      if(Math.min(b,d)>y||Math.max(b,d)<y-44)continue
+      blocked.push([Math.min(a,c)-x-10,Math.max(a,c)-x+10])
+    }
+    if(!pairs)for(const [a,b] of [start,end])if(b===y)blocked.push([a-x-10,a-x+10])
+    if(labelBox&&!labelBox.detail){
+      const {cx,cy,width}=labelBox
+      if(cy>=y-52&&cy<=y+12)blocked.push([cx-x-width/2-4,cx-x+width/2+4])
+    }
+  }
+  const right=w-12
+  blocked.push([right,right])
+  let cursor=left,best=0,at=left
+  for(const [lo,hi] of blocked.sort((a,b)=>a[0]-b[0])){
+    const space=Math.min(right,lo)-cursor
+    if(space>best){best=space;at=cursor}
+    if(best>=width*1.9)break
+    cursor=Math.max(cursor,hi)
+  }
+  return {left:at,maxScale:Math.max(.8,Math.min(1.9,best/width))}
+}
+
 export function block(node,graph) {
   if(fileNode(node,graph?.data))return fileCard(node,graph)
   const box=graph?.points?.[node.id]

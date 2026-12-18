@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { compiler, position, samples } from '../site/model.js'
 import { annotate, connectionTarget, scene, setExpansion, saveLayout, studio } from '../site/studio.js'
-import { artworkFile, linkedPreview, miniWindow, block, size, wires } from '../site/drawing.js'
+import { artworkFile, linkedPreview, miniWindow, block, size, tabPosition, wires } from '../site/drawing.js'
 import { crossings, lanes, slots } from '../site/routing.js'
 import { themes } from '../site/themes.js'
 import { taskColor } from '../site/color.js'
@@ -49,6 +49,66 @@ test('expand all is scoped to one level and reveals the right endpoints without 
   assert.deepEqual(inner.expandable,['part'])
   assert.ok(inner.points.hidden)
   assert.deepEqual(scene(model,null,collapsed).points,root.points)
+})
+
+test('tabs use the open side above a card and leave room for arrowheads and labels',()=>{
+  const box={x:100,y:65,w:226,h:82}
+  const left=tabPosition(box,[],46)
+  assert.equal(left.left,12)
+  const wire={pairs:[[132,0],[132,65]]}
+  const label={pairs:[],labelBox:{cx:171,cy:42,width:56}}
+  const shifted=tabPosition(box,[wire,label],46)
+  assert.ok(shifted.left>=103)
+  assert.ok(shifted.left+46*shifted.maxScale<226)
+  const view=scene(parse(nested),null,annotate(nested,d=>setExpansion(d,['first'],true)))
+  assert.ok(view.points.part.y-38>=view.points.first.y+36)
+})
+
+test('a nested badge expands just its branch without changing the parent sub-diagram',()=>{
+  const model=parse(nested)
+  let text=annotate(nested,d=>setExpansion(d,['first'],true))
+  const read=()=>scene(model,null,text)
+  const toggle=(ids,on)=>{const g=read();text=annotate(text,d=>setExpansion(d,ids,on,g))}
+  const before=read()
+  assert.ok(before.toggles.has('part'))
+  assert.ok(!before.toggles.has('plain'))
+  assert.equal(before.nodes.find(n=>n.id==='part').count,1)
+  text=saveLayout(text,model.nodes,before,{...before.local,first:{x:-170,y:55}})
+  const saved=read()
+  toggle(['part'],true)
+  const after=read()
+  assert.notEqual(after.layoutKey,before.layoutKey)
+  assert.deepEqual(after.frames.map(n=>n.id),['first','part'])
+  assert.ok(after.points.hidden)
+  assert.ok(after.points.second&&!after.points.final)
+  assert.equal(after.edges.find(e=>e.b==='second').a,'hidden')
+  assert.equal(scene(model,'first',text).points.hidden,undefined)
+  const {part,first,hidden}=after.points
+  assert.ok(hidden.y>=part.y+after.inset.y&&part.y>=first.y+after.inset.y)
+  assert.equal(connectionTarget(after,{x:part.x+8,y:part.y+5},.4),'part')
+  toggle(['part'],false)
+  assert.deepEqual(read().points,saved.points)
+  toggle(['part'],true)
+  toggle(read().expandable,true)
+  assert.ok(read().points.hidden&&read().points.final)
+  toggle(read().expandable,false)
+  assert.equal(studio(text).nested,undefined)
+  toggle(read().expandable,true)
+  assert.equal(read().points.hidden,undefined)
+})
+
+test('a linked diagram inside a frame can be previewed explicitly',()=>{
+  const text='diagram[Parent]\nref = open("./child.braki")\nouter = group[Outer] {\n  item = ref[Other]\n}\n'
+  const model=parse(text,{'child.braki':nested})
+  const embed=()=>linkedPreview({model:parse(nested),source:nested},css)
+  const open=annotate(text,d=>setExpansion(d,['outer'],true))
+  const g=scene(model,null,open,{embed})
+  assert.ok(g.toggles.has('item'))
+  assert.deepEqual(g.expandable,['outer'])
+  const next=annotate(open,d=>setExpansion(d,['item'],true,g))
+  const preview=scene(model,null,next,{embed})
+  assert.equal(preview.frames.find(n=>n.id==='item').count,2)
+  assert.ok(!preview.points.first)
 })
 
 test('reflow protects saved layouts in both axes and collapse restores the original positions',()=>{

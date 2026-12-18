@@ -22,6 +22,9 @@ export function studio(text) {
   if(data.architecture&&(!data.architecture.nodes||typeof data.architecture.nodes!=='object'||Array.isArray(data.architecture.nodes)))
     delete data.architecture
   if(!record(data.layouts))delete data.layouts
+  if(record(data.nested)){
+    for(const [key,value] of Object.entries(data.nested))data.nested[key]=strings(value)
+  }else delete data.nested
   for(const field of ['docks','bends']){
     if(!record(data[field]))delete data[field]
     else for(const [key,view] of Object.entries(data[field]))if(!record(view))delete data[field][key]
@@ -37,6 +40,10 @@ export function annotate(text,edit) {
   if(data.broken) throw Error('Fix the JSON in the @studio comment before changing the canvas settings.')
   edit(data)
   if(!data.open.length)delete data.open
+  if(data.nested){
+    for(const [key,ids] of Object.entries(data.nested))if(!ids.length)delete data.nested[key]
+    if(!Object.keys(data.nested).length)delete data.nested
+  }
   if(!data.stories.length)delete data.stories
   if(!Object.keys(data.wires).length)delete data.wires
   if(data.bends){
@@ -74,6 +81,8 @@ export function removeHints(text,model,deleted,ids=[]) {
     if(architecture?.links)architecture.links=Object.fromEntries(Object.entries(architecture.links)
       .filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     data.open=data.open.filter(id=>!ids.includes(id))
+    for(const id of ids)delete data.nested?.[JSON.stringify([id])]
+    for(const [key,list] of Object.entries(data.nested||{}))data.nested[key]=list.filter(id=>!ids.includes(id))
     for(const settings of [data.docks,data.bends])for(const [view,entries] of Object.entries(settings||{})){
       settings[view]=Object.fromEntries(Object.entries(entries).filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     }
@@ -153,7 +162,9 @@ export function connectionTarget(graph,p,scale,direct){
     if(d<=0)return id
     if(d<=gap&&d<nearest){target=id;nearest=d}
   }
-  for(const {id} of graph.frames){
+  // Frames are painted parent first. Prefer the innermost visible border.
+  for(let i=graph.frames.length-1;i>=0;i--){
+    const {id}=graph.frames[i]
     const d=distance(id)
     if(d<=0)return id
     if(d<=gap&&d<=nearest){target=id;nearest=d}
@@ -210,16 +221,33 @@ function makeRoom(boxes,frames){
   }
 }
 
-// Keep expansion preferences from other scopes intact. Direct children
-// become frames, grandchildren remain cards until their parent is opened.
-export function setExpansion(data,ids,expanded){
-  const next=new Set(data.open)
-  for(const id of ids)if(expanded)next.add(id);else next.delete(id)
+// Opening a child inside a frame is independent of opening the same child
+// when working in its parent. Bulk expansion only touches the current level.
+export function setExpansion(data,ids,expanded,graph){
+  const key=JSON.stringify([graph?.scope??null])
+  const next=new Set(data.open),nested=new Set(data.nested?.[key])
+  for(const id of ids){
+    const target=graph&&!graph.expandable.includes(id)?nested:next
+    if(expanded)target.add(id)
+    else target.delete(id)
+  }
+  if(graph&&!expanded){
+    const closing=new Set(ids)
+    for(const id of nested){
+      for(let p=graph.parents.get(id);p&&p!==graph.scope;p=graph.parents.get(p)){
+        if(closing.has(p)){nested.delete(id);break}
+      }
+    }
+  }
   data.open=[...next]
+  if(nested.size||data.nested?.[key]){
+    data.nested??={}
+    data.nested[key]=[...nested]
+  }
 }
 
 // Keep the base layout in @position for older clients. An expanded view has
-// its own positions, keyed by scope and the set of open siblings (order-free).
+// its own positions, keyed by scope and the set of visible frames (order-free).
 // An empty override asks for automatic layout even if the base has hints.
 export function saveLayout(text,nodes,graph,points){
   // Auto layout releases pinned ports only in the current view. The empty
@@ -250,13 +278,21 @@ export function saveLayout(text,nodes,graph,points){
 
 export function scene(model,scope,text,options={}) {
   const data=options.data||studio(text),open=options.open||new Set(data.open)
-  const root=view(model,scope)
-  const expandable=root.nodes.filter(n=>(!options.include||options.include.has(n.id))&&
-    (n.kind==='group'||n.file&&options.embed)).map(n=>n.id)
-  const opened=expandable.filter(id=>open.has(id)).sort()
-  const portKey=JSON.stringify([scope,...opened])
+  const root=view(model,scope),views=new Map([[scope,root]])
+  const canExpand=n=>(!options.include||options.include.has(n.id))&&(n.kind==='group'||n.file&&options.embed)
+  const expandable=root.nodes.filter(canExpand).map(n=>n.id)
+  const opened=new Set(expandable.filter(id=>open.has(id)))
+  const nested=options.open||new Set(data.nested?.[JSON.stringify([scope])])
+  // Walk only visible branches. Hidden descendants must not change the
+  // layout, pins or manual routes for their collapsed parent.
+  if(nested.size)for(const id of opened){
+    const inner=view(model,id)
+    views.set(id,inner)
+    for(const n of inner.nodes)if(nested.has(n.id)&&canExpand(n))opened.add(n.id)
+  }
+  const portKey=JSON.stringify([scope,...[...opened].sort()])
   const docks=data.docks?.[portKey]
-  const layoutKey=opened.length?portKey:null
+  const layoutKey=opened.size?portKey:null
   const saved=layoutKey&&data.layouts?.[layoutKey]
   const custom=!options.hints&&record(saved)
   const hints=options.hints||(custom?Object.fromEntries(Object.entries(saved)
@@ -268,7 +304,6 @@ export function scene(model,scope,text,options={}) {
   const byId=new Map(model.nodes.map(n=>[n.id,n]))
   const children=new Map()
   for(const node of model.nodes)if(node.group)children.set(node.group,(children.get(node.group)||0)+1)
-  const views=new Map([[scope,root]])
   let room
   function collect(group){
     if(!views.has(group))views.set(group,view(model,group))
@@ -279,14 +314,17 @@ export function scene(model,scope,text,options={}) {
     }
     const sizes=Object.create(null),sub=new Map(),grown=[]
     for(const n of graph.nodes){
-      const groupCard=n.kind==='group',expandableHere=group===scope&&(groupCard||n.file&&options.embed)
-      const expanded=open.has(n.id)&&(expandableHere||options.open&&groupCard)
+      const groupCard=n.kind==='group',expanded=opened.has(n.id)
       if(expanded&&groupCard){
         grown.push(n.id)
         const content=collect(n.id)
         sub.set(n.id,content)
         const bounds=extent(content.boxes)
-        sizes[n.id]={w:Math.max(245,bounds.x+bounds.w+2*inset.x),h:Math.max(128,bounds.y+bounds.h+inset.y+inset.x+2)}
+        // A collapsed child has a tab above its top border. Keep that
+        // area separate from this frame's title and collapse control.
+        const tabs=content.graph.nodes.some(child=>canExpand(child)&&!opened.has(child.id))
+        const insetY=tabs?Math.max(80,inset.y):inset.y
+        sizes[n.id]={w:Math.max(245,bounds.x+bounds.w+2*inset.x),h:Math.max(128,bounds.y+bounds.h+insetY+inset.x+2),insetY}
       }else if(expanded&&n.file){
         const preview=options.embed(n)
         sizes[n.id]={w:preview.w,h:preview.h}
@@ -305,7 +343,7 @@ export function scene(model,scope,text,options={}) {
     // systems does not multiply the width of the overview by their depth.
     const compact=group!==scope&&!!data.architecture
     const direction=compact&&['Left','Right'].includes(model.direction)?'Down':model.direction
-    const initial=arrange(graph,sizes,direction,!!data.map,!!data.architecture&&!opened.length,compact)
+    const initial=arrange(graph,sizes,direction,!!data.map,!!data.architecture&&!opened.size,compact)
     // Within an expanded frame, reserve empty space left by an intentional drag.
     if(group!==scope&&graph.nodes.length){
       const x=Math.min(...Object.values(initial).map(p=>p.x))
@@ -318,7 +356,7 @@ export function scene(model,scope,text,options={}) {
       parents.set(id,group)
       boxes[id]={x:Math.round(at.x),y:Math.round(at.y),...sizes[id]}
     }
-    if(!custom&&opened.length&&grown.length&&graph.nodes.some(n=>Object.hasOwn(hints,n.id)))makeRoom(boxes,grown)
+    if(!custom&&opened.size&&grown.length&&graph.nodes.some(n=>Object.hasOwn(hints,n.id)))makeRoom(boxes,grown)
     for(const [id,p] of Object.entries(boxes))local[id]={x:p.x,y:p.y}
     if(group!==scope){
       const b=extent(boxes)
@@ -340,7 +378,7 @@ export function scene(model,scope,text,options={}) {
         continue
       }
       frames.push(node)
-      place(nested,{x:p.x+inset.x,y:p.y+inset.y})
+      place(nested,{x:p.x+inset.x,y:p.y+p.insetY})
     }
   }
   place(collect(scope),{x:0,y:0})
@@ -376,7 +414,8 @@ export function scene(model,scope,text,options={}) {
     }
     edges.push(info)
   })
-  const result={nodes,edges,frames,points,local,parents,byId,scope,data,inset,expandable,layoutKey,portKey}
+  const toggles=new Set([...frames,...nodes].filter(canExpand).map(n=>n.id))
+  const result={nodes,edges,frames,points,local,parents,byId,scope,data,inset,expandable,toggles,layoutKey,portKey}
   Object.assign(result,preferSides(result))
   // A second placement pass uses visible port counts. Reuse the projected
   // edges and views and leave the saved coordinates untouched.

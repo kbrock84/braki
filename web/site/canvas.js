@@ -7,7 +7,7 @@ import { nearestSegment, slide, turns, usable } from './bends.js'
 import { scene, extent, connectionTarget, nearestAnchor, studio } from './studio.js'
 import { impact } from './codebase.js'
 import { taskColor } from './color.js'
-import { size, linkedPreview, reviewBadge, artworkFile, block, minimap, miniWindow, wire, wires } from './drawing.js'
+import { size, tabPosition, linkedPreview, reviewBadge, artworkFile, block, minimap, miniWindow, wire, wires } from './drawing.js'
 
 const board=$('#board')
 const point = (x,y) => ({x,y})
@@ -34,6 +34,10 @@ export function canvas(actions) {
     if(lastScale!==scale){
       grid.style.backgroundSize=`${step}px ${step}px`
       scaleText.textContent=Math.round(scale*100)+'%'
+      // Keep the disclosure readable when Fit shrinks a large architecture.
+      // Bound its footprint so the button never swallows the card.
+      world.classList.toggle('overview',scale<.36)
+      world.style.setProperty('--fold-scale',Math.max(1,Math.min(scale<.36?3:2,.85/scale)))
       lastScale=scale
     }
     grid.style.transform=`translate3d(${(x+64)%step}px,${(y+64)%step}px,0)`
@@ -166,7 +170,22 @@ export function canvas(actions) {
       const tag=reviewBadge(graph,n.id)
       return tag?`<span class="badge status ${tag.status}">${esc(tag.text)}</span>`:''
     }
-    const toggle=(n,open)=>`<button class="toggle" data-toggle="${esc(n.id)}" aria-expanded="${open}" title="${open?'Collapse':'Expand'} ${esc(n.text)}">${icon(open?'minus':'plus',15)}</button>`
+    const toggle=(n,open)=>{
+      const action=open?'Collapse':'Expand'
+      let style=''
+      if(!open){
+        const width=n.file?36:n.count>9?56:46
+        const {left,maxScale}=tabPosition(points[n.id],paths,width,!!reviewBadge(graph,n.id))
+        style=`--tab-width:${width}px;--tab-x:${left}px;--tab-max:${maxScale}`
+      }
+      const detail=n.file?'Linked diagram':n.count+(n.count===1?' block':' blocks')
+      return `<button class="toggle" style="${style}" data-toggle="${esc(n.id)}" aria-expanded="${open}"
+        aria-label="${action} ${esc(n.text)}" aria-description="Sub-diagram · ${detail}"
+        title="${action} sub-diagram in place · ${detail}">
+        ${open?'':icon('layers',13)+(n.file?'':`<span>${n.count}</span>`)}
+        ${icon('chevron',open?18:13)}
+      </button>`
+    }
     $('#frames').innerHTML=graph.frames.map(n=>`<div class="frame" data-id="${esc(n.id)}" style="${style(n)}">
       <div class="frameHeader">${toggle(n,true)}
         <button class="grip" title="Drag to move · Double-click to open"><span>${esc(n.text)}</span> <small>${n.count}</small></button>
@@ -175,17 +194,17 @@ export function canvas(actions) {
       </div>${n.preview?`<svg class="linkedPreview" width="${n.preview.w}" height="${n.preview.h}">${n.preview.content}</svg>`:''}${badge(n)}</div>`).join('')
     if(graph.columns?.length)$('#frames').insertAdjacentHTML('beforeend',
       '<svg class="columns" width="1" height="1" overflow="visible">'+graph.columns.map(headingSVG).join('')+'</svg>')
+    renderEdges()
     $('#cards').innerHTML=graph.nodes.map(n=>{
       const p=points[n.id]
       return `<div class="card" data-id="${esc(n.id)}" style="${style(n)}">
         <button class="face" aria-label="${esc(n.text)}" title="${esc(n.text)}${n.kind==='group'||n.file?' · Double-click to open':''}">
           <svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(n,graph)}</svg>
         </button>
-        ${graph.expandable.includes(n.id)?toggle(n,false):''}${badge(n)}
+        ${graph.toggles.has(n.id)?toggle(n,false):''}${badge(n)}
         <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
       </div>`
     }).join('')
-    renderEdges()
     $('#empty').hidden=!!(graph.nodes.length+graph.frames.length)
     $('#empty').innerHTML= model.valid ? `<img src="${pixels()?'bot':'mark'}.svg" width="52" alt=""><h2>What happens first?</h2>${button('browse','plus','Add a block','border')}`
       : `<h2>Check the diagram source</h2>${button('code','code','Open code','border')}`
@@ -200,7 +219,7 @@ export function canvas(actions) {
     const frame=el?.closest('.frame')
     if(!frame||graph.byId.get(frame.dataset.id)?.file)return p
     const id=frame.dataset.id,r=points[id]
-    return {x:p.x-r.x-graph.inset.x,y:p.y-r.y-graph.inset.y,group:id}
+    return {x:p.x-r.x-graph.inset.x,y:p.y-r.y-r.insetY,group:id}
   }
   function quick(id,at){
     const r=points[id],pos=graph.local[id]

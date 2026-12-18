@@ -138,13 +138,35 @@
 .frame:hover,.frame.selected {border-color:var(--tone)}
 .frame.selected {outline:2px solid var(--tone);outline-offset:2px}
 .frame:active {cursor:grabbing}
-.frameHeader {display:flex;align-items:center;padding:6px 9px;gap:4px}
+.frameHeader {display:flex;align-items:center;height:36px;padding:0 9px;gap:4px}
 .frameHeader button,.toggle {height:24px;width:24px;padding:0;color:var(--sub);border-radius:5px}
-.frameHeader .grip {flex:1;justify-content:start;cursor:grab;color:var(--ink);font-size:13px;font-weight:600}
+.frameHeader .grip {
+  flex:1;justify-content:start;cursor:grab;color:var(--ink);
+  font-size:min(20px,calc(13px * var(--fold-scale,1)));font-weight:600;
+}
 .grip small {font:11px var(--mono)}
-.frameHeader button:hover,.toggle:hover {color:var(--highlight);background:var(--chosen)}
-.card .toggle {position:absolute;top:6px;right:9px;background:var(--soft);border:1px solid var(--edge)}
-.card:has(.toggle) .port {top:auto;bottom:4px}
+.frameHeader button:hover {color:var(--highlight);background:var(--chosen)}
+/* The tab meets the top border without obscuring the shape or its label. */
+#world .toggle {
+  --rim:color-mix(in srgb,var(--tone) 66%,var(--edge));
+  color:var(--ink);border:1px solid var(--rim);background:color-mix(in srgb,var(--tone) 9%,var(--card));
+  border-radius:5px;gap:2px;touch-action:manipulation;font:600 11px/1 var(--mono);
+}
+#world .toggle svg {stroke-width:2}
+#world .toggle:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--tone) 25%,var(--card));border-color:var(--tone)}
+#world .card .toggle {
+  position:absolute;bottom:100%;left:var(--tab-x);width:var(--tab-width);height:20px;
+  border-bottom:0;border-radius:6px 6px 0 0;
+  transform-origin:bottom left;scale:min(var(--fold-scale,1),var(--tab-max));transform:none;
+}
+.card .toggle svg:first-child {color:color-mix(in srgb,var(--tone) 76%,var(--ink))}
+.card .toggle svg:last-child {stroke-width:2.6}
+.frameHeader .toggle {
+  --side:min(46px,calc(24px * var(--fold-scale,1)));
+  flex:none;width:var(--side);height:var(--side);margin-left:max(-9px,calc(12px - var(--side)/2));
+}
+.frameHeader .toggle svg {rotate:180deg;width:75%;height:75%}
+.overview .frameHeader .toggle {width:62px}
 #handles {pointer-events:none}
 .card.docking .face,.frame.docking {outline:3px solid var(--highlight);outline-offset:2px}
 .frame.docking .frameHeader {background:var(--chosen);border-radius:9px}
