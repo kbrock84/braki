@@ -1,7 +1,9 @@
+import { roleOf, roles } from './architecture.js'
+import { annotate, anchor, hex, sides, wireStyle, setBend } from './studio.js'
 import { $, button, close, esc, icon } from './ui.js'
 import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from './model.js'
 import { sprite } from './art.js'
-import { bindColor, colorPanel, isColor } from './color.js'
+import { bindColor, colorPanel, isColor, resolvedColor } from './color.js'
 import { shapes, isShape } from './themes.js'
 
 const panel=$('#inspector')
@@ -9,7 +11,8 @@ const field=(caption,name,value,extra='')=>`<label>${caption}<input name="${name
 const select=(caption,name,choices,current)=>`<label>${caption}<select name="${name}">${choices.map(k=>`<option value="${esc(k)}" ${k===current?'selected':''}>${esc(title(k))}</option>`).join('')}</select></label>`
 const end=`<p class="formError" role="alert"></p><footer>${button('remove','trash','Delete','danger')}<button type="submit" class="primary">Apply</button></footer>`
 const workLabels={run:'Command',input:'Default value',ask:'Question details'}
-export function inspectNode(n,model,types,commit,setColor) {
+export function inspectNode(n,model,types,commit,setColor,info,expanded) {
+  const system=roleOf(info)
   const {source:s,kind,id}=n
   const group=kind==='group'
   const kinds = s.step ? steps : [...new Set([kind,...types.filter(t=>!steps.includes(t)&&t!=='group')])]
@@ -21,14 +24,18 @@ export function inspectNode(n,model,types,commit,setColor) {
   const looks=s.looks.filter((w,i)=>!styled(w,i,s.looks)).join(' ').replace(/\bcan edit\b/,'').trim()
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${sprite(n.file?'group':kind)}<h2>${esc(title(n.file?'group':kind))}</h2>${close}</div>
+    ${expanded!==undefined?button('expandHere',expanded?'minus':'plus',expanded?'Collapse in view':'Expand in view','border wide'):''}
+    ${group||n.file?button('open','layers','Open sub-diagram','border wide'):''}
     <div class="ref">${named(n)?`{${id}}`:'Unnamed block'}</div>
     ${colorPanel(n,model.nodes)}
     <label>Shape<select id="shape"><option value="">Automatic</option>${Object.entries(shapes).map(([value,name])=>
       `<option value="${value}" ${s.looks.findLast(visual(isShape))===value?'selected':''}>${name}</option>`).join('')}</select></label>
-    ${group||n.file?button('open','layers','Open sub-diagram','border wide'):''}
     <form>
       ${kind==='note' || kind==='text' ? `<label>Text<textarea name="label" rows="4">${esc(s.label)}</textarea></label>` : field('Label','label',s.label,'required')}
-      ${!group&&!n.file?select('Type','kind',kinds,kind):''}
+      ${system?`<label>Architecture role<select name="role">${Object.entries(roles).map(([type,[label]])=>
+        `<option value="${type}" ${type===info.type?'selected':''}>${label}</option>`).join('')}</select></label>
+        <label>Responsibility<textarea name="responsibility" maxlength="1000" rows="3">${esc(info.description)}</textarea></label>`:
+        !group&&!n.file?select('Type','kind',kinds,kind):''}
       ${s.step?`<label>${workLabels[kind]||'Instructions'}<textarea name="work" rows="5" placeholder="${kind==='run'?'git status':agent?'Use the label as instructions':'Optional'}">${esc(s.work)}</textarea></label>
         ${chips.length && kind!=='input'?`<small>Insert a result</small><div class="chips">${insert}</div>`:''}
         ${agent?`<label class="check"><input type="checkbox" name="write" ${canEdit?'checked':''}> Allow agent to edit files</label>`:''}`:
@@ -59,8 +66,16 @@ export function inspectNode(n,model,types,commit,setColor) {
     event.preventDefault()
     const data=Object.fromEntries(new FormData(form))
     const name=data.label.trim()
+    function apply(edit){
+      if(!system)return commit(edit)
+      const description=data.responsibility.trim()
+      return commit(text=>annotate(edit(text),d=>{
+        if(info.type!==data.role||description!==info.description)
+          d.architecture.nodes[id]={type:data.role,description,confidence:'manual'}
+      }))
+    }
     if (group) {
-      return commit(text=>{
+      return apply(text=>{
         const [a,b]=s.labelRange
         return replace(text,[a,b],text[a-1]==='"' ? quoted(name).slice(1,-1) : label(name))
       })
@@ -70,12 +85,12 @@ export function inspectNode(n,model,types,commit,setColor) {
     if (!options.some(visual(isShape))) options.push(...s.looks.filter(visual(isShape)))
     if (data.write) options.push('can','edit')
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'
-    const nextKind=data.kind||kind
+    const nextKind=system?roles[data.role][1]:data.kind||kind
     const text=expression(nextKind,name,data.work,options,s.step,data.details?.trim()?data.details.split('\n'):[])
-    commit(source=>replace(source,s.range,text))
+    apply(source=>replace(source,s.range,text))
   }
 }
-export function inspectEdge(edge,model,commit) {
+export function inspectEdge(edge,model,commit,key,look={},automatic,portKey) {
   const describe=id=>esc(byId(model,id)?.text||id)
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${icon('connect')}<h2>Connection</h2>${close}</div>
@@ -84,13 +99,38 @@ export function inspectEdge(edge,model,commit) {
       ${field('Outcome','outcome',edge.outcome,'placeholder="yes, no, ok, failed…" pattern="[^{}]*"')}
       <small>Follow this path only for this result. Leave empty for the default path.</small>
       ${field('Label','label',edge.label,'placeholder="Optional description"')}
-      <label class="check"><input name="dashed" type="checkbox" ${edge.dashed?'checked':''}> Dashed line</label>${end}</form>`:
+      <small>Drag a line to bend it. Drag a round endpoint to reconnect it.</small>
+      <div class="duo">${['start','end'].map(k=>select(k==='start'?'From':'To',k,['auto',...sides],anchor(look[k])?look[k][0]:'auto')).join('')}</div>
+      ${select('Routing','route',['elbow','curve','straight'],look.route)}
+      <div class="duo">${select('Stroke','pattern',['solid','dashed','dots'],look.pattern==='dots'?'dots':edge.dashed?'dashed':'solid')}
+      ${select('Arrow','tip',['forward','both','none'],look.tip)}</div>
+      <div class="duo">${field('Line color','color',hex(look.color)?look.color:resolvedColor(automatic,'#5478dc'),'type="color"')}
+        <label class="check"><input name="auto" type="checkbox" ${hex(look.color)?'':'checked'}> Auto</label></div><small>Auto follows the source block’s color or task type.</small>${end}</form>`:
       '<p>This connection shares a statement or has custom styling. Change it in Code.</p>'}
     ${button('locate','code','Find in code')}`
   const form=panel.querySelector('form')
-  if (form) form.onsubmit=e=>{
+  if(!form)return
+  form.elements.color.oninput=()=>form.elements.auto.checked=false
+  form.onsubmit=e=>{
     e.preventDefault()
-    const {label,outcome,dashed}=Object.fromEntries(new FormData(form))
-    commit(source=>replace(source,edge.source.line,connection(edge.from,edge.to,outcome.trim(),label,!!dashed)))
+    const data=Object.fromEntries(new FormData(form))
+    const line=connection(edge.from,edge.to,data.outcome.trim(),data.label,data.pattern!=='solid')
+    commit(source=>annotate(replace(source,edge.source.line,line),d=>{
+      const style=wireStyle(data,look)
+      if(style.route!==look.route||['start','end'].some(k=>style[k]?.[0]!==look[k]?.[0]))
+        setBend(d,portKey,key,null)
+      const docks=d.docks?.[portKey]
+      if(docks){
+        docks[key]={start:style.start,end:style.end}
+        for(const side of ['start','end']){
+          delete style[side]
+          if(d.wires[key]?.[side])style[side]=d.wires[key][side]
+        }
+      }
+      if(Object.keys(style).length)d.wires[key]=style
+      else delete d.wires[key]
+      if(d.architecture?.links&&(data.label!==edge.label||data.outcome!==edge.outcome))
+        delete d.architecture.links[key]
+    }))
   }
 }

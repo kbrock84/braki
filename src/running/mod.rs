@@ -2,6 +2,7 @@
 //! terminal or on a page.
 
 mod approvals;
+pub mod architecture;
 mod desk;
 pub mod editor;
 mod live;

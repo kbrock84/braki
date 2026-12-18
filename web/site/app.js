@@ -1,13 +1,23 @@
 import { $, $$, decorate, icon, button, esc, menu, modal, toast, download, inspectorDelay } from './ui.js'
 import { add, append, byId, compiler, connection, ident, label, named, position, quoted, removeRanges,
-  replace, samples, title, basics, view, W, H } from './model.js'
+  replace, samples, title, basics, view } from './model.js'
 import { sprite, registerIcons } from './art.js'
 import { canvas } from './canvas.js'
 import { inspectNode, inspectEdge } from './inspect.js'
 import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage.js'
 import { docs, keys } from './docs.js'
 import { themes, themeName, isShape, isDark } from './themes.js'
-import { restyle, isColor } from './color.js'
+import { restyle, isColor, taskColor } from './color.js'
+
+import { size } from './drawing.js'
+import { studio, setBend, setExpansion, saveLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
+import { importMap, findNode, guide, relations, bundle } from './review.js'
+import { highlight } from './highlight.js'
+import { attachPatch, openDiff } from './diff.js'
+import { readPatch } from './patch.js'
+import { architecture, flowScope, legacyName, nameSystems, roles } from './architecture.js'
+import { codebaseDialog, evidence, summary, connections } from './architecture-ui.js'
+import { impactCount } from './codebase.js'
 
 decorate()
 const dialog=$('#modal'), editor=$('#source'), sidebar=$('#sidebar'), inspector=$('#inspector')
@@ -15,9 +25,13 @@ const compact=matchMedia('(max-width: 980px)')
 const small=()=>compact.matches
 compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', disk=[], file, model, scope=null, selected, edge, code=false
-let placement, saveTimer, lastInput=0, polling=false, running=false, online=false
-const board=canvas({select,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
-  refresh:()=>render(),position:points=>change(position(file.source,model.nodes,points))})
+let allLinks=false,focusFile=null
+let focusChanges=true,trace=null,placement, saveTimer, lastInput=0, polling=false, running=false, online=false
+const board=canvas({select,embedded:name=>{
+    const files=sourceMap(file)
+    return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
+  },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,moveLine,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
+  refresh:()=>render(),position:points=>moveLayout(points)})
 const files=()=>[...browser.files,...disk]
 const workspace=()=>file.disk ? disk : browser.files
 const fileTitle=f=>f===file&&model?.title || f.source.match(/^\s*diagram\[([^\]\n]+)\]/m)?.[1] || f.name.slice(0,-6)
@@ -40,22 +54,27 @@ function theme(dark,save=true) {
   }
   // The live canvas uses CSS colors. Only the standalone Braki SVG needs
   // recompiling, so a mode change leaves selection, edits and zoom intact.
-  if (file && model) model.svg=inspect(file.source).svg
+  if (file && model) {
+    model.svg=inspect(file.source).svg
+    // Embedded SVG images have their own color environment.
+    if(board.graph.frames.some(n=>n.preview))board.draw(model,scope,file.source)
+  }
 }
-document.documentElement.dataset.style=Object.hasOwn(themes,recall('style'))?recall('style'):'modern'
+document.documentElement.dataset.style=Object.hasOwn(themes,recall('style'))?recall('style'):'studio'
+document.documentElement.dataset.jumps=recall('jumps')==='off'?'off':'on'
 document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
 theme(preference?preference==='dark':systemMode.matches,false)
 systemMode.addEventListener('change',event=>{if (!preference) theme(event.matches,false)})
 function geometry(kind) {
   document.documentElement.dataset.geometry=kind
   remember('geometry',kind)
-  if(model.valid) board.draw(model,scope,file.source,false)
+  if(model.valid) board.draw(model,scope,file.source)
 }
 function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
   library()
-  if(model.valid) board.draw(model,scope,file.source,false)
+  if(model.valid) board.draw(model,scope,file.source)
 }
 function appearance(el) {
   const current=themeName()
@@ -68,7 +87,9 @@ function appearance(el) {
   }).join('')
   const flow=document.documentElement.dataset.geometry==='flow'
   menu(el, '<small>Shapes</small>'+button('cards','box','Cards',flow?'':'chosen')+
-    button('flow','flow','Flowchart',flow?'chosen':'')+'<small>Theme</small>'+items+
+    button('flow','flow','Flowchart',flow?'chosen':'')+
+    button('jumps','connect','Line jumps',document.documentElement.dataset.jumps==='off'?'':'chosen')+
+    '<small>Theme</small>'+items+
     '<small>Color mode</small>'+button('light','sun','Light',isDark()?'':'chosen')+
     button('dark','moon','Dark',isDark()?'chosen':''))
   for (const option of $$('#menu button')) option.setAttribute('aria-pressed',option.classList.contains('chosen'))
@@ -105,7 +126,9 @@ function entry(f) {
   let html=`<button class="diagram ${current&&!scope?'chosen':''}" data-file="${index}" title="${esc(f.name)}">
     ${icon('flow',17)}<span>${esc(fileTitle(f))}</span>${current?icon('more',16):''}</button>`
   if (current && model.valid) {
-    for (const n of model.nodes.filter(n=>n.kind==='group'||n.file)) {
+    const parents=new Set([null])
+    for(let n=byId(model,scope);n;n=byId(model,n.group))parents.add(n.id)
+    for(const n of model.nodes.filter(n=>(n.kind==='group'||n.file)&&parents.has(n.group))){
       html+=`<button class="child ${scope===n.id?'chosen':''}" data-open="${esc(n.id)}">${icon('layers',15)}<span>${esc(n.text)}</span></button>`
     }
   }
@@ -122,6 +145,10 @@ function tree() {
 function setFile(f) {
   if (file?.pending) deselect()
   if (file) saveNow(file)
+  focusChanges=true
+  allLinks=false
+  focusFile=null
+  trace=null
   file=f; scope=null; lastInput=0
   if (!file.disk) remember('diagram',file.name)
   editor.scrollTop=editor.scrollLeft=0
@@ -131,6 +158,8 @@ function setFile(f) {
   if (small()) sidebar.hidden=true
 }
 function navigate(id) {
+  focusFile=null
+  allLinks=false
   deselect()
   scope=id
   board.setTool('select')
@@ -150,7 +179,8 @@ function toggleCode(value) {
 function render(reset=false) {
   if (editor.value!==file.source) editor.value=file.source
   $('#lines').textContent=file.source.split('\n').map((_,i)=>i+1).join('\n')
-  $('#lines').scrollTop=editor.scrollTop
+  $('#highlight').innerHTML=highlight(file.source)
+  syncScroll()
   model=inspect(file.source)
   if (!byId(model,scope) || !model.valid) scope=null
   tree()
@@ -166,6 +196,11 @@ function render(reset=false) {
   }
   $('#crumbs').innerHTML=scope?button('root','flow',fileTitle(file))+crumbs.join(''):''
   board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
+  context()
+  const architecture=!!board.graph.data.architecture
+  $('[data-action="nameSystems"]').hidden=!(architecture&&model.valid&&!model.hasSteps&&model.nodeNames&&
+    model.nodes.some(n=>legacyName(n.id)))
+  if(architecture!==architecturePalette){architecturePalette=architecture;library()}
 }
 function change(text,reset=false,typing=false,keepSelection=false) {
   if (file.pending) return warnPending()
@@ -192,7 +227,12 @@ function historyMove(from,to) {
   render(true)
 }
 editor.oninput=()=>change(editor.value,true,true)
-editor.onscroll=()=>$('#lines').scrollTop=editor.scrollTop
+function syncScroll(){
+  $('#lines').scrollTop=editor.scrollTop
+  $('#highlight').scrollTop=editor.scrollTop
+  $('#highlight').scrollLeft=editor.scrollLeft
+}
+editor.onscroll=syncScroll
 function locate(range) {
   toggleCode(true)
   const [a,b]=range||[0,0]
@@ -209,6 +249,7 @@ function goIssue(i) {
 const deferInspector=inspectorDelay(inspector,window)
 function deselect() {
   selected=edge=null
+  board.handles(null)
   inspector.hidden=true
   deferInspector(false)
   for(const el of $$('.selected')) el.classList.remove('selected')
@@ -261,8 +302,14 @@ function select(id,{focus=false,pointer=false}={}) {
   deselect()
   selected=byId(model,id)
   if (!selected) return
+  const graph=board.graph
+  if(!allLinks&&graph.data.map&&graph.data.paths?.[id]&&!traceOf(graph.data)&&(graph.dense||graph.pivot)){
+    focusFile=id
+    board.draw(model,scope,file.source,true)
+    context()
+  }
   if (small()) sidebar.hidden=true
-  const card=$$('.card').find(el=>el.dataset.id===id)
+  const card=$$('.card,.frame').find(el=>el.dataset.id===id)
   card?.classList.add('selected')
   if (waitForDoubleClick) deferInspector(true)
   inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
@@ -272,18 +319,46 @@ function select(id,{focus=false,pointer=false}={}) {
     if (!check.valid) return toast(check.issues.find(d=>d.error).message)
     change(next,false,false,true)
     selected=byId(model,node.id)
-    $$('.card').find(el=>el.dataset.id===id)?.classList.add('selected')
+    $$('.card,.frame').find(el=>el.dataset.id===id)?.classList.add('selected')
     return selected
-  })
+  },board.graph.data.architecture?.nodes?.[id],
+    board.graph.toggles.has(id)&&!board.graph.pivot?board.graph.frames.some(n=>n.id===id):undefined)
+  evidence(board.graph.data.architecture?.nodes?.[id])
+  relations(board.graph,model,selected,applyPanel)
   if (focus) inspector.querySelector('[name=label]').select()
 }
-function selectEdge(index) {
+function selectEdge(index,individual=false) {
   deselect()
   edge=model.edges[index]
   if (!edge) return
   if (small()) sidebar.hidden=true
   $(`[data-edge="${index}"]`)?.classList.add('selected')
-  inspectEdge(edge,model,applyPanel)
+  const shown=board.graph.edges.find(e=>e.index===index)
+  if(shown&&!individual&&!board.graph.pivot){
+    board.handles(index,!shown.indices&&shown.a===edge.from&&shown.b===edge.to)
+  }
+  function pathControl(){
+    if(!shown?.bend||individual)return
+    inspector.querySelector('.heading')?.insertAdjacentHTML('afterend',button('resetLine','undo','Reset path','wide border'))
+    const reset=inspector.querySelector('[data-action=resetLine]')
+    if(reset)reset.onclick=()=>moveLine(shown,null)
+  }
+  if(shown?.indices&&!individual){
+    edge=null
+    if(board.graph.data.architecture)connections(board.graph,model,shown.indices,i=>selectEdge(i,true))
+    else bundle(board.graph,model,shown.indices)
+    return pathControl()
+  }
+  const key=edgeKeys(model)[index]
+  const source=board.graph.byId.get(shown?.a||edge.from)
+  const g=board.graph
+  inspectEdge(edge,model,applyPanel,key,shown?.look||g.data.wires[key],taskColor(source,g.data),g.portKey)
+  evidence(board.graph.data.architecture?.links?.[key])
+  pathControl()
+  const story=traceOf(board.graph.data)
+  if(story&&typeof trace==='string'){
+    inspector.querySelector('.heading').insertAdjacentHTML('afterend',button('traceEdge','connect',story.edges.includes(key)?'Remove from trace':'Add to trace','wide border'))
+  }
 }
 function openNode(id) {
   const n=byId(model,id)
@@ -294,7 +369,7 @@ function openNode(id) {
 function remove() {
   if (edge) {
     if (!edge.source.simple) return locate(edge.source.line)
-    commit(text=>removeRanges(text,[edge.source.line]))
+    commit(text=>removeHints(removeRanges(text,[edge.source.line]),model,new Set([model.edges.indexOf(edge)])))
   } else if (selected) {
     const n=selected
     if (!n.source.alone) {locate(n.source.line);return toast('Edit this shared statement in Code.')}
@@ -303,13 +378,15 @@ function remove() {
     const attached=model.edges.filter(e=>removed.some(m=>e.from===m.id || e.to===m.id) && (e.source.line[0]<a || e.source.line[1]>b))
     if (attached.some(e=>!e.source.simple)) {locate(n.source.line);return toast('Remove the shared connections in Code first.')}
     const ranges=[n.source.line,...attached.map(e=>e.source.line)]
-    commit(text=>position(removeRanges(text,ranges),model.nodes.filter(m=>!removed.includes(m))))
+    const ids=removed.map(n=>n.id)
+    const deleted=new Set(model.edges.flatMap((e,i)=>ids.includes(e.from)||ids.includes(e.to)?[i]:[]))
+    commit(text=>removeHints(position(removeRanges(text,ranges),model.nodes.filter(m=>!removed.includes(m))),model,deleted,ids))
   }
 }
 function connect(a,b) {
   function end(id,output) {
     const n=byId(model,id)
-    if (n.kind!=='group') return n
+    if (n.kind!=='group'||board.graph.frames.some(frame=>frame.id===id)) return n
     const {nodes}=view(model,id)
     const next=output?nodes.at(-1):nodes[0]
     return next && end(next.id,output)
@@ -331,23 +408,46 @@ function addBlock(kind,point) {
   if (!types.includes(kind)) return
   if (!model.valid) return toggleCode(true)
   if (small()) {sidebar.hidden=true;toggleCode(false)}
-  const result=add(file.source,model,scope,kind)
+  if(file.pending)return warnPending()
+  const group=point?.group??scope
+  const result=add(file.source,model,group,kind)
   let next=result.source
-  if (point) {
-    const update={...board.points,[result.id]:{x:point.x-W/2,y:point.y-H/2}}
-    next=position(next,[...model.nodes,{id:result.id}],update)
+  const role=roleFor(kind)
+  if(architecturePalette&&role)next=annotate(next,d=>{
+    d.architecture.nodes[result.id]={type:role[0],description:'',confidence:'manual'}
+  })
+  if(point?.from){
+    const target=kind==='group'?view(inspect(next),result.id).nodes[0]?.id:result.id
+    const parent=byId(model,point.from)
+    const from=parent.kind==='group'?view(model,parent.id).nodes.at(-1)?.id:point.from
+    if(!named(byId(model,from))||!target)return toast('Connect from a named block first.')
+    const outcome=byId(model,from)?.kind==='ask'?['yes','no'].find(o=>!model.edges.some(e=>e.from===from&&e.outcome===o)):''
+    next=append(next,model,null,connection(from,target,outcome))
+    if(typeof trace==='string')next=annotate(next,d=>traceOf(d)?.edges.push(from+'>'+target))
+  }
+  if (Number.isFinite(point?.x)) {
+    const n=byId(inspect(next),result.id)
+    if(!n)return toast('Could not add that block here.')
+    const update={...board.graph.local,[result.id]:freePosition(board.graph,group,point,size(n,architecturePalette?studio(next):null,group!==scope))}
+    try{next=saveLayout(next,[...model.nodes,{id:result.id}],board.graph,update)}
+    catch(error){return toast(error.message,6000)}
   }
   if (!inspect(next).valid) return toast('Check the diagram source before adding this block.')
+  focusChanges=false
   change(next)
   select(result.id,{focus:true})
   // Measure the final docked canvas, even when replacing an open inspector.
-  if (point) board.reveal(result.id)
+  if (Number.isFinite(point?.x)) board.reveal(result.id)
   else board.fit()
 }
+let architecturePalette=false
+const roleFor=kind=>Object.entries(roles).find(([,r])=>r[1]===kind)
 function blocks(query,all) {
   const q=query.toLowerCase().trim()
-  const items=(q||all?types:basics).filter(t=>(title(t)+' '+t).toLowerCase().includes(q))
-  return items.map(t=>`<button draggable="true" data-kind="${t}" title="Add ${title(t)}">${sprite(t,32)}<span>${esc(title(t))}</span></button>`).join('')||'<small>No matching blocks</small>'
+  const display=t=>architecturePalette&&roleFor(t)?.[1][0]||title(t)
+  const common=architecturePalette?Object.values(roles).map(r=>r[1]):basics
+  const items=(q||all?types:common).filter(t=>(display(t)+' '+t).toLowerCase().includes(q))
+  return items.map(t=>`<button draggable="true" data-kind="${t}" title="Add ${display(t)}">${sprite(t,32)}<span>${esc(display(t))}</span></button>`).join('')||'<small>No matching blocks</small>'
 }
 function library() {
   const value=$('#search').value
@@ -355,7 +455,8 @@ function library() {
 }
 function browse(point) {
   placement=point
-  modal('Add a block',`<label class="search">${icon('search')}<input autofocus type="search" id="filter" placeholder="Find a block…" aria-label="Find a block"></label><div id="all">${blocks('',true)}</div>`,'catalog')
+  modal(point?.from?'Add after '+byId(model,point.from).text:point?.group?'Add to '+byId(model,point.group).text:'Add a block',`<label class="search">${icon('search')}<input autofocus type="search" id="filter" placeholder="Find a block…" aria-label="Find a block"></label><div id="all">${blocks('',true)}</div>`,'catalog')
+  $('#filter').onkeydown=e=>{if(e.key==='Enter')$('#all [data-kind]')?.click()}
   $('#filter').oninput=e=>$('#all').innerHTML=blocks(e.target.value,true)
 }
 document.ondragstart=e=>{
@@ -379,6 +480,7 @@ function nameDialog(mode) {
     `<form id="naming"><label>Diagram name<input autofocus name="name" maxlength="100" value="${esc(initial)}" required></label>
       ${adding?`<label>Start with<select name="template"><option value="">Blank canvas</option>${Object.entries(samples).map(([name,source])=>`<option value="${name}">${esc(fileTitle({name,source}))}</option>`).join('')}</select></label>`:''}
       ${rename?'<small>The file name stays the same so links keep working.</small>':cli?`<label class="check"><input name="disk" type="checkbox" ${file.disk?'checked':''}> Save to ${esc(folder)} with CLI</label>`:''}
+      ${adding?`<div class="duo">${button('codebase','folder','Codebase map','border')}${button('changes','flow','Change graph','border')}</div>`:''}
       <footer><button class="primary">${rename?'Rename':'Create diagram'}</button></footer></form>`)
   $('#naming input').select()
   $('#naming').onsubmit=e=>{
@@ -401,9 +503,8 @@ function embed() {
     (others.map((f,i)=>button('embed-'+i,'layers',fileTitle(f),'wide border')).join('')||'<p>Create or import another file first.</p>'))
   for (const [i,el] of $$('#modal .wide').entries()) el.onclick=()=>{
     const part=others[i], id=ident(fileTitle(part),model.nodes)
-    const type=ident(id+'_diagram',model.nodes)
     dialog.close()
-    if (commit(text=>append(text,model,scope,`${type} = open(${quoted('./'+part.name)})\n${id} = ${type}[${label(fileTitle(part))}]`))) board.fit()
+    if (commit(text=>append(text,model,scope,`${id} = open(${quoted('./'+part.name)})[${label(fileTitle(part))}]`))) board.fit()
   }
 }
 $('#picker').onchange=async e=>{
@@ -563,7 +664,211 @@ function preview() {
   dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true})
 }
 
+function openArchitecture(report){
+  const source=architecture(report)
+  const check=compile('architecture.braki',source)
+  if(!check.valid||check.hasSteps)throw Error(check.issues.find(i=>i.error)?.message||'Expected a non-executable architecture diagram.')
+  dialog.close()
+  toggleCode(false)
+  create('architecture.braki',source)
+}
+function openMap(review,incoming){
+  importMap(review,(name,text,patch)=>{
+    const result=inspect(text)
+    if(!result.valid)throw Error(result.issues.find(i=>i.error)?.message||'Invalid map')
+    dialog.close()
+    toggleCode(false)
+    attachPatch(create(name,text),patch)
+  },incoming)
+}
+function jump(id){
+  const n=byId(model,id)
+  if(!n)return
+  dialog.close()
+  toggleCode(false)
+  if(!n.group&&!board.graph.impact.affected.has(id))focusChanges=false
+  navigate(n.group)
+  select(id)
+  board.reveal(id)
+}
+function editStudio(edit,reset=false){
+  try {change(annotate(file.source,edit),reset)}
+  catch(error){toast(error.message,6000)}
+}
+function moveLayout(points){
+  try{change(saveLayout(file.source,model.nodes,board.graph,points),!points)}
+  catch(error){render();toast(error.message,6000);return false}
+  return true
+}
+function expandInView(ids,expanded){
+  if(!ids.length||!model.valid)return
+  focusFile=null
+  editStudio(d=>setExpansion(d,ids,expanded,board.graph),true)
+}
+function toggleFrame(id){
+  const g=board.graph
+  if(!g.toggles.has(id))return
+  const focused=document.activeElement?.dataset.toggle===id
+  expandInView([id],!g.frames.some(n=>n.id===id))
+  if(focused)$$('#world [data-toggle]').find(b=>b.dataset.toggle===id)?.focus({preventScroll:true})
+}
+function service(){
+  if(!model.valid)return toggleCode(true)
+  modal('Add a service',`<form id="addService"><label>Service name<input name="label" autofocus required maxlength="80" placeholder="Media library"></label>
+    <small>Add blocks with the frame’s + button or drag them from the library.</small>
+    <footer><button class="primary">Add service</button></footer></form>`)
+  $('#addService').onsubmit=e=>{
+    e.preventDefault()
+    const name=e.target.elements.label.value.trim()
+    if(!name)return
+    const id=ident(name,model.nodes)
+    dialog.close()
+    focusChanges=false
+    if(commit(text=>annotate(append(text,model,scope,id+' = group['+quoted(name)+'] {\n}'),d=>{
+      d.open.push(id)
+      if(d.architecture)d.architecture.nodes[id]={type:'service',description:'',confidence:'manual'}
+    })))board.fit()
+  }
+}
+function moveLine(shown,pairs){
+  const g=board.graph
+  if(!g.edges.includes(shown)||!shown.key)return
+  const active=$('#wires .selected')?.dataset.edge===String(shown.index)
+  editStudio(data=>setBend(data,g.portKey,shown.key,pairs))
+  if(active&&!file.pending)selectEdge(shown.index)
+}
+function redock(index,end,target,at){
+  const e=model.edges[index],shown=board.graph.edges.find(w=>w.index===index)
+  if(!shown||shown.a!==e.from||shown.b!==e.to)return toast('Expand both groups to edit the endpoints.')
+  const from=end==='start'?target:e.from,to=end==='end'?target:e.to
+  const key=edgeKeys(model)[index],next=from+'>'+to
+  const rewire=from!==e.from||to!==e.to
+  if(rewire&&(!e.source.simple||!named(byId(model,target))||from===to))return toast('Choose another named block on a simple connection.')
+  if(rewire&&model.edges.some((other,i)=>i!==index&&((other.from===from&&other.to===to)||(other.from===e.from&&other.to===e.to))))
+    return toast('Edit parallel connections in Code.')
+  if(commit(text=>{
+    if(rewire)text=replace(text,e.source.line,connection(from,to,e.outcome,e.label,e.dashed))
+    return annotate(text,d=>{
+      if(rewire)remap(d,key,next)
+      else setBend(d,board.graph.portKey,key,null)
+      const k=rewire?next:key
+      const docks=d.docks?.[board.graph.portKey]||d.wires
+      docks[k]={...docks[k],[end]:at}
+    })
+  }))selectEdge(index)
+}
+
+function traceOf(data){
+  return typeof trace==='string'?data.stories.find(s=>s.name===trace):trace
+}
+function mapMode(all){
+  allLinks=all
+  focusFile=null
+  deselect()
+  render(true)
+}
+function context(){
+  const g=board.graph,active=traceOf(g.data)
+  const count=[...g.impact.affected.values()].filter(info=>!info.depth).length
+  const potential=g.impact.affected.size-count
+  const filter=count&&!scope?button('filterChanges','layers',g.focused?'Full map':'Impact only','bar'):''
+  const mode=g.data.map&&!active&&(g.dense||g.pivot)?
+    (g.pivot||allLinks?button('overview','grid','Overview','bar'):'')+
+    (!allLinks?button('allLinks','connect','All links · '+g.linkCount,'bar'):''):''
+  const groups=g.pivot?[]:g.expandable
+  $('#expansion').innerHTML=(groups.some(id=>!g.data.open.includes(id))?
+    button('expandAll','layers','Expand all','bar'):'')+
+    (g.frames.length?button('collapseAll','minus','Collapse all','bar'):'')
+  for(const b of $('#expansion').children){
+    const action=b.dataset.action==='expandAll'?'Expand':'Collapse'
+    b.title=action+' all sub-diagrams at this level'
+    b.setAttribute('aria-label',b.textContent)
+  }
+  let brief=''
+  if(g.data.architecture){
+    brief=button('summary','flow','Architecture overview','bar')
+    if(!active&&!scope)brief+=g.data.stories.slice(0,3).map((s,i)=>
+      `<button class="bar quickFlow" data-flow="${i}"><i style="background:${s.color}"></i>${esc(s.name)}</button>`).join('')
+  }
+  $('#context').innerHTML=brief+mode+filter+(count?button('guide','book','Review · '+count+' changed · '+impactCount(potential),'bar'):'')+
+    (active?`<button class="bar activeTrace" data-action="clearTrace" style="--trace:${active.color}">${icon('close',14)} ${esc(active.name)} · ${active.edges.length}</button>`:'')
+}
+function showTrace(value){
+  focusFile=null
+  trace=value
+  if(board.graph.data.architecture&&typeof value==='string')
+    return navigate(flowScope(model,traceOf(board.graph.data)))
+  deselect()
+  render()
+}
+function follow(incoming){
+  const edges=reachable(model,selected.id,incoming)
+  if(!edges.length)return toast('No connections in that direction.')
+  const path={name:selected.text,color:incoming?'#cf8130':'#268fc8',edges}
+  const visible=new Set(board.graph.edges.flatMap(e=>e.indices||[e.index]))
+  if(scope&&edgeKeys(model).some((key,i)=>edges.includes(key)&&!visible.has(i))){
+    focusChanges=false
+    trace=path
+    navigate(null)
+  }else showTrace(path)
+}
+function traces(){
+  const {stories}=board.graph.data,active=traceOf(board.graph.data)
+  modal('Feature traces',`<p>Choose a trace to highlight its path. Select a connection and use Add to trace to include it.</p>
+    ${stories.map((s,i)=>`<div class="story"><button data-story="${i}"><i style="background:${s.color}"></i>${esc(s.name)} · ${s.edges.length}</button>
+      <button data-forget="${i}" aria-label="Remove trace">${icon('trash',16)}</button></div>`).join('')}
+    <form id="newTrace"><label>Trace name<input autofocus required name="name" maxlength="60" placeholder="Publish a photo"></label>
+      <label>Line color<input type="color" name="color" value="#188cbe"></label>
+      <footer>${active?button('clearTrace','close','Show all'):''}<button class="primary">${active&&typeof trace==='object'?'Save highlighted path':'New trace'}</button></footer></form>`)
+  for(const el of $$('#modal [data-story]'))el.onclick=()=>{
+    dialog.close()
+    showTrace(stories[+el.dataset.story].name)
+  }
+  for(const el of $$('#modal [data-forget]'))el.onclick=()=>{
+    dialog.close()
+    trace=null
+    editStudio(d=>d.stories.splice(+el.dataset.forget,1))
+  }
+  $('#newTrace').onsubmit=e=>{
+    e.preventDefault()
+    const name=e.target.elements.name.value.trim(),color=e.target.elements.color.value
+    if(!name||stories.some(s=>s.name===name))return toast('Choose a unique trace name.')
+    const edges=typeof trace==='object'&&active?active.edges:[]
+    trace=name
+    dialog.close()
+    editStudio(d=>d.stories.push({name,color,edges:edges.slice()}))
+  }
+}
+function traceEdge(){
+  const key=edgeKeys(model)[model.edges.indexOf(edge)]
+  editStudio(d=>{
+    const story=traceOf(d)
+    if(story)story.edges=story.edges.includes(key)?story.edges.filter(k=>k!==key):[...story.edges,key]
+  })
+}
+
 const actions={
+  nameSystems:()=>{
+    try{
+      if(commit(text=>nameSystems(text,model)))toast('Replaced numbered names · Undo with Ctrl Z')
+    }catch(error){toast(error.message,6000)}
+  },
+  expandHere:()=>toggleFrame(selected.id),
+  expandAll:()=>expandInView(board.graph.expandable,true),
+  collapseAll:()=>expandInView(board.graph.expandable,false),
+  overview:()=>mapMode(false),allLinks:()=>mapMode(true),
+  filterChanges:()=>{focusChanges=!focusChanges;deselect();render(true)},
+  service,trace:traces,traceEdge,clearTrace:()=>showTrace(null),
+  upstream:()=>follow(true),downstream:()=>follow(false),
+  codebase:()=>codebaseDialog(openArchitecture),folders:()=>openMap(false),
+  summary:()=>summary(board.graph,showTrace),
+  changes:()=>openMap(true),guide:()=>guide(board.graph),find:()=>findNode(board.graph),
+  jumps:()=>{
+    const value=document.documentElement.dataset.jumps==='off'?'on':'off'
+    document.documentElement.dataset.jumps=value
+    remember('jumps',value)
+    if(model.valid)board.draw(model,scope,file.source)
+  },
   appearance,cards:()=>geometry('cards'),flow:()=>geometry('flow'),light:()=>theme(false),dark:()=>theme(true),
   sidebar:()=>sidebar.hidden=!sidebar.hidden,
   canvas:()=>toggleCode(false),code:()=>toggleCode(true),
@@ -584,8 +889,8 @@ const actions={
   copy:async()=>{await navigator.clipboard.writeText(file.source);toast('Source copied')},
   undo:()=>historyMove('undo','redo'),redo:()=>historyMove('redo','undo'),
   root:()=>navigate(null),arrange:()=>{
-    const clear=Object.fromEntries(board.graph.nodes.map(n=>[n.id,null]))
-    change(position(file.source,model.nodes,clear),true)
+    if(board.graph.columns?.length)return board.fit()
+    if(!moveLayout(null))return
     board.fit()
     toast('Layout arranged')
   },
@@ -593,7 +898,7 @@ const actions={
   fit:board.fit,in:()=>board.zoom(1.18),out:()=>board.zoom(1/1.18),actual:()=>board.zoom(0),
   docs:()=>docs(),storageDocs:()=>docs('Storage and agents'),runDocs:()=>docs('Running workflows'),
   connect:connectionDialog,disconnect,toDisk,saveRun:async()=>{await toDisk();if(!file.error)run()},
-  run,launch,close:()=>deselect(),open:()=>openNode(selected.id),remove,
+  run,launch,close:()=>board.graph.pivot?mapMode(false):deselect(),open:()=>openNode(selected.id),remove,
   locate:()=>locate((selected||edge)?.source.line),
   link:()=>{board.setTool('link',selected.id);deselect()},
   issues:()=>goIssue(Math.max(0,model.issues.findIndex(d=>d.error))),
@@ -603,7 +908,12 @@ window.addEventListener('click',async e=>{
   $('#menu').hidden=true
   if (!el || !file) return
   const d=el.dataset
-  if (d.styleChoice) style(d.styleChoice)
+  if(d.flow!==undefined)showTrace(board.graph.data.stories[+d.flow].name)
+  else if(d.diff)openDiff(board.graph,file,d.diff)
+  else if (d.toggle)toggleFrame(d.toggle)
+  else if(d.inside)browse({group:d.inside})
+  else if(d.jump)jump(d.jump)
+  else if(d.styleChoice) style(d.styleChoice)
   else if (d.kind) {
     const point=dialog.open?placement:null
     dialog.close()
@@ -625,11 +935,13 @@ window.addEventListener('keydown',e=>{
   if (!file || dialog.open) return
   const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey
   if (key==='escape') {
+    if(board.cancelLine())return
     if (!$('#menu').hidden) {
       $('#menu').hidden=true
-      style(recall('style')||'modern',true)
+      style(recall('style')||'studio',true)
     }
     else if (small() && !sidebar.hidden && !code) sidebar.hidden=true
+    else if(board.graph.pivot)mapMode(false)
     else if (!inspector.hidden) deselect()
     else if (code) toggleCode(false)
     else if (scope && $('#board').dataset.tool==='select') navigate(byId(model,scope).group)
@@ -655,7 +967,9 @@ window.onbeforeunload=e=>{
 }
 async function init() {
   const link=location.hash.match(/^#connect=(.+)$/)?.[1]
-  if(link) history.replaceState(null,'',location.pathname)
+  const review=location.hash.match(/^#review=(.+)$/)?.[1]
+  const report=location.hash.match(/^#architecture=(.+)$/)?.[1]
+  if(link||review||report) history.replaceState(null,'',location.pathname)
   compile=await compiler(await fetch('braki.wasm').then(r=>r.arrayBuffer()))
   const {types:builtins,icons}=compile.catalog
   registerIcons(icons)
@@ -669,7 +983,13 @@ async function init() {
   else setFile(browser.files.find(f=>f.name===(recall('diagram')||'release-pipeline.braki')) || browser.files[0])
   let previous
   try {previous=sessionStorage.getItem('cli')}catch{}
-  if (link || previous) {
+  if(report){
+    try {openArchitecture(await bridge(report).architecture())}
+    catch(error){modal('Could not open the architecture report','<p>'+esc(error.message)+'</p>'+button('codebase','flow','Import a report'))}
+  }else if(review){
+    try {openMap(true,await readPatch(await bridge(review).patch()))}
+    catch(error){modal('Could not load the patch','<p>'+esc(error.message)+'</p>'+button('changes','folder','Import a patch'))}
+  }else if (link || previous) {
     try {await pair(link||previous,true)} catch (e) {toast(e.message,6000)}
   }
   if (location.hash==='#docs') docs()

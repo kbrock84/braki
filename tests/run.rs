@@ -127,6 +127,44 @@ impl Drop for Place {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn interrupting_an_investigation_stops_its_agent() {
+    use std::time::Duration;
+    let place = Place::new("interrupt-architecture");
+    // No agent installation or Node needed. The shell becomes the sleeping agent.
+    fs::write(
+        place.0.join("bin/codex"),
+        "#!/bin/sh\nif [ \"$1\" = --version ]; then exit 0; fi\necho $$ > agent.pid\nexec /bin/sleep 10\n",
+    )
+    .unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
+        .args(["architecture", ".", "--yes", "--agent", "gpt", "-o", "out.json"])
+        .current_dir(place.work())
+        .env("PATH", place.0.join("bin"))
+        .env("BRAKI_HOME", place.0.join("home"))
+        .spawn()
+        .unwrap();
+    let signal = |flag: &str, pid: u32| {
+        Command::new("/bin/kill").arg(flag).arg(pid.to_string()).stderr(Stdio::null()).status().unwrap().success()
+    };
+    let start = Instant::now();
+    let pid = loop {
+        if let Some(pid) = fs::read_to_string(place.work().join("agent.pid")).ok().and_then(|s| s.trim().parse().ok()) {
+            break pid;
+        }
+        assert!(child.try_wait().unwrap().is_none() && start.elapsed() < Duration::from_secs(5));
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(signal("-INT", child.id()));
+    assert_eq!(child.wait().unwrap().code(), Some(130));
+    let start = Instant::now();
+    while signal("-0", pid) {
+        assert!(start.elapsed() < Duration::from_secs(2), "agent still alive after interrupt");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 fn last_finished(events: &str) -> serde_json::Value {
     let line = events.lines().rfind(|line| line.contains(r#""event":"finished""#)).unwrap();
     serde_json::from_str(line).unwrap()
