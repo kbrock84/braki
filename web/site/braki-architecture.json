@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "title": "How Braki works",
+  "summary": "Braki edits and validates diagrams in the browser. A draft can stay in IndexedDB without a CLI. For live runs the editor sends a saved file’s name and version to a local bridge. The CLI checks the version, asks for approval and dispatches steps to local processes. AI steps cross a separate boundary into the selected agent’s CLI.",
+  "nodes": [
+    {
+      "id": "editor",
+      "type": "client",
+      "name": "Browser editor",
+      "description": "Builds diagrams and runs validation locally. Live execution is optional.",
+      "confidence": "observed",
+      "evidence": [
+        "web/site/app.js:169",
+        "web/site/app.js:898"
+      ],
+      "components": [
+        {
+          "id": "canvas",
+          "type": "module",
+          "name": "Diagram workspace",
+          "description": "Edits source and draws the graph.",
+          "confidence": "observed",
+          "evidence": [
+            "web/site/app.js:169",
+            "web/site/canvas.js:74"
+          ]
+        },
+        {
+          "id": "compiler",
+          "type": "runtime",
+          "name": "Rust compiler",
+          "description": "Checks diagrams in WebAssembly.",
+          "confidence": "observed",
+          "evidence": [
+            "web/site/model.js:69",
+            "src/editor.rs:181"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drafts",
+      "type": "database",
+      "name": "Browser drafts",
+      "description": "Keeps local drafts in IndexedDB.",
+      "confidence": "observed",
+      "evidence": [
+        "web/site/storage.js:45"
+      ]
+    },
+    {
+      "id": "bridge",
+      "type": "api",
+      "name": "Local editor bridge",
+      "description": "Checks versions before a run.",
+      "confidence": "observed",
+      "evidence": [
+        "src/running/editor.rs:79",
+        "src/running/editor.rs:139"
+      ]
+    },
+    {
+      "id": "run",
+      "type": "cli",
+      "name": "Workflow engine",
+      "description": "Prepares a working directory, requests approval and executes the approved plan.",
+      "confidence": "observed",
+      "evidence": [
+        "src/running/mod.rs:76",
+        "src/workflow/runner.rs:154"
+      ],
+      "components": [
+        {
+          "id": "approval",
+          "type": "gateway",
+          "name": "Run approval",
+          "description": "Asks before a browser starts work.",
+          "confidence": "observed",
+          "evidence": [
+            "src/running/mod.rs:133"
+          ]
+        },
+        {
+          "id": "scheduler",
+          "type": "worker",
+          "name": "Step runner",
+          "description": "Dispatches ready steps to workers.",
+          "confidence": "observed",
+          "evidence": [
+            "src/workflow/runner.rs:250"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "type": "external",
+      "name": "Agent CLIs",
+      "description": "Run prompts in local processes.",
+      "confidence": "observed",
+      "evidence": [
+        "src/workflow/agents.rs:106",
+        "src/workflow/agents.rs:166"
+      ]
+    }
+  ],
+  "links": [
+    {
+      "from": "canvas",
+      "to": "compiler",
+      "action": "Validate",
+      "protocol": "WebAssembly",
+      "confidence": "observed",
+      "evidence": [
+        "web/site/app.js:37",
+        "src/editor.rs:181"
+      ]
+    },
+    {
+      "from": "canvas",
+      "to": "drafts",
+      "action": "Autosave",
+      "protocol": "IndexedDB",
+      "confidence": "observed",
+      "evidence": [
+        "web/site/app.js:102",
+        "web/site/storage.js:47"
+      ]
+    },
+    {
+      "from": "canvas",
+      "to": "bridge",
+      "action": "Request run",
+      "protocol": "HTTP POST /run · loopback",
+      "confidence": "observed",
+      "evidence": [
+        "web/site/app.js:615",
+        "web/site/storage.js:79"
+      ]
+    },
+    {
+      "from": "bridge",
+      "to": "approval",
+      "action": "Start CLI",
+      "protocol": "Child process · braki run",
+      "confidence": "observed",
+      "evidence": [
+        "src/running/editor.rs:144",
+        "src/running/mod.rs:133"
+      ]
+    },
+    {
+      "from": "approval",
+      "to": "scheduler",
+      "action": "Approved plan",
+      "protocol": "Rust call",
+      "confidence": "observed",
+      "evidence": [
+        "src/running/mod.rs:183",
+        "src/workflow/runner.rs:154"
+      ]
+    },
+    {
+      "from": "scheduler",
+      "to": "agents",
+      "action": "Send prompt",
+      "protocol": "Child process · stdin or prompt file",
+      "confidence": "observed",
+      "evidence": [
+        "src/workflow/runner.rs:250",
+        "src/workflow/agents.rs:138"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "name": "Save a draft",
+      "steps": [
+        "canvas",
+        "drafts"
+      ]
+    },
+    {
+      "name": "Run an AI step",
+      "steps": [
+        "canvas",
+        "bridge",
+        "approval",
+        "scheduler",
+        "agents"
+      ]
+    },
+    {
+      "name": "Validate a diagram",
+      "steps": [
+        "canvas",
+        "compiler"
+      ]
+    }
+  ],
+  "questions": [
+    "Which provider receives prompts and files? Check the selected agent’s configuration and account before running an AI step.",
+    "Which commands and directories can a workflow access? Review the proposed run and its working copy before approving."
+  ]
+}

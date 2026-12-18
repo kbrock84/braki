@@ -16,6 +16,7 @@ fn literal(text: &Text) -> String {
 
 struct Ranges {
     offsets: Vec<usize>,
+    node_names: Vec<[usize; 2]>,
     literals: HashMap<usize, Value>,
     links: HashMap<usize, Value>,
     title: Option<[usize; 2]>,
@@ -30,14 +31,14 @@ impl Ranges {
             index += ch.len_utf16();
         }
         offsets[text.len()] = index;
-        Self { offsets, literals: HashMap::new(), links: HashMap::new(), title: None }
+        Self { offsets, node_names: Vec::new(), literals: HashMap::new(), links: HashMap::new(), title: None }
     }
 
     fn range(&self, span: Span) -> [usize; 2] {
         [self.offsets[span.start], self.offsets[span.end]]
     }
 
-    fn visit(&mut self, statements: &[Statement]) {
+    fn visit(&mut self, statements: &[Statement], source: &str) {
         for statement in statements {
             if let StatementKind::Diagram { title: Some(t), .. } = &statement.kind {
                 self.title = Some(self.range(t.span));
@@ -45,7 +46,19 @@ impl Ranges {
             let StatementKind::Chain(chain) = &statement.kind else { continue };
             let single = chain.stops.iter().all(|s| s.len() == 1);
             let line = self.range(statement.span);
+            // Only node bindings and references can be renamed together.
+            // Labels, comments, text variables and type names are independent.
+            if let Some(name) = &chain.name {
+                self.node_names.push([line[0], line[0] + name.len()]);
+            }
             for expr in chain.stops.iter().flatten() {
+                if let NodeExpr::Ref(reference) = expr {
+                    let span = reference.span;
+                    if let Some(at) = source[span.start..span.end].find(&reference.name) {
+                        let start = self.offsets[span.start + at];
+                        self.node_names.push([start, start + reference.name.len()]);
+                    }
+                }
                 let NodeExpr::Literal(node) = expr else { continue };
                 let words: Vec<_> = node.looks.iter().map(|w| &w.value).collect();
                 let details: Vec<_> = node.details.iter().map(literal).collect();
@@ -61,7 +74,7 @@ impl Ranges {
                     }),
                 );
                 if let Some(body) = &node.body {
-                    self.visit(body);
+                    self.visit(body, source);
                 }
             }
             for (i, link) in chain.links.iter().enumerate() {
@@ -100,7 +113,7 @@ fn inspect(request: &Value) -> Value {
     let engine = Engine::new(&options);
     let diagram = resolve(entry.clone(), &mut reporter, &engine.vocabulary, engine.open, &HashMap::new());
     let mut ranges = Ranges::new(text);
-    ranges.visit(&parse(&entry, &mut Reporter::default()));
+    ranges.visit(&parse(&entry, &mut Reporter::default()), text);
     let mut nodes = Vec::new();
     for n in diagram.nodes.iter().chain(&diagram.inputs) {
         let file = match n.look.template.as_deref() {
@@ -154,7 +167,7 @@ fn inspect(request: &Value) -> Value {
         })
         .collect();
     json!({
-        "title": diagram.title, "titleRange": ranges.title, "nodes": nodes, "edges": edges,
+        "title": diagram.title, "titleRange": ranges.title, "nodeNames": ranges.node_names, "nodes": nodes, "edges": edges,
         "direction": format!("{:?}", diagram.placing.direction.unwrap_or_default()),
         "svg": svg, "issues": issues, "hasSteps": has_steps,
         "valid": !reporter.failed(), "runnable": has_steps && !reporter.failed() && !plan.failed(),
@@ -207,6 +220,14 @@ mod tests {
         let mut req =
             json!({"source": "child = open(\"./part.braki\")\nchild[Detail]", "files": {"part.braki":"[Inner]"}});
         assert!(inspect(&req)["svg"].as_str().unwrap().contains("Inner"));
+        req["source"] = "sdk = open(\"./part.braki\")[Worker SDK](blue)\n{sdk} > [Next]".into();
+        let linked = inspect(&req);
+        assert_eq!(linked["valid"], true, "{linked}");
+        assert_eq!(linked["nodes"][0]["file"], "part.braki");
+        assert_eq!(linked["edges"][0]["from"], "sdk");
+        assert!(linked["svg"].as_str().unwrap().contains("Inner"));
+        req["source"] = "sdk = open(\"../part.braki\")[Worker SDK]".into();
+        assert_eq!(inspect(&req)["valid"], false);
         req["source"] = "child = open(\"../part.braki\")\nchild[Detail]".into();
         assert_eq!(inspect(&req)["valid"], false);
     }

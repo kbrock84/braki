@@ -1,4 +1,5 @@
-//! Opt-in connection from the web editor. Only flat .braki files are exposed.
+//! Opt-in connection from the web editor. Edit exposes flat .braki files.
+//! Review grants access to a single patch, without a workspace.
 //! A run gets its own process, origin and secret. The editor never receives
 //! the address that can approve the plan, authorize scripts or answer prompts.
 use std::env;
@@ -25,7 +26,7 @@ fn key() -> Result<String, String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn origin() -> Result<String, String> {
+pub(super) fn origin() -> Result<String, String> {
     let Ok(site) = env::var("BRAKI_EDITOR_ORIGIN") else { return Ok("https://braki.dev".into()) };
     if site.strip_prefix("http://127.0.0.1:").and_then(|p| p.parse::<u16>().ok()).is_none() {
         return Err("BRAKI_EDITOR_ORIGIN must be http://127.0.0.1:<port>".into());
@@ -156,28 +157,46 @@ impl Workspace {
     }
 }
 
+enum Access {
+    Edit(Mutex<Workspace>),
+    Review(String),
+    Architecture(Value),
+}
+
+impl Access {
+    fn action(&self, path: &str, data: &Value) -> Result<Value, String> {
+        match self {
+            Self::Edit(workspace) => workspace.lock().unwrap_or_else(|broken| broken.into_inner()).action(path, data),
+            Self::Review(patch) if path == "/diff" => Ok(json!({"patch":patch})),
+            Self::Review(_) => Err("a review link only provides its patch".into()),
+            Self::Architecture(report) if path == "/architecture" => Ok(report.clone()),
+            Self::Architecture(_) => Err("an architecture link only provides its report".into()),
+        }
+    }
+}
+
 struct Session {
     host: String,
     site: String,
     key: String,
-    workspace: Mutex<Workspace>,
+    access: Access,
 }
 
 impl Session {
-    fn respond(&self, mut stream: TcpStream) -> io::Result<()> {
+    fn respond(&self, mut stream: TcpStream) -> io::Result<bool> {
         stream.set_read_timeout(Some(Duration::from_secs(5)))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
         let Received { method, path, headers, body } = receive(&stream)?;
         if headers.get("host") != Some(&self.host) || headers.get("origin") != Some(&self.site) {
-            return stream.write_all(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+            stream.write_all(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")?;
+            return Ok(false);
         }
         let (status, response) = if method == "OPTIONS" {
             ("204 No Content", String::new())
         } else if method != "POST" || !headers.get("x-braki-key").is_some_and(|k| is_same(k, &self.key)) {
             ("403 Forbidden", "{}".to_string())
         } else if let Ok(data) = serde_json::from_slice(&body) {
-            let mut workspace = self.workspace.lock().unwrap_or_else(|broken| broken.into_inner());
-            match workspace.action(&path, &data) {
+            match self.access.action(&path, &data) {
                 Ok(value) => ("200 OK", value.to_string()),
                 Err(e) => ("409 Conflict", json!({"error":e}).to_string()),
             }
@@ -191,7 +210,8 @@ impl Session {
             Access-Control-Max-Age: 300\r\nCache-Control: no-store\r\nContent-Type: application/json\r\n\
             X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n{response}",
             self.site
-        )
+        )?;
+        Ok(status == "200 OK")
     }
 }
 
@@ -200,23 +220,66 @@ pub fn serve(folder: &Path, open: bool) -> Result<ExitCode, String> {
     if !folder.is_dir() {
         return Err("choose a folder for braki edit".into());
     }
+    let shown = super::words::shown_path(&braki::plain_path(&folder));
+    let workspace = Workspace { folder, open, child: None, result: None };
+    listen(Access::Edit(Mutex::new(workspace)), open, &shown)
+}
+
+fn read_patch(input: impl Read) -> Result<String, String> {
+    const MAX_PATCH: u64 = 8 * 1024 * 1024;
+    let mut patch = String::new();
+    input.take(MAX_PATCH + 1).read_to_string(&mut patch).map_err(|e| format!("cannot read UTF-8 patch: {e}"))?;
+    if patch.len() as u64 > MAX_PATCH {
+        return Err("choose a patch up to 8 MiB".into());
+    }
+    if !patch.lines().any(|line| line.starts_with("diff --git ") || line.starts_with("--- ")) {
+        return Err("no changes found. Supply a Git or unified diff".into());
+    }
+    Ok(patch)
+}
+
+pub fn review(input: &str, open: bool) -> Result<ExitCode, String> {
+    let patch = if input == "-" {
+        read_patch(io::stdin().lock())?
+    } else {
+        read_patch(fs::File::open(input).map_err(|e| format!("cannot open patch: {e}"))?)?
+    };
+    listen(Access::Review(patch), open, "")
+}
+
+pub(super) fn architecture(report: Value, open: bool) -> Result<ExitCode, String> {
+    listen(Access::Architecture(report), open, "")
+}
+
+fn listen(access: Access, open: bool, shown: &str) -> Result<ExitCode, String> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-    let session = Arc::new(Session {
-        host: format!("127.0.0.1:{port}"),
-        site: origin()?,
-        key: key()?,
-        workspace: Mutex::new(Workspace { folder: folder.clone(), open, child: None, result: None }),
-    });
-    let address = format!("{}/#connect={port}.{}", session.site, session.key);
-    let shown = super::words::shown_path(&braki::plain_path(&folder));
-    eprintln!("Allowing {} to read and save .braki files in {shown} and request live runs.", session.site);
-    eprintln!("Keep this link private. Paste it into Connect CLI or open it here:\n{address}\nCtrl+C disconnects.");
+    let session = Arc::new(Session { host: format!("127.0.0.1:{port}"), site: origin()?, key: key()?, access });
+    let kind = match session.access {
+        Access::Edit(_) => "connect",
+        Access::Review(_) => "review",
+        Access::Architecture(_) => "architecture",
+    };
+    let snapshot = kind != "connect";
+    let address = format!("{}/#{kind}={port}.{}", session.site, session.key);
+    if snapshot {
+        eprintln!("Allowing {} to read the {kind} snapshot once. Keep this link private:\n{address}", session.site);
+    } else {
+        eprintln!("Allowing {} to read and save .braki files in {shown} and request live runs.", session.site);
+        eprintln!("Keep this link private. Paste it into Connect CLI or open it here:\n{address}\nCtrl+C disconnects.");
+    }
     if open {
         let _ = super::live::show_page(&address, &super::home()?)?;
     }
     let count = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming().flatten() {
+        if snapshot {
+            // A preflight or failed request must not consume the one-time link.
+            if session.respond(stream).unwrap_or(false) {
+                break;
+            }
+            continue;
+        }
         if count.load(Ordering::Relaxed) >= 16 {
             continue;
         }
@@ -233,6 +296,26 @@ pub fn serve(folder: &Path, open: bool) -> Result<ExitCode, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn review_is_a_bounded_patch_without_workspace_access() {
+        let text = "--- old\n+++ new\n@@ -1 +1 @@\n-before\n+after\n";
+        let access = Access::Review(read_patch(text.as_bytes()).unwrap());
+        assert_eq!(access.action("/diff", &json!({})).unwrap()["patch"], text);
+        for path in ["/files", "/save", "/run"] {
+            assert!(access.action(path, &json!({"name":"test.braki"})).is_err());
+        }
+        assert!(read_patch("".as_bytes()).is_err());
+        assert!(read_patch(format!("diff --git a/a b/a\n{}", "X".repeat(8 * 1024 * 1024)).as_bytes()).is_err());
+    }
+    #[test]
+    fn architecture_links_only_allow_reading_the_report() {
+        let report = json!({"version":1,"title":"Example"});
+        let access = Access::Architecture(report.clone());
+        assert_eq!(access.action("/architecture", &json!({})).unwrap(), report);
+        for path in ["/files", "/save", "/run", "/diff"] {
+            assert!(access.action(path, &json!({})).is_err());
+        }
+    }
     #[test]
     fn only_diagram_basenames() {
         for name in [

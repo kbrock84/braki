@@ -1,4 +1,4 @@
-import { replace, visual } from './model.js'
+import { artwork, replace, visual } from './model.js'
 import { esc,icon } from './ui.js'
 
 // These are the language's named colors. "Auto" inherits the block type.
@@ -11,6 +11,28 @@ export function colorOf(node) {
   const value=node.source.looks.findLast(visual(isColor))
   if (!value) return null
   return palette[value]|| (value.length===4?'#'+[...value.slice(1)].map(c=>c+c).join(''):value).toLowerCase()
+}
+
+// Named colors follow the current theme in both SVG and the live editor.
+// Custom hex colors are literal, including values that match a palette entry.
+const paint=word=>'var(--task'+word[0].toUpperCase()+word.slice(1)+')'
+export function accentOf(node) {
+  const value=node.source.looks.findLast(visual(isColor))
+  return Object.hasOwn(palette,value)?paint(value):colorOf(node)
+}
+const types={
+  input:'orange',io:'orange',queue:'orange',worker:'orange',file:'orange',doc:'orange',
+  prompt:'purple',ai:'purple',claude:'purple',gpt:'purple',grok:'purple',client:'purple',app:'purple',
+  ask:'yellow',if:'yellow',note:'yellow',timer:'yellow',wait:'yellow',
+  db:'blue',database:'blue',run:'blue',terminal:'blue',cli:'blue',test:'blue',script:'blue',
+  end:'green',deploy:'green',ok:'green',start:'green',runtime:'green',
+  group:'teal',api:'teal',service:'teal',gateway:'teal',server:'teal',
+  err:'red',error:'red',chat:'pink',external:'pink',email:'pink',module:'gray'
+}
+export const typeColor=type=>paint(Object.hasOwn(types,type)?types[type]:'cyan')
+export function taskColor(node,data){
+  if(!node)return 'var(--wire)'
+  return accentOf(node)||typeColor(data?.architecture?.nodes?.[node.id]?.type||artwork(node))
 }
 
 // Edit only the final look list. Quoted commands and labels can contain
@@ -28,22 +50,33 @@ export function restyle(text,node,value,matches) {
 }
 
 const swatches={auto:null,...palette}
+// The native color picker needs the resolved value of a named CSS color.
+export function resolvedColor(paint,fallback){
+  if(paint?.startsWith('#'))return paint
+  const name=paint?.match(/^var\((--\w+)\)$/)?.[1]
+  if(name&&globalThis.getComputedStyle){
+    const hex=getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    if(/^#[\da-f]{6}$/i.test(hex))return hex
+  }
+  return fallback
+}
 function selection(n) {
   const active=colorOf(n)
-  const word=Object.keys(swatches).find(k=>swatches[k]===active)||'Custom'
-  return {active,word,hex:active||n.color||palette.gray}
+  const name=n.source.looks.findLast(visual(isColor))
+  const word=active?(Object.hasOwn(palette,name)?name:'Custom'):'auto'
+  return {active,word,hex:resolvedColor(taskColor(n),active||n.color||palette.gray)}
 }
 
 // Draw the extra palette from the file itself, so agent-authored colors and
 // colors used inside a collapsed sub-diagram are immediately reusable.
 export function colorPanel(n,nodes) {
-  const {active,word,hex}=selection(n)
+  const {active,word:selected,hex}=selection(n)
   const shared=new Set(nodes.filter(other=>other.id!==n.id).map(colorOf))
   for (const color of Object.values(swatches)) shared.delete(color)
   return `<div class="colorPanel">
-    <div class="colorTitle"><b>Block color</b><small>${esc(word)}</small></div>
+    <div class="colorTitle"><b>Block color</b><small>${esc(selected)}</small></div>
     <div class="swatches">${Object.entries(swatches).map(([word,value])=>
-      `<button type="button" class="swatch" aria-label="${word==='auto'?'Reset color':word}" aria-pressed="${active===value}" title="${word==='auto'?'Use type default':word+' · '+value}" data-color="${value?word:''}" style="--swatch:${value||'var(--bg)'}">${value?icon('check',14):''}</button>`
+      `<button type="button" class="swatch" aria-label="${word==='auto'?'Reset color':word}" aria-pressed="${selected===word}" title="${word==='auto'?'Use type default':word+' · '+resolvedColor(paint(word),value)}" data-color="${value?word:''}" style="--swatch:${value?paint(word):'var(--bg)'}">${value?icon('check',14):''}</button>`
     ).join('')}</div>
     <div class="custom"><input aria-label="Custom block color" type="color" value="${hex}">
       <input type="text" aria-label="Hex color" maxlength="7" value="${hex}" spellcheck="false" placeholder="#64748b">

@@ -114,6 +114,12 @@ backend = group[Backend](blue) {
 {web} > {backend}
 ```
 
+A named group defines an inline sub-diagram. Inside and outside the group, use the same name in braces. Here `{backend}` addresses the whole group and `{api}` addresses the nested block. Keep internal arrows with their group and put connections between groups in the enclosing scope.
+
+For a sub-diagram in a separate file, write `worker_sdk = open("./sdk.braki")[Worker SDK]`. This creates one named card. Connect to it with `{worker_sdk}`. The child is a drawing and its steps do not run with the parent. For several instances use the reusable type form under **Text and files**.
+
+When generating diagrams, choose stable, descriptive names such as `workflow_sdk` and `task_poller`. Prefer a responsibility to a position or ordinal. Keep names unique across the diagram and reuse them when editing. Keep the editor's `// @studio` and `// @position` comments intact. They preserve notes, traces, expansion, positions and routing while the CLI reads the diagram itself from the statements.
+
 ## Position
 
 Left alone, nodes follow the arrows and line up with what they connect to. A `note` goes beside the one thing it is about. To decide yourself, list nodes inside a `row`, `column` or `grid`:
