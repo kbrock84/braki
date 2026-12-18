@@ -2,6 +2,8 @@
   --header:48px;--side:210px;--accent:#415ddc;--highlight:#344fcd;--chosen:#e9efff;
   --board:#f6f8fc;--wire:#8491ab;--ink:#1a263e;--line:#cbd4e4;--dot:#d4dceb;
 }
+/* Reveal connection detail on demand in dense architecture overviews. */
+.wire:not(:hover,.selected) .detail {display:none}
 .architectureDialog {width:min(568px,94vw);overflow-wrap:anywhere}
 .architectureDialog h2 {display:flex;align-items:center;gap:8px;margin:20px 0 8px;font-size:15px}
 .architectureDialog p,.architectureDialog li {font-size:14px;line-height:1.55}
@@ -62,7 +64,7 @@
   .diffLines {font-size:12px}
 }
 /* In a map, fine grid lines and full-strength outlines compete with imports. */
-:root[data-style] #board.mapping {
+:root[data-style] #board.mapping #grid {
   background-image:radial-gradient(circle,color-mix(in srgb,var(--dot) 68%,transparent) .85px,transparent 1px);
 }
 :root[data-style=terminal] #board.mapping::after {display:none}
@@ -79,6 +81,20 @@
 #board.mapping #context button {font-size:12px}
 @container (max-width:740px) {
   #board.mapping #trail {max-height:72px;overflow:auto}
+}
+#expansion {display:flex;gap:5px}
+#expansion:empty {display:none}
+.linkedPreview {position:absolute;inset:0;pointer-events:none}
+.frameHeader .grip {min-width:0}
+.frameHeader .grip span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container (max-width:810px) {
+  .topleft button.bar {font-size:0;gap:0;padding:0 8px}
+  .topleft {gap:5px}
+}
+@container (max-width:510px) {
+  .topleft {max-width:calc(100% - 20px);overflow-x:auto}
+  .topleft>* {flex-shrink:0}
+  #board #zoom {top:auto;bottom:60px;right:10px}
 }
 :root[data-style=studio][data-theme=dark] {
   --board:#10141e;--dot:#293044;--bg:#171d29;--soft:#222a3a;--card:#202938;

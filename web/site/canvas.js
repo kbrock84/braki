@@ -2,10 +2,11 @@ import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.
 import { $, $$, esc, toast, button, icon } from './ui.js'
 import { pixels } from './art.js'
 import { named, revealOffset } from './model.js'
+import { slots } from './routing.js'
 import { scene, extent, nearestAnchor, studio } from './studio.js'
 import { impact } from './codebase.js'
-import { colorOf } from './color.js'
-import { size, reviewBadge, artworkFile, block, minimap, wires } from './drawing.js'
+import { taskColor } from './color.js'
+import { size, linkedPreview, reviewBadge, artworkFile, block, minimap, miniWindow, wire, wires } from './drawing.js'
 
 const board=$('#board')
 const point = (x,y) => ({x,y})
@@ -22,16 +23,23 @@ export function canvas(actions) {
   }
   const inside = p => point((p.x-x)/scale,(p.y-y)/scale)
   const center = () => point(board.clientWidth/2,board.clientHeight/2)
-  const world = $('#world')
+  const world=$('#world'),grid=$('#grid'),map=$('#map'),scaleText=$('#scale')
+  let miniBounds,windowRect,lastScale
   function transform() {
-    world.style.transform=`translate(${x}px,${y}px) scale(${scale})`
-    board.style.backgroundPosition=`${x}px ${y}px`
+    // Only the viewport changes while panning. Keep the map and grid layers.
+    const width=board.clientWidth,height=board.clientHeight
+    world.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`
     const step=20*scale*(scale<0.55?2:1)
-    board.style.backgroundSize=`${step}px ${step}px`
-    $('#scale').textContent=Math.round(scale*100)+'%'
-    $('#map').innerHTML=minimap(graph,points,extent(points),{
-      ...inside(point(0,0)),w:board.clientWidth/scale,h:board.clientHeight/scale
-    })
+    if(lastScale!==scale){
+      grid.style.backgroundSize=`${step}px ${step}px`
+      scaleText.textContent=Math.round(scale*100)+'%'
+      lastScale=scale
+    }
+    grid.style.transform=`translate3d(${(x+64)%step}px,${(y+64)%step}px,0)`
+    if(windowRect){
+      const rect=miniWindow(miniBounds,{...inside(point(0,0)),w:width/scale,h:height/scale})
+      for(const [key,value] of Object.entries(rect))windowRect.setAttribute(key,value)
+    }
   }
   function focus(p) {
     x=Math.round(center().x-p.x*scale)
@@ -43,8 +51,9 @@ export function canvas(actions) {
     if (!graph || !board.clientWidth) return
     const b=mapBounds(graph,points)
     const extra=graph.columns?.length?55:0
-    scale=Math.min(1,(board.clientWidth-55)/b.w,Math.max(100,board.clientHeight-155-extra)/b.h)
-    focus(point(b.x+b.w/2,b.y+b.h/2+7-extra/(2*scale)))
+    const top=98+extra,bottom=78
+    scale=Math.min(1,Math.max(80,board.clientWidth-55)/b.w,Math.max(100,board.clientHeight-top-bottom)/b.h)
+    focus(point(b.x+b.w/2,b.y+b.h/2+(bottom-top)/(2*scale)))
   }
   function zoom(value,at=center()) {
     autoFit=false
@@ -77,8 +86,13 @@ export function canvas(actions) {
     const focused=!scope&&review.affected.size>0&&actions.focusChanges()
     const include=focused?new Set([...review.affected.keys(),...review.counts.keys()]):null
     const trace=actions.trace(data)
-    const measure=n=>fileNode(n,data)?fileSize:size(n,data)
-    graph=scene(model,scope,source,{data,size:measure,trace,include})
+    const measure=(n,inside)=>fileNode(n,data)?fileSize:size(n,data,inside)
+    const previews=new Map()
+    function embed(n){
+      if(!previews.has(n.file))previews.set(n.file,linkedPreview(actions.embedded(n.file),getComputedStyle(board)))
+      return previews.get(n.file)
+    }
+    graph=scene(model,scope,source,{data,size:measure,trace,include,embed})
     graph.impact=review
     graph.focused=focused
     if(review.affected.size&&!trace){
@@ -97,7 +111,7 @@ export function canvas(actions) {
     direction=model.direction
     const style=n=>{
       const p=points[n.id]
-      return 'left:'+p.x+'px;top:'+p.y+'px;width:'+p.w+'px;height:'+p.h+'px;--tone:'+(colorOf(n)||'var(--accent)')
+      return 'left:'+p.x+'px;top:'+p.y+'px;width:'+p.w+'px;height:'+p.h+'px;--tone:'+taskColor(n,data)
     }
     const badge=n=>{
       if(fileNode(n,data))return ''
@@ -108,9 +122,9 @@ export function canvas(actions) {
     $('#frames').innerHTML=graph.frames.map(n=>`<div class="frame" data-id="${esc(n.id)}" style="${style(n)}">
       <div class="frameHeader">${toggle(n,true)}
         <button class="grip" title="Drag to move · Double-click to open"><span>${esc(n.text)}</span> <small>${n.count}</small></button>
-        <button data-inside="${esc(n.id)}" title="Add inside ${esc(n.text)}">${icon('plus',15)}</button>
+        ${n.file?`<small>Linked</small>`:`<button data-inside="${esc(n.id)}" title="Add inside ${esc(n.text)}">${icon('plus',15)}</button>`}
         <button data-open="${esc(n.id)}" title="Open sub-diagram">${icon('open',15)}</button>
-      </div>${badge(n)}</div>`).join('')
+      </div>${n.preview?`<svg class="linkedPreview" width="${n.preview.w}" height="${n.preview.h}">${n.preview.content}</svg>`:''}${badge(n)}</div>`).join('')
     if(graph.columns?.length)$('#frames').insertAdjacentHTML('beforeend',
       '<svg class="columns" width="1" height="1" overflow="visible">'+graph.columns.map(headingSVG).join('')+'</svg>')
     $('#cards').innerHTML=graph.nodes.map(n=>{
@@ -119,7 +133,7 @@ export function canvas(actions) {
         <button class="face" aria-label="${esc(n.text)}" title="${esc(n.text)}${n.kind==='group'||n.file?' · Double-click to open':''}">
           <svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(n,graph)}</svg>
         </button>
-        ${n.kind==='group'&&named(n)?toggle(n,false):''}${badge(n)}
+        ${graph.expandable.includes(n.id)?toggle(n,false):''}${badge(n)}
         <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
       </div>`
     }).join('')
@@ -127,13 +141,16 @@ export function canvas(actions) {
     $('#empty').hidden=!!(graph.nodes.length+graph.frames.length)
     $('#empty').innerHTML= model.valid ? `<img src="${pixels()?'bot':'mark'}.svg" width="52" alt=""><h2>What happens first?</h2>${button('browse','plus','Add a block','border')}`
       : `<h2>Check the diagram source</h2>${button('code','code','Open code','border')}`
-    if (reset) fit()
+    miniBounds=extent(points)
+    map.innerHTML=minimap(graph,points,miniBounds)
+    windowRect=map.querySelector('#miniWindow')
+    if (reset || (reset===undefined&&autoFit)) fit()
     else transform()
   }
   const atId = el => el?.closest('.card,.frame')?.dataset.id
   function dropPoint(p,el){
     const frame=el?.closest('.frame')
-    if(!frame)return p
+    if(!frame||graph.byId.get(frame.dataset.id)?.file)return p
     const id=frame.dataset.id,r=points[id]
     return {x:p.x-r.x-22,y:p.y-r.y-50,group:id}
   }
@@ -156,6 +173,18 @@ export function canvas(actions) {
     e.preventDefault()
     zoom(scale*Math.exp(-e.deltaY*0.0016),screen(e))
   }
+  let frame=0,pending
+  function stopFrame(){
+    if(frame)cancelAnimationFrame(frame)
+    frame=0
+    pending=null
+  }
+  function paintMove(){
+    frame=0
+    const event=pending
+    pending=null
+    if(event)movePointer(event)
+  }
   board.onpointerdown=e=>{
     if (e.target.closest('.bar,#map,#empty,#problems,#trail,[data-toggle],[data-inside],[data-open]') || !graph || e.button===2) return
     const start=screen(e), id=atId(e.target)
@@ -166,6 +195,8 @@ export function canvas(actions) {
     touches.set(e.pointerId,start)
     board.setPointerCapture(e.pointerId)
     if (touches.size===2) {
+      stopFrame()
+      if(gesture?.drag&&(gesture.move||gesture.linking||gesture.end))actions.refresh()
       gesture={pinch:distance(...touches.values()),scale}
       return
     }
@@ -182,6 +213,13 @@ export function canvas(actions) {
   }
   board.onpointermove=e=>{
     if (!gesture || !touches.has(e.pointerId)) return
+    // One paint per frame even on high-frequency pointer devices.
+    if(gesture.pinch!=null)touches.set(e.pointerId,screen(e))
+    pending=e
+    if(!frame)frame=requestAnimationFrame(paintMove)
+  }
+  function movePointer(e){
+    if(!gesture||!touches.has(e.pointerId))return
     const p=screen(e), g=gesture
     touches.set(e.pointerId,p)
     if ('pinch' in g) {
@@ -200,21 +238,46 @@ export function canvas(actions) {
       $('#handles').style.pointerEvents='none'
       handle.style.pointerEvents='none'
       const target=dockTarget(e)
-      for(const c of $$('#cards .card'))c.classList.toggle('docking',c.dataset.id===target)
+      if(g.dock?.dataset.id!==target){
+        g.dock?.classList.remove('docking')
+        g.dock=target&&$('#cards [data-id="'+CSS.escape(target)+'"]')
+        g.dock?.classList.add('docking')
+      }
     }else if (g.linking && g.id && !g.pan) {
       const a=inside(g.start), b=inside(p)
-      renderEdges()
-      $('#wires').insertAdjacentHTML('beforeend',`<path d="M${a.x} ${a.y} L${b.x} ${b.y}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>`)
+      if(!g.preview){
+        $('#wires').insertAdjacentHTML('beforeend','<path stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"/>')
+        g.preview=$('#wires').lastElementChild
+      }
+      g.preview.setAttribute('d',`M${a.x} ${a.y} L${b.x} ${b.y}`)
     } else if (g.move) {
       if (!named(graph.byId.get(g.id))) return
       autoFit=false
-      const snap=v=>Math.round(v/5)*5
-      g.delta=point(snap(dx/scale),snap(dy/scale))
-      for(const {key,origin,child} of g.moving){
-        const pos=points[key]={...origin,x:origin.x+g.delta.x,y:origin.y+g.delta.y}
-        child.style.left=pos.x+'px';child.style.top=pos.y+'px'
+      g.delta=point(dx/scale,dy/scale)
+      if(!g.affected){
+        g.routing={slots:slots(graph,points,direction)}
+        const ids=new Set(g.moving.map(m=>m.key))
+        const elements=new Map($$('#wires .wire').map(el=>[Number(el.dataset.edge),el]))
+        g.affected=graph.edges.filter(e=>ids.has(e.a)||ids.has(e.b))
+          .map(e=>({edge:e,el:elements.get(e.index),internal:ids.has(e.a)&&ids.has(e.b)}))
+        handles(null)
       }
-      renderEdges()
+      const translation=`translate(${g.delta.x}px,${g.delta.y}px)`
+      for(const {key,origin,child} of g.moving){
+        points[key]={...origin,x:origin.x+g.delta.x,y:origin.y+g.delta.y}
+        child.style.transform=translation
+      }
+      // Interior wires ride with the frame. Only its boundary links change
+      // shape until the drop recomputes all obstacle detours.
+      for(const w of g.affected){
+        if(w.internal)w.el.style.transform=translation
+        else{
+          w.el.insertAdjacentHTML('afterend',wire(w.edge,points,graph,direction,g.routing))
+          const old=w.el
+          w.el=old.nextElementSibling
+          old.remove()
+        }
+      }
     } else {
       autoFit=false
       x=g.x+dx;y=g.y+dy
@@ -222,6 +285,7 @@ export function canvas(actions) {
     }
   }
   board.onpointercancel=()=>{
+    stopFrame()
     touches.clear()
     if (gesture?.move||gesture?.linking) actions.refresh()
     if(gesture?.end){
@@ -231,6 +295,9 @@ export function canvas(actions) {
     gesture=null
   }
   board.onpointerup=e=>{
+    const flush=pending||gesture?.drag
+    stopFrame()
+    if(flush)movePointer(e)
     touches.delete(e.pointerId)
     const g=gesture
     gesture=null
@@ -243,7 +310,7 @@ export function canvas(actions) {
       return
     }
     if (g.linking && g.id) {
-      renderEdges()
+      g.preview?.remove()
       const target=atId(document.elementFromPoint(e.clientX,e.clientY))
       const a=first || g.id
       if (target && target!==a) {
@@ -256,7 +323,10 @@ export function canvas(actions) {
     } else if (g.drag && g.move) {
       if (points[g.id]===g.origin) return toast('Give this block a name in Code to position it.')
       const local=graph.local[g.id]
-      actions.position({...graph.local,[g.id]:point(local.x+g.delta.x,local.y+g.delta.y)})
+      const snap=value=>Math.round(value/5)*5
+      const dx=snap(g.delta.x),dy=snap(g.delta.y)
+      if(!dx&&!dy)return actions.refresh()
+      actions.position({...graph.local,[g.id]:point(local.x+dx,local.y+dy)})
     } else if (!g.drag) {
       if (g.id) actions.select(g.id,{pointer:true})
       else if (g.edge!==undefined) actions.edge(+g.edge)
@@ -297,7 +367,6 @@ export function canvas(actions) {
     if (e.code==='Space' && e.target.matches('body,#board')) {e.preventDefault();space=true}
   })
   window.addEventListener('keyup',e=>{if(e.code==='Space') space=false})
-  const map=$('#map')
   map.onclick=e=>{
     autoFit=false
     const r=map.getBoundingClientRect(), b=extent(points), k=Math.min(118/b.w,73/b.h)

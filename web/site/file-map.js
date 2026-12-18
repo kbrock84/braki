@@ -1,5 +1,5 @@
 import { esc } from './ui.js'
-import { colorOf } from './color.js'
+import { accentOf } from './color.js'
 import { themeName, shaped } from './themes.js'
 import { extent } from './studio.js'
 import { impactLabel, impactDistance } from './codebase.js'
@@ -20,7 +20,7 @@ export function fileCard(n,g){
   const {id}=n,info=g.impact?.affected.get(id)
   const {incoming,outgoing}=g.degrees?.get(id)||{incoming:0,outgoing:0}
   const status=info?.status,active=g.pivot===id
-  const accent=colorOf(n)||tone(g,id)
+  const accent=accentOf(n)||tone(g,id)
   const mono=themeName()==='terminal'
   const name=n.text,ext=name.includes('.')?name.split('.').pop().toUpperCase():''
   const note=typeof g.data.notes?.[id]==='string'?g.data.notes[id]:''

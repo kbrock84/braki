@@ -7,10 +7,10 @@ import { inspectNode, inspectEdge } from './inspect.js'
 import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage.js'
 import { docs, keys } from './docs.js'
 import { themes, themeName, isShape, isDark } from './themes.js'
-import { restyle, isColor } from './color.js'
+import { restyle, isColor, taskColor } from './color.js'
 
 import { size } from './drawing.js'
-import { studio, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
+import { studio, setExpansion, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
 import { importMap, findNode, guide, relations, bundle } from './review.js'
 import { highlight } from './highlight.js'
 import { attachPatch, openDiff } from './diff.js'
@@ -27,7 +27,10 @@ compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', disk=[], file, model, scope=null, selected, edge, code=false
 let allLinks=false,focusFile=null
 let focusChanges=true,trace=null,placement, saveTimer, lastInput=0, polling=false, running=false, online=false
-const board=canvas({select,fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
+const board=canvas({select,embedded:name=>{
+    const files=sourceMap(file)
+    return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
+  },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
   refresh:()=>render(),position:points=>change(position(file.source,model.nodes,points))})
 const files=()=>[...browser.files,...disk]
 const workspace=()=>file.disk ? disk : browser.files
@@ -51,7 +54,11 @@ function theme(dark,save=true) {
   }
   // The live canvas uses CSS colors. Only the standalone Braki SVG needs
   // recompiling, so a mode change leaves selection, edits and zoom intact.
-  if (file && model) model.svg=inspect(file.source).svg
+  if (file && model) {
+    model.svg=inspect(file.source).svg
+    // Embedded SVG images have their own color environment.
+    if(board.graph.frames.some(n=>n.preview))board.draw(model,scope,file.source)
+  }
 }
 document.documentElement.dataset.style=Object.hasOwn(themes,recall('style'))?recall('style'):'studio'
 document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
@@ -60,13 +67,13 @@ systemMode.addEventListener('change',event=>{if (!preference) theme(event.matche
 function geometry(kind) {
   document.documentElement.dataset.geometry=kind
   remember('geometry',kind)
-  if(model.valid) board.draw(model,scope,file.source,false)
+  if(model.valid) board.draw(model,scope,file.source)
 }
 function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
   library()
-  if(model.valid) board.draw(model,scope,file.source,false)
+  if(model.valid) board.draw(model,scope,file.source)
 }
 function appearance(el) {
   const current=themeName()
@@ -309,7 +316,8 @@ function select(id,{focus=false,pointer=false}={}) {
     selected=byId(model,node.id)
     $$('.card,.frame').find(el=>el.dataset.id===id)?.classList.add('selected')
     return selected
-  },board.graph.data.architecture?.nodes?.[id])
+  },board.graph.data.architecture?.nodes?.[id],
+    board.graph.expandable.includes(id)&&!board.graph.pivot?board.graph.frames.some(n=>n.id===id):undefined)
   evidence(board.graph.data.architecture?.nodes?.[id])
   relations(board.graph,model,selected,applyPanel)
   if (focus) inspector.querySelector('[name=label]').select()
@@ -327,7 +335,8 @@ function selectEdge(index,individual=false) {
     return bundle(board.graph,model,shown.indices)
   }
   const key=edgeKeys(model)[index]
-  inspectEdge(edge,model,applyPanel,key,board.graph.data.wires[key])
+  const source=board.graph.byId.get(shown?.a||edge.from)
+  inspectEdge(edge,model,applyPanel,key,board.graph.data.wires[key],taskColor(source,board.graph.data))
   evidence(board.graph.data.architecture?.links?.[key])
   if(!individual&&!board.graph.pivot&&shown?.a===edge.from&&shown.b===edge.to)board.handles(index)
   const story=traceOf(board.graph.data)
@@ -403,7 +412,7 @@ function addBlock(kind,point) {
   if (Number.isFinite(point?.x)) {
     const n=byId(inspect(next),result.id)
     if(!n)return toast('Could not add that block here.')
-    const update={...board.graph.local,[result.id]:freePosition(board.graph,group,point,size(n,architecturePalette?studio(next):null))}
+    const update={...board.graph.local,[result.id]:freePosition(board.graph,group,point,size(n,architecturePalette?studio(next):null,group!==scope))}
     next=position(next,[...model.nodes,{id:result.id}],update)
   }
   if (!inspect(next).valid) return toast('Check the diagram source before adding this block.')
@@ -670,13 +679,14 @@ function editStudio(edit,reset=false){
   try {change(annotate(file.source,edit),reset)}
   catch(error){toast(error.message,6000)}
 }
+function expandInView(ids,expanded){
+  if(!ids.length||!model.valid)return
+  focusFile=null
+  editStudio(d=>setExpansion(d,ids,expanded),true)
+}
 function toggleFrame(id){
-  const node=byId(model,id)
-  if(node?.kind!=='group')return
-  editStudio(d=>{
-    if(d.open.includes(id))d.open=d.open.filter(k=>k!==id)
-    else d.open.push(id)
-  },true)
+  const g=board.graph
+  if(g.expandable.includes(id))expandInView([id],!g.frames.some(n=>n.id===id))
 }
 function service(){
   if(!model.valid)return toggleCode(true)
@@ -732,6 +742,15 @@ function context(){
   const mode=g.data.map&&!active&&(g.dense||g.pivot)?
     (g.pivot||allLinks?button('overview','grid','Overview','bar'):'')+
     (!allLinks?button('allLinks','connect','All links · '+g.linkCount,'bar'):''):''
+  const groups=g.pivot?[]:g.expandable
+  $('#expansion').innerHTML=(groups.length>g.frames.length?
+    button('expandAll','plus','Expand all','bar'):'')+
+    (g.frames.length?button('collapseAll','minus','Collapse all','bar'):'')
+  for(const b of $('#expansion').children){
+    const action=b.dataset.action==='expandAll'?'Expand':'Collapse'
+    b.title=action+' all sub-diagrams at this level'
+    b.setAttribute('aria-label',b.textContent)
+  }
   let brief=''
   if(g.data.architecture){
     brief=button('summary','flow','Architecture overview','bar')
@@ -796,6 +815,9 @@ function traceEdge(){
 }
 
 const actions={
+  expandHere:()=>toggleFrame(selected.id),
+  expandAll:()=>expandInView(board.graph.expandable,true),
+  collapseAll:()=>expandInView(board.graph.expandable,false),
   overview:()=>mapMode(false),allLinks:()=>mapMode(true),
   filterChanges:()=>{focusChanges=!focusChanges;deselect();render(true)},
   service,trace:traces,traceEdge,clearTrace:()=>showTrace(null),

@@ -1,6 +1,6 @@
 import { esc } from './ui.js'
 import { artwork, subtitle, visual } from './model.js'
-import { colorOf } from './color.js'
+import { colorOf, taskColor, typeColor } from './color.js'
 import { glass, clips } from './glass.js'
 
 export const themes = {
@@ -31,24 +31,18 @@ const drawings = {
   api:'m12 2 9 5v10l-9 5-9-5V7zm0 0v10m0 0 9 5m-9-5-9 5',
 }
 const alias={claude:'prompt',gpt:'prompt',grok:'prompt',if:'ask',ok:'end',io:'input',terminal:'run'}
-const hues={input:'Amber',queue:'Amber',prompt:'Violet',app:'Violet',run:'Blue',api:'Blue',
-  ask:'Gold',note:'Gold',group:'Teal',db:'Teal',deploy:'Green',end:'Green',worker:'Green',chat:'Pink'}
-const color = type => ['neon','glass'].includes(themeName()) ?
-  `var(--glow${hues[alias[type]||type]||'Cyan'})` : 'var(--highlight)'
-
 function tube(d,ink,width) {
   if (themeName()==='glass') return glass(d,ink,width)
   const path=(line,opacity,blur=0)=>`<path d="${d}" fill="none" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="${line}" opacity="${opacity}" ${blur?`filter="blur(${blur}px)"`:''}/>`
   return (themeName()==='neon'?path(width*3.2,.48,2)+path(width*1.8,.25):'')+path(width,1)
 }
-export function symbol(type,size,vector) {
+export function symbol(type,size,vector,ink=typeColor(type)) {
   const d=drawings[alias[type]||type]||vector||drawings.node
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="-4 -4 32 32" aria-hidden="true">${tube(d,color(type),1.65)}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="-4 -4 32 32" aria-hidden="true">${tube(d,ink,1.65)}</svg>`
 }
 const truncate = (s,max) => esc([...s].length>max?[...s].slice(0,max-1).join('')+'…':s)
 export function technicalCard(n,art) {
-  const ink=colorOf(n)||color(artwork(n)), style=themeName()
-  if (colorOf(n)) art=art.replaceAll(color(artwork(n)),ink)
+  const ink=taskColor(n),style=themeName()
   const neon=style==='neon'||style==='glass', terminal=style==='terminal'
   const border=neon?'M17 1H209Q224 1 224 16V65Q224 80 209 80H17Q2 80 2 65V16Q2 1 17 1Z':
     terminal?'M1 1H224V80H1Z':'M1 1H211L225 15V81H1Z'
@@ -78,7 +72,7 @@ export function shape(n) {
     err:'octagon',chat:'bubble',screen:'window',browser:'window'})[n.kind] || 'box'
 }
 
-export function flowCard(n) {
+export function flowCard(n,art,ink=taskColor(n)) {
   const d={
     diamond:'M113 1 224 41 113 81 2 41Z',
     hexagon:'M25 2H201L224 41 201 80H25L2 41Z',
@@ -96,18 +90,22 @@ export function flowCard(n) {
     window:'M2 2H224V80H2ZM2 18H224M11 10h1M19 10h1M27 10h1',
     bubble:'M16 2H210Q224 2 224 16V55Q224 69 210 69H62L40 81V69H16Q2 69 2 55V16Q2 2 16 2Z'
   }
-  const kind=shape(n), ink=colorOf(n)||(technical()?color(artwork(n)):n.color)||'#3281d3'
+  const kind=shape(n)
   const style=themeName(), path=d[kind], pixel=style==='pixel'
-  const max=kind==='circle'?9:kind==='diamond'||kind==='triangle'?17:21
+  const narrow=['circle','diamond','triangle'].includes(kind)
+  const max=kind==='circle'?8:narrow?16:21
   const label=n.text||'Untitled'
-  const baseline={cylinder:54,window:55,page:41,bubble:41,triangle:61}[kind]||46
+  const baseline={diamond:50,cylinder:65,window:64,page:51,bubble:54,triangle:65,circle:56}[kind]||58
+  const iconSize=narrow?22:29
+  const iconY={diamond:17,triangle:23,circle:15,cylinder:24,window:21,page:6,bubble:9}[kind]||11
   const outline=style==='glass'?glass(path,ink,4.6,true):tube(path,ink,pixel?2.6:2)
   const font=['pixel','blueprint','terminal'].includes(style)?'Consolas, monospace':'Segoe UI, sans-serif'
   return `${pixel?`<path transform="translate(3 3)" fill="var(--shadow)" d="${path}"/>`:''}
     <path d="${path}" fill="var(--card)"/>
     <path d="${path}" fill="${ink}" fill-opacity="${technical()?.05:.13}"/>
     ${outline}
-    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${label.length>15||kind==='circle'?14:16}" font-family="${font}" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`
+    <g class="flowIcon" transform="translate(${113-iconSize/2} ${iconY}) scale(${iconSize/24})">${art||symbol(artwork(n),24,undefined,ink)}</g>
+    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${narrow?13:label.length>15?14:16}" font-family="${font}" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`
 }
 
 // Insets keep incoming and outgoing arrowheads on sloped boundaries.

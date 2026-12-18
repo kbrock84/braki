@@ -3,7 +3,7 @@ import { annotate, anchor, hex, sides, wireStyle } from './studio.js'
 import { $, button, close, esc, icon } from './ui.js'
 import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from './model.js'
 import { sprite } from './art.js'
-import { bindColor, colorPanel, isColor } from './color.js'
+import { bindColor, colorPanel, isColor, resolvedColor } from './color.js'
 import { shapes, isShape } from './themes.js'
 
 const panel=$('#inspector')
@@ -11,7 +11,7 @@ const field=(caption,name,value,extra='')=>`<label>${caption}<input name="${name
 const select=(caption,name,choices,current)=>`<label>${caption}<select name="${name}">${choices.map(k=>`<option value="${esc(k)}" ${k===current?'selected':''}>${esc(title(k))}</option>`).join('')}</select></label>`
 const end=`<p class="formError" role="alert"></p><footer>${button('remove','trash','Delete','danger')}<button type="submit" class="primary">Apply</button></footer>`
 const workLabels={run:'Command',input:'Default value',ask:'Question details'}
-export function inspectNode(n,model,types,commit,setColor,info) {
+export function inspectNode(n,model,types,commit,setColor,info,expanded) {
   const system=roleOf(info)
   const {source:s,kind,id}=n
   const group=kind==='group'
@@ -24,11 +24,12 @@ export function inspectNode(n,model,types,commit,setColor,info) {
   const looks=s.looks.filter((w,i)=>!styled(w,i,s.looks)).join(' ').replace(/\bcan edit\b/,'').trim()
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${sprite(n.file?'group':kind)}<h2>${esc(title(n.file?'group':kind))}</h2>${close}</div>
+    ${expanded!==undefined?button('expandHere',expanded?'minus':'plus',expanded?'Collapse in view':'Expand in view','border wide'):''}
+    ${group||n.file?button('open','layers','Open sub-diagram','border wide'):''}
     <div class="ref">${named(n)?`{${id}}`:'Unnamed block'}</div>
     ${colorPanel(n,model.nodes)}
     <label>Shape<select id="shape"><option value="">Automatic</option>${Object.entries(shapes).map(([value,name])=>
       `<option value="${value}" ${s.looks.findLast(visual(isShape))===value?'selected':''}>${name}</option>`).join('')}</select></label>
-    ${group||n.file?button('open','layers','Open sub-diagram','border wide'):''}
     <form>
       ${kind==='note' || kind==='text' ? `<label>Text<textarea name="label" rows="4">${esc(s.label)}</textarea></label>` : field('Label','label',s.label,'required')}
       ${system?`<label>Architecture role<select name="role">${Object.entries(roles).map(([type,[label]])=>
@@ -89,7 +90,7 @@ export function inspectNode(n,model,types,commit,setColor,info) {
     apply(source=>replace(source,s.range,text))
   }
 }
-export function inspectEdge(edge,model,commit,key,look={}) {
+export function inspectEdge(edge,model,commit,key,look={},automatic) {
   const describe=id=>esc(byId(model,id)?.text||id)
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${icon('connect')}<h2>Connection</h2>${close}</div>
@@ -103,8 +104,8 @@ export function inspectEdge(edge,model,commit,key,look={}) {
       ${select('Routing','route',['elbow','curve','straight'],look.route)}
       <div class="duo">${select('Stroke','pattern',['solid','dashed','dots'],look.pattern==='dots'?'dots':edge.dashed?'dashed':'solid')}
       ${select('Arrow','tip',['forward','both','none'],look.tip)}</div>
-      <div class="duo">${field('Line color','color',hex(look.color)?look.color:'#5478dc','type="color"')}
-        <label class="check"><input name="auto" type="checkbox" ${hex(look.color)?'':'checked'}> Auto</label></div>${end}</form>`:
+      <div class="duo">${field('Line color','color',hex(look.color)?look.color:resolvedColor(automatic,'#5478dc'),'type="color"')}
+        <label class="check"><input name="auto" type="checkbox" ${hex(look.color)?'':'checked'}> Auto</label></div><small>Auto follows the source block’s color or task type.</small>${end}</form>`:
       '<p>This connection shares a statement or has custom styling. Change it in Code.</p>'}
     ${button('locate','code','Find in code')}`
   const form=panel.querySelector('form')

@@ -24,7 +24,10 @@ Auto layout clears manual positions at the current level. The editor keeps posit
   'Services and traces': `## Sketch an architecture
 In Appearance choose Studio for compact cards. Select **Service**, give it a name and use its + button to add blocks. You can also drag a block from the library into a frame. A service is a native Braki group. The service boundary has no execution cost.
 
-Drag the header, border or empty part of the frame to move the service with its contents. Use − to collapse and + on a collapsed group to expand in place. Double-click a group to open its own canvas. Follow the breadcrumb back. Auto layout clears the positions in the current view.
+## See inside a service
+Click **+** on a group, or select the group and choose **Expand in view**. Braki makes room for the frame and connects its visible members to their neighbors. **Expand all** opens the groups at this level only. Nested groups stay compact. Double-click a group to work one level deeper and use the breadcrumb to return.
+
+Drag the header, border or empty part of a frame to move it with its contents. Choose **−** or **Collapse all** to return to the compact layout. Expansion alone leaves your saved positions intact. Use **Auto layout** to clear positions in the current view.
 
 ## Draw a path
 Click the + at the edge of a block to choose the next block. Drag it onto another block to connect, or drop it on empty space for a connected block at that location. Select a wire and drag either endpoint to a block edge. Expand groups before reconnecting a wire. The inspector also has side, color, stroke, routing and arrow controls for simple connections.
@@ -57,7 +60,7 @@ Without the CLI, expand **Use another agent**. Give the investigation prompt to 
 ## Read and refine the map
 Select a card for its responsibility and sources. Select an arrow for the action, protocol and evidence. **Repository evidence** cites a location in code or configuration. **Supplied context** cites your notes. **Inferred** marks a claim to investigate and uses a dashed outline or connection. These are the agent’s assessments. Check references against the revision you asked it to inspect.
 
-Use **+** to expand a system in place or double-click to work inside it. Pick an architecture block from the sidebar, then edit the role, responsibility and color in its inspector. Changing a role or responsibility marks it as your design. Reconnecting a wire removes the old evidence. The overview, references, questions and named traces travel with the exported ¦.braki¦ file.
+Use **+** to expand a system in place or double-click to work inside it. **Expand all** shows one level of components across the architecture. Hover over a line or select it to see the action. Active traces keep their labels visible. Pick an architecture block from the sidebar, then edit the role, responsibility and color in its inspector. Changing a role or responsibility marks it as your design. Reconnecting a wire removes the old evidence. The overview, references, questions and named traces travel with the exported ¦.braki¦ file.
 
 ## Map a local folder
 Choose **Codebase map** then **Browse files** to scan imports locally. Choose a folder or try the example. Each folder is a sub-diagram. Expand a folder to see its files alongside neighboring services or double-click to focus on it. Search the canvas by path. A bundled arrow between folders represents one or more imports. Click it to see the files on both ends.
@@ -98,7 +101,12 @@ Open **Review** to jump to a changed file, inspect added and removed line counts
   'Shapes and color': `## Change the whole canvas
 Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
 
-Pick Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. Each theme works with both layouts. Hover over a theme to preview it. Light and Dark change the whole editor, including the canvas, controls and exported Canvas SVG. The editor follows your system setting until you choose a mode. Your choice stays in effect when you switch themes or reopen the editor. Custom block colors stay as you set them.
+Pick Studio, Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. Each theme works with both layouts. Hover over a theme to preview it. Light and Dark change the whole editor, including the canvas, controls and exported Canvas SVG. The editor follows your system setting until you choose a mode. Your choice stays in effect when you switch themes or reopen the editor. Flowchart shapes keep their icons across themes. Named colors adapt to the palette and light or dark mode. Custom hex colors stay exact.
+
+## Follow a connection
+Automatic lines use the source block’s task type or architecture role. Picking a color for that block changes its automatic outgoing lines too. Select a connection to set a specific line color or switch back to **Auto**. Traces temporarily highlight the path in the story color. Change graphs highlight change impact.
+
+The default elbow route looks for free space around cards and other connections. If a path is ambiguous, select the line and drag an endpoint to choose its attachment point, or choose a straight or curved route.
 
 ## Make one step stand out
 Select a block, choose a swatch or open the color picker. You can paste a three- or six-digit hex value such as ¦#df347b¦ and press Enter. Custom colors on other blocks appear under **In this diagram**, including colors from nested groups. Use **Reset** to restore the default.
@@ -130,7 +138,7 @@ review = ask("Approve?", "\${plan}")
 Run always uses the entire active file, including steps in groups. Names are unique across that file. Wires across a boundary are shown in the parent view. A wire pointing at a group itself cannot be executed.
 
 ## Reuse a drawing
-Use the title menu to embed a second drawing in the same workspace. That writes ¦part = open("./part.braki")¦ and a node of that type. Open its card to edit the original, then return from the sidebar. Save or import both files together. An embedded file supplies an illustration. Its steps never execute from the parent. Use a group for that. Recursive embeds are rejected.`,
+Use the title menu to embed a second drawing in the same workspace. That writes ¦part = open("./part.braki")¦ and a node of that type. Expand the card to preview the linked drawing in place. The preview is read-only and shows only its top level. Double-click to edit the original and return from the sidebar. Save or import both files together. An embedded file supplies an illustration. Its steps never execute from the parent. Use a group for that. Recursive embeds are rejected.`,
   'Storage and agents': `## Browser drafts
 Braki saves edits to IndexedDB in this browser profile. No sign-in or cloud upload is involved. Private windows and clearing site data can erase drafts. Export a .braki file to keep a portable copy. Import opens an independent draft. Files with the same name get a numbered copy.
 

@@ -88,7 +88,8 @@ main {height:calc(100dvh - var(--header));align-items:stretch;position:relative}
 #blocks>small,.moreBlocks {grid-column:1/-1;font-size:13px;color:var(--sub)}
 #cli {flex:none;margin:0 14px 14px;border:1px solid var(--border);justify-content:flex-start;font-size:13.5px;gap:9px;height:42px;background:var(--soft)}
 #cli svg:last-child,#cli small {margin-left:auto}
-#board {position:relative;min-width:0;min-height:0;flex:1;container-type:inline-size;isolation:isolate;overflow:clip;touch-action:none;user-select:none;outline:none;background-color:var(--board);background-image:radial-gradient(circle,var(--dot) 1px,transparent 1.15px);background-size:20px 20px}
+#board {position:relative;min-width:0;min-height:0;flex:1;container-type:inline-size;isolation:isolate;overflow:clip;touch-action:none;user-select:none;outline:none;background-color:var(--board)}
+#grid {position:absolute;inset:-64px;pointer-events:none;will-change:transform;background-image:radial-gradient(circle,var(--dot) 1px,transparent 1.15px);background-size:20px 20px}
 #world,#wires,#cards,.card {position:absolute;left:0;top:0;transform-origin:0 0}
 #world {z-index:0}
 #board[data-tool=hand],#board[data-tool=hand] .face {cursor:grab}
@@ -100,7 +101,7 @@ main {height:calc(100dvh - var(--header));align-items:stretch;position:relative}
 .port {display:none;position:absolute;right:-10px;top:calc(50% - 11px);width:23px;height:23px;font:bold 17px var(--mono);background:var(--accent)!important;border:1.5px solid var(--line);color:#181818;border-radius:50%;cursor:crosshair;padding:0}
 .card:hover .port,.card.selected .port,.card:focus-within .port {display:block}
 .wire {cursor:pointer}
-.wire:hover,.wire.selected {--wire:var(--accent)}
+.wire:hover .stroke,.wire.selected .stroke {stroke-width:3.5px}
 .bar,#map,#crumbs:not(:empty),#problems {border-radius:9px;background-color:var(--bg);border:1px solid var(--edge);box-shadow:var(--lift)}
 .topleft {position:absolute;left:20px;top:18px;gap:9px;pointer-events:none}
 .topleft>* {pointer-events:auto}
@@ -339,14 +340,6 @@ tr:first-child {background:var(--soft);font-weight:600}
   --highlight:#5ef394;--ink:#b5ffce;--sub:#7cc794;--wire:#4cd38c;
   --scan:#0001;
 }
-:root:is([data-style=neon],[data-style=glass])[data-theme=light] {
-  --glowAmber:#b34809;--glowViolet:#7628ca;--glowBlue:#155ed0;--glowGold:#916000;
-  --glowTeal:#00716d;--glowGreen:#087644;--glowPink:#bf1264;--glowCyan:#006b90;
-}
-:root:is([data-style=neon],[data-style=glass])[data-theme=dark] {
-  --glowAmber:#ffad4c;--glowViolet:#bf88ff;--glowBlue:#59bfff;--glowGold:#ffe568;
-  --glowTeal:#37fdd5;--glowGreen:#46fc98;--glowPink:#ff6eac;--glowCyan:#6fdbff;
-}
 :root[data-style=neon][data-theme=light] {
   --bg:#fffaff;--card:#fffbff;--board:#fcf4ff;--dot:#e1cfe9;
   --highlight:#ac1988;--ink:#2b133c;--sub:#704d78;--wire:#2060b2;
@@ -363,7 +356,7 @@ tr:first-child {background:var(--soft);font-weight:600}
   --bg:#163668;--card:#153d77;--board:#143a73;--dot:#305893;
   --highlight:#9cdeff;--ink:#f6fcff;--sub:#b9d2f5;--wire:#b8e0ff;
 }
-:root:is([data-style=blueprint],[data-style=terminal]) #board {
+:root:is([data-style=blueprint],[data-style=terminal]) #grid {
   background-image:linear-gradient(to right,var(--dot) .7px,transparent .7px),linear-gradient(to bottom,var(--dot) .7px,transparent .7px)
 }
 :root[data-style=terminal] #board::after {
@@ -395,7 +388,7 @@ tr:first-child {background:var(--soft);font-weight:600}
   --yes:#0a281e;--yesLine:#43f6bf;--yesInk:#bcffe1;
   --no:#340f27;--noLine:#ff5188;--noInk:#ffcfdd
 }
-:root[data-style=glass][data-theme=dark] #board {
+:root[data-style=glass][data-theme=dark] #grid {
   background-image:radial-gradient(circle,var(--dot) .9px,transparent 1.1px),linear-gradient(145deg,#15152527,transparent)
 }
 :root[data-style=glass] #board:before {
@@ -406,3 +399,61 @@ tr:first-child {background:var(--soft);font-weight:600}
 :root[data-style=glass][data-theme=dark] button.primary {border-color:#c8ffff;box-shadow:0 0 16px #38ffe33d}
 :root[data-style=glass] .face {filter:none}
 #menu {max-height:calc(100dvh - var(--header) - 10px);overflow:auto}
+
+/* Semantic task colors in the editor and in exported SVGs. */
+:root[data-style=studio][data-theme=light] {
+  --taskGray:#64748b;--taskRed:#d0394f;--taskOrange:#ca561c;--taskYellow:#a06b00;--taskGreen:#16844e;
+  --taskTeal:#008488;--taskBlue:#336bd6;--taskPurple:#8051cf;--taskPink:#c13884;--taskCyan:#047ca5;
+}
+:root[data-style=studio][data-theme=dark] {
+  --taskGray:#a2b1c7;--taskRed:#ff7883;--taskOrange:#ff9d62;--taskYellow:#f5c456;--taskGreen:#5fd79b;
+  --taskTeal:#47d5c9;--taskBlue:#78a7ff;--taskPurple:#b198ff;--taskPink:#f283bf;--taskCyan:#5ec9e8;
+}
+:root[data-style=modern][data-theme=light] {
+  --taskGray:#667089;--taskRed:#cf3546;--taskOrange:#d45d1d;--taskYellow:#a57100;--taskGreen:#24834b;
+  --taskTeal:#0c858b;--taskBlue:#366bdc;--taskPurple:#7149dc;--taskPink:#c03688;--taskCyan:#047da3;
+}
+:root[data-style=modern][data-theme=dark] {
+  --taskGray:#a3afcc;--taskRed:#ff7585;--taskOrange:#ffa55c;--taskYellow:#f9d368;--taskGreen:#63dba5;
+  --taskTeal:#48d2cc;--taskBlue:#80aaff;--taskPurple:#ad90ff;--taskPink:#ff8dcd;--taskCyan:#65cbec;
+}
+:root[data-style=blueprint][data-theme=light] {
+  --taskGray:#5c718d;--taskRed:#b53852;--taskOrange:#b05123;--taskYellow:#8f6800;--taskGreen:#14774b;
+  --taskTeal:#007e85;--taskBlue:#1459aa;--taskPurple:#6848bd;--taskPink:#b12e72;--taskCyan:#106fa0;
+}
+:root[data-style=blueprint][data-theme=dark] {
+  --taskGray:#b7cbe3;--taskRed:#ff94a2;--taskOrange:#ffb781;--taskYellow:#ffe486;--taskGreen:#88eab2;
+  --taskTeal:#66f1dd;--taskBlue:#8fc8ff;--taskPurple:#c9b9ff;--taskPink:#ffa8dd;--taskCyan:#8ceeff;
+}
+:root[data-style=terminal][data-theme=light] {
+  --taskGray:#536e61;--taskRed:#b32937;--taskOrange:#bb4c15;--taskYellow:#866300;--taskGreen:#08733c;
+  --taskTeal:#007d6d;--taskBlue:#225fb4;--taskPurple:#7143b8;--taskPink:#ad2170;--taskCyan:#036d89;
+}
+:root[data-style=terminal][data-theme=dark] {
+  --taskGray:#91bda7;--taskRed:#ff7373;--taskOrange:#ffa354;--taskYellow:#f9e270;--taskGreen:#5ef394;
+  --taskTeal:#46f3c9;--taskBlue:#76aeff;--taskPurple:#c29aff;--taskPink:#ff82c9;--taskCyan:#5de3ff;
+}
+:root[data-style=neon][data-theme=light] {
+  --taskGray:#676382;--taskRed:#d31341;--taskOrange:#c34a05;--taskYellow:#936300;--taskGreen:#008145;
+  --taskTeal:#00786e;--taskBlue:#155ed0;--taskPurple:#7628ca;--taskPink:#bf1264;--taskCyan:#006b90;
+}
+:root[data-style=neon][data-theme=dark] {
+  --taskGray:#b8b1d6;--taskRed:#ff415c;--taskOrange:#ffad4c;--taskYellow:#ffe568;--taskGreen:#46fc98;
+  --taskTeal:#37fdd5;--taskBlue:#59acff;--taskPurple:#bf88ff;--taskPink:#ff50ba;--taskCyan:#6fdbff;
+}
+:root[data-style=glass][data-theme=light] {
+  --taskGray:#586879;--taskRed:#bf2140;--taskOrange:#c04c0d;--taskYellow:#906700;--taskGreen:#087644;
+  --taskTeal:#00716d;--taskBlue:#175cbe;--taskPurple:#6d26bb;--taskPink:#c4147a;--taskCyan:#03648c;
+}
+:root[data-style=glass][data-theme=dark] {
+  --taskGray:#a8c9dc;--taskRed:#ff485b;--taskOrange:#ff903a;--taskYellow:#f6e458;--taskGreen:#52ff8c;
+  --taskTeal:#25f5cc;--taskBlue:#578eff;--taskPurple:#af71ff;--taskPink:#ff32a2;--taskCyan:#39dfff;
+}
+:root[data-style=pixel][data-theme=light] {
+  --taskGray:#5e6070;--taskRed:#cc3438;--taskOrange:#cb501b;--taskYellow:#906800;--taskGreen:#168045;
+  --taskTeal:#00867d;--taskBlue:#2a66c8;--taskPurple:#7844cb;--taskPink:#bc317f;--taskCyan:#00789e;
+}
+:root[data-style=pixel][data-theme=dark] {
+  --taskGray:#abaabc;--taskRed:#ff7474;--taskOrange:#ff974b;--taskYellow:#ffdd50;--taskGreen:#6de588;
+  --taskTeal:#49e3c3;--taskBlue:#71aeff;--taskPurple:#ba8aff;--taskPink:#ff86bd;--taskCyan:#52d9ee;
+}

@@ -1,28 +1,34 @@
+import { lanes, sidesFor, slots } from './routing.js'
 import { roleOf } from './architecture.js'
-import { fileNode, fileCard, headingSVG, mapBounds } from './file-map.js'
+import { fileNode, fileSize, fileCard, headingSVG, mapBounds } from './file-map.js'
 import { impactCount, impactDistance } from './codebase.js'
 import { sprite, pixels } from './art.js'
 import { artwork, subtitle, W, H } from './model.js'
 import { esc } from './ui.js'
 import { flowCard, insets, technical, technicalCard, themeName, shaped, shape, isShape } from './themes.js'
-import { colorOf } from './color.js'
-import { anchor, hex } from './studio.js'
+import { accentOf, taskColor } from './color.js'
+import { anchor, hex, scene, studio } from './studio.js'
 import { glass } from './glass.js'
 
-const tones = { input:'#ff9252', run:'#629df5', group:'#35bda9', ask:'#efbc3a', prompt:'#aa82ee',
-  deploy:'#50bf8d', chat:'#ff766e', end:'#43bc96', note:'#f5c64d' }
 const trim = (s,n) => [...s].length>n ? [...s].slice(0,n-1).join('') + '…' : s
 
-function systemCard(node,info,role) {
-  const [label,kind,tone]=role
-  const color=colorOf(node)||tone
+const compactCard={w:178,h:56}
+function systemCard(node,info,role,compact,color) {
+  const [label,kind]=role
   const inferred=info.confidence==='inferred'
   const origin=inferred?' · Inferred':info.confidence==='context'?' · Context':''
+  if(compact)return `<title>${esc(node.text)} · ${esc(info.description)}</title>
+    <rect x="1" y="1" rx="8" width="${compactCard.w-2}" height="${compactCard.h-2}" fill="var(--card)" stroke="${color}" ${inferred?'stroke-dasharray="5 4"':''}/>
+    <g transform="translate(10 8)">${sprite(kind,16,color)}</g>
+    <g font-family="Segoe UI, Arial, sans-serif">
+      <text x="32" y="20" font-size="11" fill="var(--sub)">${label}${origin}</text>
+      <text x="11" y="41" font-size="14" font-weight="650" fill="var(--ink)">${esc(trim(node.text,21))}</text>
+    </g>`
   const detail=node.kind==='group'?node.count+' components · Open ↗':String(info.description||'')
   return `<title>${esc(node.text)} · ${esc(info.description)}</title>
     <rect x="1" y="1" rx="9" width="224" height="80" fill="var(--card)" stroke="${color}" stroke-opacity=".8" ${inferred?'stroke-dasharray="5 4"':''}/>
     <rect x="2" y="2" rx="8" width="222" height="78" fill="${color}" fill-opacity=".055"/>
-    <g transform="translate(11 8)">${sprite(kind,19)}</g>
+    <g transform="translate(11 8)">${sprite(kind,19,color)}</g>
     <g font-family="Segoe UI, Arial, sans-serif">
       <text x="37" y="22" font-size="11" font-weight="600" fill="var(--sub)">${label}${origin}</text>
       <text x="13" y="45" font-size="15" font-weight="650" fill="var(--ink)">${esc(trim(node.text,24))}</text>
@@ -33,22 +39,26 @@ function system(node,data){
   return roleOf(data?.architecture?.nodes?.[node.id])&&!node.source.looks.some(isShape)&&
     globalThis.document?.documentElement.dataset.geometry!=='flow'
 }
-export function size(node,data){
-  if(system(node,data))return {w:W,h:H}
+export function size(node,data,inside=false){
+  if(system(node,data))return inside?compactCard:{w:W,h:H}
   if(themeName()!=='studio'||shaped(node)||['note','text'].includes(node.kind))return {w:W,h:H}
   return node.kind==='group'?{w:208,h:60}:{w:178,h:44}
 }
 
 export function block(node,graph) {
   if(fileNode(node,graph?.data))return fileCard(node,graph)
+  const tone=taskColor(node,graph?.data)
   if(system(node,graph?.data)){
     const info=graph.data.architecture.nodes[node.id]
-    return systemCard(node,info,roleOf(info))
+    return systemCard(node,info,roleOf(info),node.inside&&graph.points[node.id].w===compactCard.w,tone)
   }
   const type = artwork(node), sub = node.kind === 'group' || node.file
-  const accent=colorOf(node)
+  const accent=accentOf(node)
   const name = node.text || 'Untitled'
-  if (shaped(node)) return flowCard(node)
+  if (shaped(node)) {
+    const role=roleOf(graph?.data?.architecture?.nodes?.[node.id])
+    return flowCard(node,sprite(role?.[1]||type,24,tone),tone)
+  }
   const text = (x,y,size,weight,fill,value,mono=false) =>
     `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="${mono?'Consolas, monospace':'Segoe UI, Arial, sans-serif'}">${esc(value)}</text>`
   if (node.kind === 'text') return text(12,46,18,600,accent||'var(--ink)',trim(name,21))
@@ -62,7 +72,6 @@ export function block(node,graph) {
   }
   if(themeName()==='studio'){
     const {w,h}=size(node)
-    const tone=accent||tones[type]||'var(--highlight)'
     const group=node.kind==='group'
     return `<rect x="1" y="1" rx="7" width="${w-2}" height="${h-2}" fill="var(--card)" stroke="${accent||'var(--line)'}"/>
       <rect x="2" y="2" rx="6" width="${w-4}" height="${h-4}" fill="${tone}" fill-opacity="${accent ? .12 : group ? .065 : 0}"/>
@@ -70,7 +79,7 @@ export function block(node,graph) {
       ${text(39,26,13,600,'var(--ink)',trim(name,group?18:19))}
       ${group?text(39,43,11,400,'var(--sub)',(node.count??0)+' items · Open ↗'):''}`
   }
-  if (technical()) return technicalCard(node,sprite(type,48))
+  if (technical()) return technicalCard(node,sprite(type,48,tone))
   if (!pixels()) {
     body = `<rect x="1" y="1" width="${W-3}" height="${H-3}" rx="14" stroke="var(--line)" stroke-width="1.25" fill="var(--card)"/>`
   }
@@ -87,69 +96,33 @@ export function block(node,graph) {
   return body
 }
 
-function curve(a,b,horizontal) {
-  const [x,y] = a, [u,v] = b, mid = (y+v)/2, s = Math.sign(u-x), t = Math.sign(v-y)
-  const r = Math.min(14,Math.abs(x-u)/2,Math.abs(y-v)/2)
+function curve(a,b,horizontal,mid) {
+  const [x,y] = a, [u,v] = b, s = Math.sign(u-x), t = Math.sign(v-y)
+  const r = Math.min(14,Math.abs(x-u)/2,Math.abs(y-mid),Math.abs(v-mid))
   const at = (x,y) => horizontal ? `${y} ${x}` : `${x} ${y}`
   return `M${at(x,y)} L${at(x,mid-r*t)} Q${at(x,mid)} ${at(x+r*s,mid)} L${at(u-r*s,mid)} Q${at(u,mid)} ${at(u,mid+r*t)} L${at(u,v)}`
 }
 
-// Try a clear parallel lane when the normal elbow intersects a third card.
-// Frames deliberately remain permeable so dependencies can cross services.
-function detour(edge,graph,points,x,y,u,v,i,j){
-  const horiz=!!i
-  const [a,b,c,d,sign]=horiz?[x,y,u,v,i]:[y,x,v,u,j]
-  if((c-a)*sign<60)return
-  const start=a+18*sign,end=c-18*sign,mid=(a+c)/2
-  const obstacles=[]
-  const between=(n,m,lo,hi)=>Math.max(n,m)>lo&&Math.min(n,m)<hi
-  for(const {id} of graph.nodes){
-    if(id===edge.a||id===edge.b)continue
-    const p=points[id]
-    const left=(horiz?p.x:p.y)-8,right=left+(horiz?p.w:p.h)+16
-    if(!between(start,end,left,right))continue
-    const top=(horiz?p.y:p.x)-12,bottom=top+(horiz?p.h:p.w)+24
-    obstacles.push({left,right,top,bottom})
-  }
-  const blocked=obstacles.filter(r=>
-    (between(a,mid,r.left,r.right)&&between(b,b,r.top,r.bottom))||
-    (between(mid,c,r.left,r.right)&&between(d,d,r.top,r.bottom))||
-    (between(mid,mid,r.left,r.right)&&between(b,d,r.top,r.bottom)))
-  if(!blocked.length)return
-  const lanes=[Math.min(...blocked.map(r=>r.top))-9,Math.max(...blocked.map(r=>r.bottom))+9]
-  const score=lane=>Math.abs(b-lane)+Math.abs(d-lane)
-  const lane=lanes.sort((l,r)=>score(l)-score(r)).find(t=>!obstacles.some(r=>
-    between(t,t,r.top,r.bottom)||
-    (between(start,start,r.left,r.right)&&between(t,b,r.top,r.bottom))||
-    (between(end,end,r.left,r.right)&&between(t,d,r.top,r.bottom))))
-  if(lane===undefined)return
-  const path=horiz?`M${x} ${y}H${start}V${lane}H${end}V${v}H${u}`:`M${x} ${y}V${start}H${lane}V${end}H${u}V${v}`
-  return {path,cx:horiz?mid:lane,cy:horiz?lane:mid}
-}
-
-export function wire(edge, points, graph, direction) {
+export function wire(edge, points, graph, direction, routing) {
   const {a,b} = edge
   const A = points[a], B = points[b]
   const look=edge.look||{}
-  const color=edge.trace||(hex(look.color)?look.color:'var(--wire)')
-  const h = ['Left','Right'].includes(direction)
-  const dx=B.x+B.w/2-A.x-A.w/2,dy=B.y+B.h/2-A.y-A.h/2
-  const flat=Math.abs(dy)<(A.h+B.h)/2+12 || (h&&Math.abs(dx)>(A.w+B.w)/2+10)
-  function dock(r,key,other,hint,sign){
+  const source=graph.byId?.get(a)||graph.nodes.find(n=>n.id===a)
+  const color=edge.trace||(hex(look.color)?look.color:taskColor(source,graph.data))
+  const [from,to]=sidesFor(edge,graph,points,direction)
+  const offsets=routing?.slots.get(edge)||[0,0]
+  function dock(r,key,side,hint,shift){
     const node=graph.byId?.get(edge[key])||graph.nodes.find(n=>n.id===edge[key])
-    const side=anchor(hint)?hint[0]:flat?(sign>0?'right':'left'):(sign>0?'bottom':'top')
     const across=side==='left'||side==='right'
-    const axis=across?'y':'x',span=across?r.h:r.w
-    const siblings=graph.edges.filter(e=>e[key]===edge[key]).sort((i,j)=>points[i[other]][axis]-points[j[other]][axis])
-    const shift=(siblings.indexOf(edge)-(siblings.length-1)/2)*Math.min(across?18:50,span*.78/siblings.length)
-    const offset=anchor(hint)?(hint[1]-.5)*span:shift
+    const circle=node&&r.w===W&&shaped(node)&&shape(node)==='circle'
+    const span=circle?80:across?r.h:r.w
+    const offset=anchor(hint)?(hint[1]-.5)*span:circle?shift*80/(across?r.h:r.w):shift
     const dir=['right','bottom'].includes(side)?1:-1
     const inset=node&&r.w===W&&!system(node,graph.data)?insets(node,offset,across,dir):0
     return [r.x+r.w/2+(across?dir*(r.w/2-1-inset):offset),r.y+r.h/2+(across?offset:dir*(r.h/2-1-inset)),across?dir:0,across?0:dir]
   }
-  const sign=Math.sign(flat?dx:dy)||1
-  const [x,y,i,j]=dock(A,'a','b',a===b?['right',.24]:look.start,sign)
-  const [u,v,k,l]=dock(B,'b','a',a===b?['right',.76]:look.end,-sign)
+  const [x,y,i,j]=dock(A,'a',from,a===b?['right',.24]:look.start,offsets[0])
+  const [u,v,k,l]=dock(B,'b',to,a===b?['right',.76]:look.end,offsets[1])
   let path,cx=(x+u)/2,cy=(y+v)/2
   if(a===b){
     cx=x+40
@@ -161,9 +134,20 @@ export function wire(edge, points, graph, direction) {
     path=`M${x} ${y}C${x+i*d} ${y+j*d} ${u+k*d} ${v+l*d} ${u} ${v}`
     cx+=(i+k)*d*.375;cy+=(j+l)*d*.375
   }else if(i===-k&&j===-l&&(u-x)*i+(v-y)*j>0){
-    const clear=detour(edge,graph,points,x,y,u,v,i,j)
-    if(clear)({path,cx,cy}=clear)
-    else path=i?curve([y,x],[v,u],true):curve([x,y],[u,v],false)
+    const plan=routing===undefined?lanes(graph,points):routing?.plan
+    const route=plan?.(edge,x,y,u,v,i,j)
+    if(route?.pairs.length===6){
+      const p=route.pairs
+      path=`M${x} ${y}`+p.slice(1).map(([a,b],n)=>p[n][0]===a?'V'+b:'H'+a).join('')
+      cx=(p[2][0]+p[3][0])/2
+      cy=(p[2][1]+p[3][1])/2
+    }else if(i){
+      cx=route?.offset??cx
+      path=curve([y,x],[v,u],true,cx)
+    }else{
+      cy=route?.offset??cy
+      path=curve([x,y],[u,v],false,cy)
+    }
   }else{
     const ax=x+22*i,ay=y+22*j,bx=u+22*k,by=v+22*l
     cx=(ax+bx)/2;cy=(ay+by)/2
@@ -172,7 +156,8 @@ export function wire(edge, points, graph, direction) {
   const label = edge.indices?.length>1?edge.indices.length+(graph.data?.architecture?' links':' imports'):trim([edge.outcome,edge.label].filter(Boolean).join(' · '),22)
   const width = Math.max(label.length*7+20,42)
   const tag = /^(yes|ok|true)$/i.test(label) ? 'yes' : /^(no|failed|false)$/i.test(label) ? 'no' : 'label'
-  const tagText = label ? `<g transform="translate(${cx} ${cy})">
+  const subdued=graph.data?.architecture&&graph.frames?.length&&!edge.hit
+  const tagText = label ? `<g ${subdued?'class="detail" ':''}transform="translate(${cx} ${cy})">
     <rect x="${-width/2}" y="-12" width="${width}" height="24" rx="7" fill="var(--${tag})" stroke="var(--${tag}Line)"/>
     <text fill="var(--${tag}Ink)" font-family="Consolas, monospace" text-anchor="middle" font-weight="600" font-size="13" y="4">${esc(label)}</text>
   </g>` : ''
@@ -193,7 +178,8 @@ export function wire(edge, points, graph, direction) {
 }
 
 export function wires(graph,points,direction) {
-  return graph.edges.map(edge=>wire(edge,points,graph,direction)).join('')
+  const routing={plan:lanes(graph,points),slots:slots(graph,points,direction)}
+  return graph.edges.map(edge=>wire(edge,points,graph,direction,routing)).join('')
 }
 
 export function reviewBadge(graph,id){
@@ -206,14 +192,28 @@ export function reviewBadge(graph,id){
   return {status,note,text:(graph.data?.reviewed?.[id]===true?'✓ ':'')+label+(note?' ✎':'')}
 }
 
+// Linked files have their own model and edge IDs. Render the first level
+// as an isolated SVG, so edits and clicks never target the parent file.
+export function linkedPreview(file,css){
+  if(!file?.model.valid)return {w:260,h:140,count:0,content:'<text x="22" y="80" fill="var(--sub)">Preview unavailable</text>'}
+  const {model,source}=file,data=studio(source)
+  const inner=scene(model,null,source,{data,open:new Set(),size:n=>fileNode(n,data)?fileSize:size(n,data)})
+  const bounds=mapBounds(inner,inner.points)
+  const scale=Math.min(1,490/(bounds.w+128),310/(bounds.h+100))
+  const w=Math.max(260,Math.ceil((bounds.w+128)*scale)),h=Math.ceil((bounds.h+100)*scale)+48
+  const svg=artworkFile(inner,inner.points,model.direction,css)
+  const content=`<image x="6" y="42" width="${w-12}" height="${h-48}" href="data:image/svg+xml,${encodeURIComponent(svg)}"/>`
+  return {w,h,count:inner.nodes.length,content}
+}
+
 export function artworkFile(graph,points,direction,css) {
   points=Object.fromEntries(Object.entries(points).map(([id,p])=>[id,{w:W,h:H,...p}]))
   const box=mapBounds(graph,points)
   const frames=(graph.frames||[]).map(n=>{
     const {x,y,w,h}=points[n.id]
-    const ink=colorOf(n)||'var(--accent)'
+    const ink=taskColor(n,graph.data)
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${ink}" fill-opacity=".06" stroke="${ink}"/>
-    <text x="${x+16}" y="${y+25}" font-family="sans-serif" font-size="13" fill="var(--ink)">${esc(n.text)}</text>`
+    <text x="${x+16}" y="${y+25}" font-family="sans-serif" font-size="13" fill="var(--ink)">${esc(n.text)}</text>${n.preview?`<g transform="translate(${x} ${y})">${n.preview.content}</g>`:''}`
   }).join('')
   const view=`${box.x-64} ${box.y-50} ${box.w+128} ${box.h+100}`
   const cards = graph.nodes.map(n=>`<g transform="translate(${points[n.id].x} ${points[n.id].y})">${block(n,graph)}</g>`).join('')
@@ -235,17 +235,22 @@ export function artworkFile(graph,points,direction,css) {
   return svg.replace(/var\((--\w+)\)/g,(_,name)=>css.getPropertyValue(name).trim())
 }
 
-export function minimap(graph,points,box,viewport) {
+export function miniWindow(box,viewport){
+  const k=Math.min(118/box.w,73/box.h)
+  return {x:74+(viewport.x-box.x-box.w/2)*k,y:49+(viewport.y-box.y-box.h/2)*k,
+    width:viewport.w*k,height:viewport.h*k}
+}
+export function minimap(graph,points,box) {
   const {x,y,w,h}=box
   const k = Math.min(118/w,73/h)
   const px = a => 74+(a-x-w/2)*k, py = b => 49+(b-y-h/2)*k
-  const cards = graph.nodes.map(node=>{
+  const cards = [...(graph.frames||[]).filter(n=>n.preview),...graph.nodes].map(node=>{
     const dot = points[node.id]
-    return `<rect x="${px(dot.x)}" y="${py(dot.y)}" width="${dot.w*k}" height="${dot.h*k}" rx="2" fill="${colorOf(node)||tones[artwork(node)]||'#acafb7'}"/>`
+    return `<rect x="${px(dot.x)}" y="${py(dot.y)}" width="${dot.w*k}" height="${dot.h*k}" rx="2" fill="${taskColor(node,graph.data)}"/>`
   })
   const paths = graph.edges.map(({a,b})=>{
     const A=points[a],B=points[b]
     return `<path d="M${px(A.x+A.w/2)} ${py(A.y+A.h/2)}V${py((A.y+B.y+H)/2)}H${px(B.x+B.w/2)}V${py(B.y+B.h/2)}" stroke="var(--sub)" fill="none"/>`
   })
-  return paths.join('')+cards.join('')+`<rect x="${px(viewport.x)}" y="${py(viewport.y)}" width="${viewport.w*k}" height="${viewport.h*k}" rx="4" stroke="var(--accent)" stroke-opacity=".65" fill="var(--accent)" fill-opacity=".03"/>`
+  return paths.join('')+cards.join('')+`<rect id="miniWindow" rx="4" stroke="var(--accent)" stroke-opacity=".65" fill="var(--accent)" fill-opacity=".03"/>`
 }

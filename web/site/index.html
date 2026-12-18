@@ -71,6 +71,7 @@
       <div id="issues"></div>
     </section>
     <section id="board" aria-label="Workflow canvas" tabindex="0">
+      <div id="grid" aria-hidden="true"></div>
       <div id="world">
         <div id="frames"></div>
         <svg id="wires" width="1" height="1" overflow="visible"></svg>
@@ -85,6 +86,7 @@
         <button class="bar" data-action="arrange" data-icon="arrange" title="Auto layout">Auto layout</button>
         <button class="bar" data-action="service" data-icon="layers" title="Add a service">Service</button>
         <button class="bar" data-action="trace" data-icon="connect" title="Feature traces">Trace</button>
+        <span id="expansion"></span>
         <button class="bar" data-action="find" data-icon="search" title="Find in diagram"></button>
       </div>
       <div id="trail"><div id="crumbs"></div><div id="context"></div></div>

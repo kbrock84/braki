@@ -1,4 +1,4 @@
-import { view, positions, named, W, H } from './model.js'
+import { view, positions, W, H } from './model.js'
 
 // A drawing hint, ignored by the workflow engine. Do not interpolate unchecked
 // source into CSS or SVG. Unknown fields are left alone on disk.
@@ -131,7 +131,7 @@ export function extent(points) {
 
 // Lay out one scope at a time. A group's position is the origin of its local
 // coordinate space, so a frame drag edits one point, even for nested services.
-function arrange({nodes,edges},sizes,direction,isMap,architecture) {
+function arrange({nodes,edges},sizes,direction,isMap,architecture,compact) {
   const horizontal=['Left','Right'].includes(direction)
   const reverse=['Up','Left'].includes(direction)
   const main=horizontal?'w':'h',cross=horizontal?'h':'w'
@@ -167,21 +167,52 @@ function arrange({nodes,edges},sizes,direction,isMap,architecture) {
   let start=0
   for(const ids of bands.values()){
     const depth=Math.max(...ids.map(id=>sizes[id][main]))
-    const gap=isMap?24:54
+    const gap=isMap?24:compact?66:54
     let across=-ids.reduce((sum,id)=>sum+sizes[id][cross]+gap,-gap)/2
     for(const id of ids){
       const size=sizes[id],along=(reverse?-start-depth:start)+(depth-size[main])/2
       result[id]=horizontal?{x:along,y:across}:{x:across,y:along}
       across+=size[cross]+gap
     }
-    start+=depth+(horizontal?clearance:80)
+    start+=depth+(horizontal?clearance:compact?56:80)
   }
   return result
 }
 
+// Saved positions describe the user's collapsed layout. Reflow only when a
+// growing frame runs into a sibling, without rewriting the saved coordinates.
+function makeRoom(boxes,frames){
+  const ids=Object.keys(boxes)
+  const overlaps=(a,b)=>a.x<b.x+b.w+16&&b.x<a.x+a.w+16&&a.y<b.y+b.h+16&&b.y<a.y+a.h+16
+  if(!frames.some(id=>ids.some(other=>id!==other&&overlaps(boxes[id],boxes[other]))))return
+  const base=Object.fromEntries(ids.map(id=>[id,{...boxes[id]}]))
+  // Each pair gets a separation constraint on its dominant axis. Processing
+  // in coordinate order also propagates displacement through a row of cards.
+  for(const [axis,span,gap] of [['x','w',122],['y','h',68]]){
+    const order=ids.slice().sort((a,b)=>base[a][axis]-base[b][axis])
+    for(const [i,id] of order.entries()){
+      const a=base[id]
+      for(let j=0;j<i;j++){
+        const other=order[j],b=base[other]
+        const horizontal=Math.abs(a.x-b.x)>=Math.abs(a.y-b.y)
+        if(horizontal!==(axis==='x'))continue
+        boxes[id][axis]=Math.max(boxes[id][axis],boxes[other][axis]+boxes[other][span]+gap)
+      }
+    }
+  }
+}
+
+// Keep expansion preferences from other scopes intact. Direct children
+// become frames, grandchildren remain cards until their parent is opened.
+export function setExpansion(data,ids,expanded){
+  const next=new Set(data.open)
+  for(const id of ids)if(expanded)next.add(id);else next.delete(id)
+  data.open=[...next]
+}
+
 export function scene(model,scope,text,options={}) {
   const data=options.data||studio(text),open=options.open||new Set(data.open)
-  const hints=options.hints||positions(text)
+  const hints=options.hints||positions(text),expandable=[]
   const local=Object.create(null),points=Object.create(null),parents=new Map(),frames=[],nodes=[]
   const keys=edgeKeys(model)
   const byId=new Map(model.nodes.map(n=>[n.id,n]))
@@ -193,17 +224,29 @@ export function scene(model,scope,text,options={}) {
       graph.nodes=graph.nodes.filter(n=>options.include.has(n.id))
       graph.edges=graph.edges.filter(e=>options.include.has(e.from)&&options.include.has(e.to))
     }
-    const sizes=Object.create(null),sub=new Map()
+    const sizes=Object.create(null),sub=new Map(),grown=[]
     for(const n of graph.nodes){
-      const frame=n.kind==='group'&&open.has(n.id)&&named(n)
-      if(frame){
+      const groupCard=n.kind==='group',expandableHere=group===scope&&(groupCard||n.file&&options.embed)
+      if(expandableHere)expandable.push(n.id)
+      const expanded=open.has(n.id)&&(expandableHere||options.open&&groupCard)
+      if(expanded&&groupCard){
+        grown.push(n.id)
         const content=collect(n.id)
         sub.set(n.id,content)
         const bounds=extent(content.boxes)
         sizes[n.id]={w:Math.max(245,bounds.x+bounds.w+44),h:Math.max(128,bounds.y+bounds.h+74)}
-      }else sizes[n.id]=options.size?.(n)||{w:W,h:H}
+      }else if(expanded&&n.file){
+        const preview=options.embed(n)
+        sizes[n.id]={w:preview.w,h:preview.h}
+        sub.set(n.id,{preview})
+        grown.push(n.id)
+      }else sizes[n.id]=options.size?.(n,group!==scope)||{w:W,h:H}
     }
-    const initial=arrange(graph,sizes,model.direction,!!data.map,!!data.architecture)
+    // Stack the internals of a system vertically so opening several adjacent
+    // systems does not multiply the width of the overview by their depth.
+    const compact=group!==scope&&!!data.architecture
+    const direction=compact&&['Left','Right'].includes(model.direction)?'Down':model.direction
+    const initial=arrange(graph,sizes,direction,!!data.map,!!data.architecture&&!grown.length,compact)
     // Within an expanded frame, reserve empty space left by an intentional drag.
     if(group!==scope&&graph.nodes.length){
       const x=Math.min(...Object.values(initial).map(p=>p.x))
@@ -214,9 +257,10 @@ export function scene(model,scope,text,options={}) {
     for(const n of graph.nodes){
       const id=n.id,at=Object.hasOwn(hints,id)?hints[id]:initial[id]
       parents.set(id,group)
-      local[id]={x:Math.round(at.x),y:Math.round(at.y)}
-      boxes[id]={...local[id],...sizes[id]}
+      boxes[id]={x:Math.round(at.x),y:Math.round(at.y),...sizes[id]}
     }
+    if(grown.length&&graph.nodes.some(n=>Object.hasOwn(hints,n.id)))makeRoom(boxes,grown)
+    for(const [id,p] of Object.entries(boxes))local[id]={x:p.x,y:p.y}
     if(group!==scope){
       const b=extent(boxes)
       for(const [id,p] of Object.entries(boxes)){
@@ -230,8 +274,12 @@ export function scene(model,scope,text,options={}) {
     for(const n of level.graph.nodes){
       const id=n.id,r=level.boxes[id],nested=level.sub.get(id)
       const p=points[id]={...r,x:r.x+offset.x,y:r.y+offset.y}
-      const node={...n,count:children.get(id)||0}
+      const node={...n,count:children.get(id)||0,inside:parents.get(id)!==scope}
       if(!nested){nodes.push(node);continue}
+      if(nested.preview){
+        frames.push({...node,preview:nested.preview,count:nested.preview.count})
+        continue
+      }
       frames.push(node)
       place(nested,{x:p.x+22,y:p.y+50})
     }
@@ -266,5 +314,5 @@ export function scene(model,scope,text,options={}) {
     }
     edges.push(info)
   })
-  return {nodes,edges,frames,points,local,parents,byId,scope,data}
+  return {nodes,edges,frames,points,local,parents,byId,scope,data,expandable}
 }
