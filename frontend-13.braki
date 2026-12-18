@@ -1,0 +1,253 @@
+diagram[Code pane · Change graph](right)
+dir_web = group["web"] {
+  file_web_readme_md = ["README.md"]
+  dir_web_bench = group["bench"] {
+    file_web_bench_layout_mjs = ["layout.mjs"]
+  }
+  file_web_build_mjs = ["build.mjs"]
+  file_web_index_html = ["index.html"]
+  dir_web_src = group["src"] {
+    file_web_src_app_js = ["app.js"]
+    dir_web_src_canvas = group["canvas"] {
+      file_web_src_canvas_arrange_js = ["arrange.js"]
+      dir_web_src_canvas_art = group["art"] {
+        file_web_src_canvas_art_art_js = ["art.js"]
+        file_web_src_canvas_art_color_js = ["color.js"]
+        file_web_src_canvas_art_glass_js = ["glass.js"]
+        file_web_src_canvas_art_modern_js = ["modern.js"]
+        file_web_src_canvas_art_themes_js = ["themes.js"]
+      }
+      file_web_src_canvas_bends_js = ["bends.js"]
+      file_web_src_canvas_canvas_js = ["canvas.js"]
+      file_web_src_canvas_drawing_js = ["drawing.js"]
+      file_web_src_canvas_file_map_js = ["file-map.js"]
+      file_web_src_canvas_labels_js = ["labels.js"]
+      file_web_src_canvas_routing_js = ["routing.js"]
+    }
+    dir_web_src_diagram = group["diagram"] {
+      file_web_src_diagram_history_ts = ["history.ts"]
+      file_web_src_diagram_model_js = ["model.js"]
+      file_web_src_diagram_studio_js = ["studio.js"]
+    }
+    dir_web_src_features = group["features"] {
+      dir_web_src_features_architecture = group["architecture"] {
+        file_web_src_features_architecture_architecture_ui_js = ["architecture-ui.js"]
+        file_web_src_features_architecture_architecture_js = ["architecture.js"]
+      }
+      dir_web_src_features_blocks = group["blocks"] {
+        file_web_src_features_blocks_block_picker_svelte = ["BlockPicker.svelte"]
+        file_web_src_features_blocks_catalog_ts = ["catalog.ts"]
+        file_web_src_features_blocks_open_picker_ts = ["openPicker.ts"]
+      }
+      dir_web_src_features_code = group["code"] {
+        file_web_src_features_code_code_pane_svelte = ["CodePane.svelte"]
+        file_web_src_features_code_source_editor_svelte = ["SourceEditor.svelte"]
+        file_web_src_features_code_highlight_js = ["highlight.js"]
+        file_web_src_features_code_mount_code_svelte_ts = ["mountCode.svelte.ts"]
+      }
+      dir_web_src_features_header = group["header"] {
+        file_web_src_features_header_header_svelte = ["Header.svelte"]
+        file_web_src_features_header_wordmark_svelte = ["Wordmark.svelte"]
+        file_web_src_features_header_mount_header_svelte_ts = ["mountHeader.svelte.ts"]
+      }
+      dir_web_src_features_help = group["help"] {
+        file_web_src_features_help_docs_js = ["docs.js"]
+      }
+      dir_web_src_features_inspector = group["inspector"] {
+        file_web_src_features_inspector_inspect_js = ["inspect.js"]
+      }
+      dir_web_src_features_review = group["review"] {
+        file_web_src_features_review_codebase_js = ["codebase.js"]
+        file_web_src_features_review_diff_js = ["diff.js"]
+        file_web_src_features_review_patch_js = ["patch.js"]
+        file_web_src_features_review_review_js = ["review.js"]
+      }
+      dir_web_src_features_workspace = group["workspace"] {
+        file_web_src_features_workspace_diagram_list_svelte = ["DiagramList.svelte"]
+        file_web_src_features_workspace_sidebar_svelte = ["Sidebar.svelte"]
+        file_web_src_features_workspace_mount_sidebar_svelte_ts = ["mountSidebar.svelte.ts"]
+      }
+    }
+    dir_web_src_storage = group["storage"] {
+      file_web_src_storage_storage_js = ["storage.js"]
+    }
+    dir_web_src_ui = group["ui"] {
+      file_web_src_ui_icon_svelte = ["Icon.svelte"]
+      file_web_src_ui_icon_button_svelte = ["IconButton.svelte"]
+      file_web_src_ui_style_css = ["style.css"]
+      file_web_src_ui_ui_js = ["ui.js"]
+    }
+  }
+  dir_web_tests = group["tests"] {
+    file_web_tests_architecture_test_mjs = ["architecture.test.mjs"]
+    file_web_tests_bends_test_mjs = ["bends.test.mjs"]
+    file_web_tests_diff_test_mjs = ["diff.test.mjs"]
+    file_web_tests_editor_test_mjs = ["editor.test.mjs"]
+    file_web_tests_expansion_test_mjs = ["expansion.test.mjs"]
+    file_web_tests_history_test_mjs = ["history.test.mjs"]
+    file_web_tests_inspector_test_mjs = ["inspector.test.mjs"]
+    file_web_tests_layout_test_mjs = ["layout.test.mjs"]
+    file_web_tests_storage_test_mjs = ["storage.test.mjs"]
+    file_web_tests_studio_test_mjs = ["studio.test.mjs"]
+  }
+  file_web_vite_config_js = ["vite.config.js"]
+}
+{file_web_bench_layout_mjs} > {file_web_src_diagram_model_js}
+{file_web_bench_layout_mjs} > {file_web_src_diagram_studio_js}
+{file_web_bench_layout_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_bench_layout_mjs} > {file_web_src_canvas_file_map_js}
+{file_web_bench_layout_mjs} > {file_web_src_features_review_codebase_js}
+{file_web_src_app_js} > {file_web_src_ui_ui_js}
+{file_web_src_app_js} > {file_web_src_diagram_model_js}
+{file_web_src_app_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_app_js} > {file_web_src_canvas_canvas_js}
+{file_web_src_app_js} > {file_web_src_diagram_history_ts}
+{file_web_src_app_js} > {file_web_src_features_header_mount_header_svelte_ts}
+{file_web_src_app_js} > {file_web_src_features_workspace_mount_sidebar_svelte_ts}
+{file_web_src_app_js} > {file_web_src_features_blocks_catalog_ts}
+{file_web_src_app_js} > {file_web_src_features_blocks_open_picker_ts}
+{file_web_src_app_js} > {file_web_src_features_inspector_inspect_js}
+{file_web_src_app_js} > {file_web_src_storage_storage_js}
+{file_web_src_app_js} > {file_web_src_features_help_docs_js}
+{file_web_src_app_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_app_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_app_js} > {file_web_src_canvas_drawing_js}
+{file_web_src_app_js} > {file_web_src_diagram_studio_js}
+{file_web_src_app_js} > {file_web_src_features_review_review_js}
+{file_web_src_app_js} > {file_web_src_features_code_mount_code_svelte_ts}
+{file_web_src_app_js} > {file_web_src_features_review_diff_js}
+{file_web_src_app_js} > {file_web_src_features_review_patch_js}
+{file_web_src_app_js} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_app_js} > {file_web_src_features_architecture_architecture_ui_js}
+{file_web_src_app_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_canvas_art_art_js} > {file_web_src_canvas_art_modern_js}
+{file_web_src_canvas_art_art_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_canvas_art_color_js} > {file_web_src_diagram_model_js}
+{file_web_src_canvas_art_color_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_art_themes_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_art_themes_js} > {file_web_src_diagram_model_js}
+{file_web_src_canvas_art_themes_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_canvas_art_themes_js} > {file_web_src_canvas_art_glass_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_file_map_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_diagram_model_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_routing_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_bends_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_diagram_studio_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_drawing_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_labels_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_bends_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_routing_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_file_map_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_diagram_model_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_diagram_studio_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_art_glass_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_diagram_studio_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_canvas_routing_js} > {file_web_src_canvas_bends_js}
+{file_web_src_diagram_studio_js} > {file_web_src_canvas_arrange_js}
+{file_web_src_diagram_studio_js} > {file_web_src_diagram_model_js}
+{file_web_src_diagram_studio_js} > {file_web_src_canvas_routing_js}
+{file_web_src_features_architecture_architecture_ui_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_architecture_architecture_ui_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_features_architecture_architecture_ui_js} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_features_architecture_architecture_js} > {file_web_src_diagram_model_js}
+{file_web_src_features_architecture_architecture_js} > {file_web_src_diagram_studio_js}
+{file_web_src_features_blocks_block_picker_svelte} > {file_web_src_canvas_art_art_js}
+{file_web_src_features_blocks_block_picker_svelte} > {file_web_src_ui_icon_svelte}
+{file_web_src_features_blocks_block_picker_svelte} > {file_web_src_features_blocks_catalog_ts}
+{file_web_src_features_blocks_catalog_ts} > {file_web_src_diagram_model_js}
+{file_web_src_features_blocks_catalog_ts} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_features_blocks_open_picker_ts} > {file_web_src_ui_ui_js}
+{file_web_src_features_blocks_open_picker_ts} > {file_web_src_features_blocks_block_picker_svelte}
+{file_web_src_features_code_code_pane_svelte} > {file_web_src_ui_icon_button_svelte}
+{file_web_src_features_code_code_pane_svelte} > {file_web_src_features_code_source_editor_svelte}
+{file_web_src_features_code_source_editor_svelte} > {file_web_src_features_code_highlight_js}
+{file_web_src_features_code_highlight_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_code_mount_code_svelte_ts} > {file_web_src_features_code_code_pane_svelte}
+{file_web_src_features_header_header_svelte} > {file_web_src_ui_icon_button_svelte}
+{file_web_src_features_header_header_svelte} > {file_web_src_ui_icon_svelte}
+{file_web_src_features_header_header_svelte} > {file_web_src_features_header_wordmark_svelte}
+{file_web_src_features_header_mount_header_svelte_ts} > {file_web_src_features_header_header_svelte}
+{file_web_src_features_help_docs_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_diagram_studio_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_diagram_model_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_features_review_codebase_js} > {file_web_src_diagram_model_js}
+{file_web_src_features_review_codebase_js} > {file_web_src_diagram_studio_js}
+{file_web_src_features_review_codebase_js} > {file_web_src_features_review_patch_js}
+{file_web_src_features_review_diff_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_review_diff_js} > {file_web_src_features_review_patch_js}
+{file_web_src_features_review_review_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_review_review_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_features_review_review_js} > {file_web_src_diagram_studio_js}
+{file_web_src_features_review_review_js} > {file_web_src_features_review_diff_js}
+{file_web_src_features_review_review_js} > {file_web_src_features_review_patch_js}
+{file_web_src_features_workspace_diagram_list_svelte} > {file_web_src_ui_icon_svelte}
+{file_web_src_features_workspace_diagram_list_svelte} > {file_web_src_ui_icon_button_svelte}
+{file_web_src_features_workspace_sidebar_svelte} > {file_web_src_ui_icon_svelte}
+{file_web_src_features_workspace_sidebar_svelte} > {file_web_src_ui_icon_button_svelte}
+{file_web_src_features_workspace_sidebar_svelte} > {file_web_src_features_workspace_diagram_list_svelte}
+{file_web_src_features_workspace_sidebar_svelte} > {file_web_src_features_blocks_block_picker_svelte}
+{file_web_src_features_workspace_mount_sidebar_svelte_ts} > {file_web_src_features_workspace_sidebar_svelte}
+{file_web_src_storage_storage_js} > {file_web_src_diagram_model_js}
+{file_web_src_storage_storage_js} > {file_web_src_diagram_history_ts}
+{file_web_src_ui_icon_svelte} > {file_web_src_ui_ui_js}
+{file_web_src_ui_icon_button_svelte} > {file_web_src_ui_icon_svelte}
+{file_web_tests_architecture_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_architecture_test_mjs} > {file_web_src_features_architecture_architecture_js}
+{file_web_tests_architecture_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_architecture_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_canvas_bends_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_canvas_routing_js}
+{file_web_tests_diff_test_mjs} > {file_web_src_features_review_codebase_js}
+{file_web_tests_diff_test_mjs} > {file_web_src_features_review_patch_js}
+{file_web_tests_diff_test_mjs} > {file_web_src_features_review_diff_js}
+{file_web_tests_diff_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_canvas_art_color_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_canvas_art_themes_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_storage_storage_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_canvas_routing_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_canvas_art_themes_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_canvas_art_color_js}
+{file_web_tests_history_test_mjs} > {file_web_src_diagram_history_ts}
+{file_web_tests_history_test_mjs} > {file_web_src_storage_storage_js}
+{file_web_tests_inspector_test_mjs} > {file_web_src_ui_ui_js}
+{file_web_tests_layout_test_mjs} > {file_web_bench_layout_mjs}
+{file_web_tests_layout_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_layout_test_mjs} > {file_web_src_canvas_bends_js}
+{file_web_tests_storage_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_storage_test_mjs} > {file_web_src_storage_storage_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_features_review_codebase_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_features_code_highlight_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_canvas_file_map_js}
+{file_web_index_html} > {file_web_src_ui_style_css}
+{file_web_index_html} > {file_web_src_app_js}
+// @studio {"open":["dir_web"],"map":true,"paths":{"file_web_readme_md":"web/README.md","file_web_bench_layout_mjs":"web/bench/layout.mjs","file_web_build_mjs":"web/build.mjs","file_web_index_html":"web/index.html","file_web_src_app_js":"web/src/app.js","file_web_src_canvas_arrange_js":"web/src/canvas/arrange.js","file_web_src_canvas_art_art_js":"web/src/canvas/art/art.js","file_web_src_canvas_art_color_js":"web/src/canvas/art/color.js","file_web_src_canvas_art_glass_js":"web/src/canvas/art/glass.js","file_web_src_canvas_art_modern_js":"web/src/canvas/art/modern.js","file_web_src_canvas_art_themes_js":"web/src/canvas/art/themes.js","file_web_src_canvas_bends_js":"web/src/canvas/bends.js","file_web_src_canvas_canvas_js":"web/src/canvas/canvas.js","file_web_src_canvas_drawing_js":"web/src/canvas/drawing.js","file_web_src_canvas_file_map_js":"web/src/canvas/file-map.js","file_web_src_canvas_labels_js":"web/src/canvas/labels.js","file_web_src_canvas_routing_js":"web/src/canvas/routing.js","file_web_src_diagram_history_ts":"web/src/diagram/history.ts","file_web_src_diagram_model_js":"web/src/diagram/model.js","file_web_src_diagram_studio_js":"web/src/diagram/studio.js","file_web_src_features_architecture_architecture_ui_js":"web/src/features/architecture/architecture-ui.js","file_web_src_features_architecture_architecture_js":"web/src/features/architecture/architecture.js","file_web_src_features_blocks_block_picker_svelte":"web/src/features/blocks/BlockPicker.svelte","file_web_src_features_blocks_catalog_ts":"web/src/features/blocks/catalog.ts","file_web_src_features_blocks_open_picker_ts":"web/src/features/blocks/openPicker.ts","file_web_src_features_code_code_pane_svelte":"web/src/features/code/CodePane.svelte","file_web_src_features_code_source_editor_svelte":"web/src/features/code/SourceEditor.svelte","file_web_src_features_code_highlight_js":"web/src/features/code/highlight.js","file_web_src_features_code_mount_code_svelte_ts":"web/src/features/code/mountCode.svelte.ts","file_web_src_features_header_header_svelte":"web/src/features/header/Header.svelte","file_web_src_features_header_wordmark_svelte":"web/src/features/header/Wordmark.svelte","file_web_src_features_header_mount_header_svelte_ts":"web/src/features/header/mountHeader.svelte.ts","file_web_src_features_help_docs_js":"web/src/features/help/docs.js","file_web_src_features_inspector_inspect_js":"web/src/features/inspector/inspect.js","file_web_src_features_review_codebase_js":"web/src/features/review/codebase.js","file_web_src_features_review_diff_js":"web/src/features/review/diff.js","file_web_src_features_review_patch_js":"web/src/features/review/patch.js","file_web_src_features_review_review_js":"web/src/features/review/review.js","file_web_src_features_workspace_diagram_list_svelte":"web/src/features/workspace/DiagramList.svelte","file_web_src_features_workspace_sidebar_svelte":"web/src/features/workspace/Sidebar.svelte","file_web_src_features_workspace_mount_sidebar_svelte_ts":"web/src/features/workspace/mountSidebar.svelte.ts","file_web_src_storage_storage_js":"web/src/storage/storage.js","file_web_src_ui_icon_svelte":"web/src/ui/Icon.svelte","file_web_src_ui_icon_button_svelte":"web/src/ui/IconButton.svelte","file_web_src_ui_style_css":"web/src/ui/style.css","file_web_src_ui_ui_js":"web/src/ui/ui.js","file_web_tests_architecture_test_mjs":"web/tests/architecture.test.mjs","file_web_tests_bends_test_mjs":"web/tests/bends.test.mjs","file_web_tests_diff_test_mjs":"web/tests/diff.test.mjs","file_web_tests_editor_test_mjs":"web/tests/editor.test.mjs","file_web_tests_expansion_test_mjs":"web/tests/expansion.test.mjs","file_web_tests_history_test_mjs":"web/tests/history.test.mjs","file_web_tests_inspector_test_mjs":"web/tests/inspector.test.mjs","file_web_tests_layout_test_mjs":"web/tests/layout.test.mjs","file_web_tests_storage_test_mjs":"web/tests/storage.test.mjs","file_web_tests_studio_test_mjs":"web/tests/studio.test.mjs","file_web_vite_config_js":"web/vite.config.js"},"diff":{"file_web_readme_md":{"status":"Modified","added":23,"removed":12,"hunks":[[35,35]]},"file_web_index_html":{"status":"Modified","added":1,"removed":9,"hunks":[[16,16]]},"file_web_src_app_js":{"status":"Modified","added":18,"removed":26,"hunks":[[17,17],[26,26],[157,162],[170,175],[185,190],[207,209],[216,218],[234,236],[917,909],[940,931]]},"file_web_src_features_code_code_pane_svelte":{"status":"Added","added":48,"removed":0,"hunks":[[0,1]]},"file_web_src_features_code_source_editor_svelte":{"status":"Added","added":48,"removed":0,"hunks":[[0,1]]},"file_web_src_features_code_mount_code_svelte_ts":{"status":"Added","added":29,"removed":0,"hunks":[[0,1]]},"file_web_src_ui_style_css":{"status":"Modified","added":0,"removed":1,"hunks":[[127,127]]}},"patchHash":"9754dcce0e9189b98ff8d8d00d02227c3b80e7b06e9a01a3271930e056d7665e","scanned":55,"notes":{"file_web_src_features_code_code_pane_svelte":"Check issue navigation and the Preview and Copy controls at narrow widths.","file_web_src_features_code_source_editor_svelte":"Type in the middle of a line, undo a typing burst, and check diagnostic selection after a file switch.","file_web_src_app_js":"The editor coordinator still validates, records history and saves. Verify that the pane does not save independently."},"nested":{"[null]":["dir_web_src","dir_web_src_features","dir_web_src_features_code"]}}

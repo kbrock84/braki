@@ -1,0 +1,206 @@
+diagram[Folder moves · Change graph](right)
+dir_examples = group["examples"] {
+  file_examples_editor_review_braki = ["editor-review.braki"]
+}
+dir_web = group["web"] {
+  dir_web_bench = group["bench"] {
+    file_web_bench_layout_mjs = ["layout.mjs"]
+  }
+  file_web_build_mjs = ["build.mjs"]
+  file_web_index_html = ["index.html"]
+  dir_web_public = group["public"] {
+    file_web_public_braki_architecture_json = ["braki-architecture.json"]
+  }
+  dir_web_src = group["src"] {
+    file_web_src_app_js = ["app.js"]
+    dir_web_src_canvas = group["canvas"] {
+      file_web_src_canvas_arrange_js = ["arrange.js"]
+      dir_web_src_canvas_art = group["art"] {
+        file_web_src_canvas_art_art_js = ["art.js"]
+        file_web_src_canvas_art_color_js = ["color.js"]
+        file_web_src_canvas_art_glass_js = ["glass.js"]
+        file_web_src_canvas_art_modern_js = ["modern.js"]
+        file_web_src_canvas_art_themes_js = ["themes.js"]
+      }
+      file_web_src_canvas_bends_js = ["bends.js"]
+      file_web_src_canvas_canvas_js = ["canvas.js"]
+      file_web_src_canvas_drawing_js = ["drawing.js"]
+      file_web_src_canvas_file_map_js = ["file-map.js"]
+      file_web_src_canvas_labels_js = ["labels.js"]
+      file_web_src_canvas_routing_js = ["routing.js"]
+    }
+    dir_web_src_diagram = group["diagram"] {
+      file_web_src_diagram_model_js = ["model.js"]
+      file_web_src_diagram_studio_js = ["studio.js"]
+    }
+    dir_web_src_features = group["features"] {
+      dir_web_src_features_architecture = group["architecture"] {
+        file_web_src_features_architecture_architecture_ui_js = ["architecture-ui.js"]
+        file_web_src_features_architecture_architecture_js = ["architecture.js"]
+      }
+      dir_web_src_features_code = group["code"] {
+        file_web_src_features_code_highlight_js = ["highlight.js"]
+      }
+      dir_web_src_features_help = group["help"] {
+        file_web_src_features_help_docs_js = ["docs.js"]
+      }
+      dir_web_src_features_inspector = group["inspector"] {
+        file_web_src_features_inspector_inspect_js = ["inspect.js"]
+      }
+      dir_web_src_features_review = group["review"] {
+        file_web_src_features_review_codebase_js = ["codebase.js"]
+        file_web_src_features_review_diff_js = ["diff.js"]
+        file_web_src_features_review_patch_js = ["patch.js"]
+        file_web_src_features_review_review_js = ["review.js"]
+      }
+    }
+    dir_web_src_storage = group["storage"] {
+      file_web_src_storage_storage_js = ["storage.js"]
+    }
+    dir_web_src_ui = group["ui"] {
+      file_web_src_ui_studio_css = ["studio.css"]
+      file_web_src_ui_style_css = ["style.css"]
+      file_web_src_ui_ui_js = ["ui.js"]
+    }
+  }
+  dir_web_tests = group["tests"] {
+    file_web_tests_architecture_test_mjs = ["architecture.test.mjs"]
+    file_web_tests_bends_test_mjs = ["bends.test.mjs"]
+    file_web_tests_diff_test_mjs = ["diff.test.mjs"]
+    file_web_tests_editor_test_mjs = ["editor.test.mjs"]
+    file_web_tests_expansion_test_mjs = ["expansion.test.mjs"]
+    file_web_tests_inspector_test_mjs = ["inspector.test.mjs"]
+    file_web_tests_layout_test_mjs = ["layout.test.mjs"]
+    file_web_tests_storage_test_mjs = ["storage.test.mjs"]
+    file_web_tests_studio_test_mjs = ["studio.test.mjs"]
+  }
+  file_web_vite_config_js = ["vite.config.js"]
+}
+{file_web_bench_layout_mjs} > {file_web_src_diagram_model_js}
+{file_web_bench_layout_mjs} > {file_web_src_diagram_studio_js}
+{file_web_bench_layout_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_bench_layout_mjs} > {file_web_src_canvas_file_map_js}
+{file_web_bench_layout_mjs} > {file_web_src_features_review_codebase_js}
+{file_web_src_app_js} > {file_web_src_ui_ui_js}
+{file_web_src_app_js} > {file_web_src_diagram_model_js}
+{file_web_src_app_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_app_js} > {file_web_src_canvas_canvas_js}
+{file_web_src_app_js} > {file_web_src_features_inspector_inspect_js}
+{file_web_src_app_js} > {file_web_src_storage_storage_js}
+{file_web_src_app_js} > {file_web_src_features_help_docs_js}
+{file_web_src_app_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_app_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_app_js} > {file_web_src_canvas_drawing_js}
+{file_web_src_app_js} > {file_web_src_diagram_studio_js}
+{file_web_src_app_js} > {file_web_src_features_review_review_js}
+{file_web_src_app_js} > {file_web_src_features_code_highlight_js}
+{file_web_src_app_js} > {file_web_src_features_review_diff_js}
+{file_web_src_app_js} > {file_web_src_features_review_patch_js}
+{file_web_src_app_js} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_app_js} > {file_web_src_features_architecture_architecture_ui_js}
+{file_web_src_app_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_canvas_art_art_js} > {file_web_src_canvas_art_modern_js}
+{file_web_src_canvas_art_art_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_canvas_art_color_js} > {file_web_src_diagram_model_js}
+{file_web_src_canvas_art_color_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_art_themes_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_art_themes_js} > {file_web_src_diagram_model_js}
+{file_web_src_canvas_art_themes_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_canvas_art_themes_js} > {file_web_src_canvas_art_glass_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_file_map_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_diagram_model_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_routing_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_bends_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_diagram_studio_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_canvas_canvas_js} > {file_web_src_canvas_drawing_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_labels_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_bends_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_routing_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_file_map_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_diagram_model_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_diagram_studio_js}
+{file_web_src_canvas_drawing_js} > {file_web_src_canvas_art_glass_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_ui_ui_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_diagram_studio_js}
+{file_web_src_canvas_file_map_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_canvas_routing_js} > {file_web_src_canvas_bends_js}
+{file_web_src_diagram_studio_js} > {file_web_src_canvas_arrange_js}
+{file_web_src_diagram_studio_js} > {file_web_src_diagram_model_js}
+{file_web_src_diagram_studio_js} > {file_web_src_canvas_routing_js}
+{file_web_src_features_architecture_architecture_ui_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_architecture_architecture_ui_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_features_architecture_architecture_ui_js} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_features_architecture_architecture_js} > {file_web_src_diagram_model_js}
+{file_web_src_features_architecture_architecture_js} > {file_web_src_diagram_studio_js}
+{file_web_src_features_code_highlight_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_help_docs_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_features_architecture_architecture_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_diagram_studio_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_diagram_model_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_canvas_art_art_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_canvas_art_color_js}
+{file_web_src_features_inspector_inspect_js} > {file_web_src_canvas_art_themes_js}
+{file_web_src_features_review_codebase_js} > {file_web_src_diagram_model_js}
+{file_web_src_features_review_codebase_js} > {file_web_src_diagram_studio_js}
+{file_web_src_features_review_codebase_js} > {file_web_src_features_review_patch_js}
+{file_web_src_features_review_diff_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_review_diff_js} > {file_web_src_features_review_patch_js}
+{file_web_src_features_review_review_js} > {file_web_src_ui_ui_js}
+{file_web_src_features_review_review_js} > {file_web_src_features_review_codebase_js}
+{file_web_src_features_review_review_js} > {file_web_src_diagram_studio_js}
+{file_web_src_features_review_review_js} > {file_web_src_features_review_diff_js}
+{file_web_src_features_review_review_js} > {file_web_src_features_review_patch_js}
+{file_web_src_storage_storage_js} > {file_web_src_diagram_model_js}
+{file_web_tests_architecture_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_architecture_test_mjs} > {file_web_src_features_architecture_architecture_js}
+{file_web_tests_architecture_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_architecture_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_canvas_bends_js}
+{file_web_tests_bends_test_mjs} > {file_web_src_canvas_routing_js}
+{file_web_tests_diff_test_mjs} > {file_web_src_features_review_codebase_js}
+{file_web_tests_diff_test_mjs} > {file_web_src_features_review_patch_js}
+{file_web_tests_diff_test_mjs} > {file_web_src_features_review_diff_js}
+{file_web_tests_diff_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_canvas_art_color_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_canvas_art_themes_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_editor_test_mjs} > {file_web_src_storage_storage_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_canvas_routing_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_canvas_art_themes_js}
+{file_web_tests_expansion_test_mjs} > {file_web_src_canvas_art_color_js}
+{file_web_tests_inspector_test_mjs} > {file_web_src_ui_ui_js}
+{file_web_tests_layout_test_mjs} > {file_web_bench_layout_mjs}
+{file_web_tests_layout_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_layout_test_mjs} > {file_web_src_canvas_bends_js}
+{file_web_tests_storage_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_storage_test_mjs} > {file_web_src_storage_storage_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_diagram_model_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_diagram_studio_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_features_review_codebase_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_features_code_highlight_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_canvas_drawing_js}
+{file_web_tests_studio_test_mjs} > {file_web_src_canvas_file_map_js}
+{file_web_index_html} > {file_web_src_ui_style_css}
+{file_web_index_html} > {file_web_src_ui_studio_css}
+{file_web_index_html} > {file_web_src_app_js}
+// @studio {"open":["dir_web"],"map":true,"paths":{"file_examples_editor_review_braki":"examples/editor-review.braki","file_web_bench_layout_mjs":"web/bench/layout.mjs","file_web_build_mjs":"web/build.mjs","file_web_index_html":"web/index.html","file_web_public_braki_architecture_json":"web/public/braki-architecture.json","file_web_src_app_js":"web/src/app.js","file_web_src_canvas_arrange_js":"web/src/canvas/arrange.js","file_web_src_canvas_art_art_js":"web/src/canvas/art/art.js","file_web_src_canvas_art_color_js":"web/src/canvas/art/color.js","file_web_src_canvas_art_glass_js":"web/src/canvas/art/glass.js","file_web_src_canvas_art_modern_js":"web/src/canvas/art/modern.js","file_web_src_canvas_art_themes_js":"web/src/canvas/art/themes.js","file_web_src_canvas_bends_js":"web/src/canvas/bends.js","file_web_src_canvas_canvas_js":"web/src/canvas/canvas.js","file_web_src_canvas_drawing_js":"web/src/canvas/drawing.js","file_web_src_canvas_file_map_js":"web/src/canvas/file-map.js","file_web_src_canvas_labels_js":"web/src/canvas/labels.js","file_web_src_canvas_routing_js":"web/src/canvas/routing.js","file_web_src_diagram_model_js":"web/src/diagram/model.js","file_web_src_diagram_studio_js":"web/src/diagram/studio.js","file_web_src_features_architecture_architecture_ui_js":"web/src/features/architecture/architecture-ui.js","file_web_src_features_architecture_architecture_js":"web/src/features/architecture/architecture.js","file_web_src_features_code_highlight_js":"web/src/features/code/highlight.js","file_web_src_features_help_docs_js":"web/src/features/help/docs.js","file_web_src_features_inspector_inspect_js":"web/src/features/inspector/inspect.js","file_web_src_features_review_codebase_js":"web/src/features/review/codebase.js","file_web_src_features_review_diff_js":"web/src/features/review/diff.js","file_web_src_features_review_patch_js":"web/src/features/review/patch.js","file_web_src_features_review_review_js":"web/src/features/review/review.js","file_web_src_storage_storage_js":"web/src/storage/storage.js","file_web_src_ui_studio_css":"web/src/ui/studio.css","file_web_src_ui_style_css":"web/src/ui/style.css","file_web_src_ui_ui_js":"web/src/ui/ui.js","file_web_tests_architecture_test_mjs":"web/tests/architecture.test.mjs","file_web_tests_bends_test_mjs":"web/tests/bends.test.mjs","file_web_tests_diff_test_mjs":"web/tests/diff.test.mjs","file_web_tests_editor_test_mjs":"web/tests/editor.test.mjs","file_web_tests_expansion_test_mjs":"web/tests/expansion.test.mjs","file_web_tests_inspector_test_mjs":"web/tests/inspector.test.mjs","file_web_tests_layout_test_mjs":"web/tests/layout.test.mjs","file_web_tests_storage_test_mjs":"web/tests/storage.test.mjs","file_web_tests_studio_test_mjs":"web/tests/studio.test.mjs","file_web_vite_config_js":"web/vite.config.js"},"diff":{"file_examples_editor_review_braki":{"status":"Modified","added":1,"removed":1,"hunks":[[6,6]]},"file_web_bench_layout_mjs":{"status":"Modified","added":5,"removed":5,"hunks":[[1,1]]},"file_web_index_html":{"status":"Modified","added":3,"removed":3,"hunks":[[8,8]]},"file_web_public_braki_architecture_json":{"status":"Modified","added":11,"removed":11,"hunks":[[10,10],[21,21],[32,32],[45,45],[112,112],[123,123],[134,134]]},"file_web_src_app_js":{"status":"Renamed","added":18,"removed":18,"hunks":[[1,1]],"previous":"web/site/app.js"},"file_web_src_canvas_arrange_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/arrange.js"},"file_web_src_canvas_art_art_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/art.js"},"file_web_src_canvas_art_color_js":{"status":"Renamed","added":2,"removed":2,"hunks":[[1,1]],"previous":"web/site/color.js"},"file_web_src_canvas_art_glass_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/glass.js"},"file_web_src_canvas_art_modern_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/modern.js"},"file_web_src_canvas_art_themes_js":{"status":"Renamed","added":2,"removed":2,"hunks":[[1,1]],"previous":"web/site/themes.js"},"file_web_src_canvas_bends_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/bends.js"},"file_web_src_canvas_canvas_js":{"status":"Renamed","added":6,"removed":6,"hunks":[[1,1]],"previous":"web/site/canvas.js"},"file_web_src_canvas_drawing_js":{"status":"Renamed","added":9,"removed":9,"hunks":[[1,1]],"previous":"web/site/drawing.js"},"file_web_src_canvas_file_map_js":{"status":"Renamed","added":5,"removed":5,"hunks":[[1,1]],"previous":"web/site/file-map.js"},"file_web_src_canvas_labels_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/labels.js"},"file_web_src_canvas_routing_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/routing.js"},"file_web_src_diagram_model_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/model.js"},"file_web_src_diagram_studio_js":{"status":"Renamed","added":3,"removed":3,"hunks":[[1,1]],"previous":"web/site/studio.js"},"file_web_src_features_architecture_architecture_ui_js":{"status":"Renamed","added":2,"removed":2,"hunks":[[1,1]],"previous":"web/site/architecture-ui.js"},"file_web_src_features_architecture_architecture_js":{"status":"Renamed","added":2,"removed":2,"hunks":[[1,1]],"previous":"web/site/architecture.js"},"file_web_src_features_code_highlight_js":{"status":"Renamed","added":1,"removed":1,"hunks":[[1,1]],"previous":"web/site/highlight.js"},"file_web_src_features_help_docs_js":{"status":"Renamed","added":1,"removed":1,"hunks":[[1,1]],"previous":"web/site/docs.js"},"file_web_src_features_inspector_inspect_js":{"status":"Renamed","added":7,"removed":7,"hunks":[[1,1]],"previous":"web/site/inspect.js"},"file_web_src_features_review_codebase_js":{"status":"Renamed","added":2,"removed":2,"hunks":[[1,1]],"previous":"web/site/codebase.js"},"file_web_src_features_review_diff_js":{"status":"Renamed","added":1,"removed":1,"hunks":[[1,1]],"previous":"web/site/diff.js"},"file_web_src_features_review_patch_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/patch.js"},"file_web_src_features_review_review_js":{"status":"Renamed","added":2,"removed":2,"hunks":[[1,1]],"previous":"web/site/review.js"},"file_web_src_storage_storage_js":{"status":"Renamed","added":1,"removed":1,"hunks":[[1,1]],"previous":"web/site/storage.js"},"file_web_src_ui_studio_css":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/studio.css"},"file_web_src_ui_style_css":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/style.css"},"file_web_src_ui_ui_js":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/ui.js"},"file_web_tests_architecture_test_mjs":{"status":"Modified","added":4,"removed":4,"hunks":[[1,1]]},"file_web_tests_bends_test_mjs":{"status":"Modified","added":5,"removed":5,"hunks":[[1,1]]},"file_web_tests_diff_test_mjs":{"status":"Modified","added":4,"removed":4,"hunks":[[1,1]]},"file_web_tests_editor_test_mjs":{"status":"Modified","added":5,"removed":5,"hunks":[[1,1]]},"file_web_tests_expansion_test_mjs":{"status":"Modified","added":7,"removed":7,"hunks":[[1,1],[199,199]]},"file_web_tests_inspector_test_mjs":{"status":"Modified","added":1,"removed":1,"hunks":[[1,1]]},"file_web_tests_layout_test_mjs":{"status":"Modified","added":2,"removed":2,"hunks":[[1,1]]},"file_web_tests_storage_test_mjs":{"status":"Modified","added":2,"removed":2,"hunks":[[2,2]]},"file_web_tests_studio_test_mjs":{"status":"Modified","added":6,"removed":6,"hunks":[[1,1]]}},"patchHash":"e75b75c360766d4784ff0e9ff7266a468d9bc0676e95ade9c7e1b64d0ccc430c","scanned":39,"notes":{"file_web_src_app_js":"Start at the updated entry point. Check the new diagram, canvas, storage and feature imports.","file_web_index_html":"The page now loads src/app.js and the two stylesheets from src/ui.","file_web_bench_layout_mjs":"The layout benchmark follows the same renderer and compiler as the editor.","file_web_tests_expansion_test_mjs":"Check the stylesheet fixture path as well as the moved JavaScript modules."},"nested":{"[null]":["dir_web_src"]}}

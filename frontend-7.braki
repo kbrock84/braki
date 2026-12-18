@@ -1,0 +1,192 @@
+diagram[Editor build · Change graph](right)
+dir_github = group[".github"] {
+  dir_github_workflows = group["workflows"] {
+    file_github_workflows_release_yml = ["release.yml"]
+  }
+}
+file_gitignore = [".gitignore"]
+file_contributing_md = ["CONTRIBUTING.md"]
+file_readme_md = ["README.md"]
+dir_web = group["web"] {
+  file_web_readme_md = ["README.md"]
+  dir_web_bench = group["bench"] {
+    file_web_bench_layout_mjs = ["layout.mjs"]
+  }
+  file_web_build_mjs = ["build.mjs"]
+  file_web_index_html = ["index.html"]
+  file_web_package_lock_json = ["package-lock.json"]
+  file_web_package_json = ["package.json"]
+  dir_web_public = group["public"] {
+    file_web_public_cname = ["CNAME"]
+    file_web_public_bot_svg = ["bot.svg"]
+    file_web_public_braki_architecture_json = ["braki-architecture.json"]
+    file_web_public_mark_svg = ["mark.svg"]
+  }
+  dir_web_site = group["site"] {
+    file_web_site_app_js = ["app.js"]
+    file_web_site_architecture_ui_js = ["architecture-ui.js"]
+    file_web_site_architecture_js = ["architecture.js"]
+    file_web_site_arrange_js = ["arrange.js"]
+    file_web_site_art_js = ["art.js"]
+    file_web_site_bends_js = ["bends.js"]
+    file_web_site_canvas_js = ["canvas.js"]
+    file_web_site_codebase_js = ["codebase.js"]
+    file_web_site_color_js = ["color.js"]
+    file_web_site_diff_js = ["diff.js"]
+    file_web_site_docs_js = ["docs.js"]
+    file_web_site_drawing_js = ["drawing.js"]
+    file_web_site_file_map_js = ["file-map.js"]
+    file_web_site_glass_js = ["glass.js"]
+    file_web_site_highlight_js = ["highlight.js"]
+    file_web_site_inspect_js = ["inspect.js"]
+    file_web_site_labels_js = ["labels.js"]
+    file_web_site_model_js = ["model.js"]
+    file_web_site_modern_js = ["modern.js"]
+    file_web_site_patch_js = ["patch.js"]
+    file_web_site_review_js = ["review.js"]
+    file_web_site_routing_js = ["routing.js"]
+    file_web_site_storage_js = ["storage.js"]
+    file_web_site_studio_js = ["studio.js"]
+    file_web_site_themes_js = ["themes.js"]
+    file_web_site_ui_js = ["ui.js"]
+  }
+  dir_web_tests = group["tests"] {
+    file_web_tests_architecture_test_mjs = ["architecture.test.mjs"]
+    file_web_tests_bends_test_mjs = ["bends.test.mjs"]
+    file_web_tests_diff_test_mjs = ["diff.test.mjs"]
+    file_web_tests_editor_test_mjs = ["editor.test.mjs"]
+    file_web_tests_expansion_test_mjs = ["expansion.test.mjs"]
+    file_web_tests_inspector_test_mjs = ["inspector.test.mjs"]
+    file_web_tests_layout_test_mjs = ["layout.test.mjs"]
+    file_web_tests_storage_test_mjs = ["storage.test.mjs"]
+    file_web_tests_studio_test_mjs = ["studio.test.mjs"]
+  }
+  file_web_vite_config_js = ["vite.config.js"]
+}
+{file_web_bench_layout_mjs} > {file_web_site_model_js}
+{file_web_bench_layout_mjs} > {file_web_site_studio_js}
+{file_web_bench_layout_mjs} > {file_web_site_drawing_js}
+{file_web_bench_layout_mjs} > {file_web_site_file_map_js}
+{file_web_bench_layout_mjs} > {file_web_site_codebase_js}
+{file_web_site_app_js} > {file_web_site_ui_js}
+{file_web_site_app_js} > {file_web_site_model_js}
+{file_web_site_app_js} > {file_web_site_art_js}
+{file_web_site_app_js} > {file_web_site_canvas_js}
+{file_web_site_app_js} > {file_web_site_inspect_js}
+{file_web_site_app_js} > {file_web_site_storage_js}
+{file_web_site_app_js} > {file_web_site_docs_js}
+{file_web_site_app_js} > {file_web_site_themes_js}
+{file_web_site_app_js} > {file_web_site_color_js}
+{file_web_site_app_js} > {file_web_site_drawing_js}
+{file_web_site_app_js} > {file_web_site_studio_js}
+{file_web_site_app_js} > {file_web_site_review_js}
+{file_web_site_app_js} > {file_web_site_highlight_js}
+{file_web_site_app_js} > {file_web_site_diff_js}
+{file_web_site_app_js} > {file_web_site_patch_js}
+{file_web_site_app_js} > {file_web_site_architecture_js}
+{file_web_site_app_js} > {file_web_site_architecture_ui_js}
+{file_web_site_app_js} > {file_web_site_codebase_js}
+{file_web_site_architecture_ui_js} > {file_web_site_ui_js}
+{file_web_site_architecture_ui_js} > {file_web_site_art_js}
+{file_web_site_architecture_ui_js} > {file_web_site_architecture_js}
+{file_web_site_architecture_js} > {file_web_site_model_js}
+{file_web_site_architecture_js} > {file_web_site_studio_js}
+{file_web_site_art_js} > {file_web_site_modern_js}
+{file_web_site_art_js} > {file_web_site_themes_js}
+{file_web_site_canvas_js} > {file_web_site_file_map_js}
+{file_web_site_canvas_js} > {file_web_site_ui_js}
+{file_web_site_canvas_js} > {file_web_site_art_js}
+{file_web_site_canvas_js} > {file_web_site_model_js}
+{file_web_site_canvas_js} > {file_web_site_routing_js}
+{file_web_site_canvas_js} > {file_web_site_bends_js}
+{file_web_site_canvas_js} > {file_web_site_studio_js}
+{file_web_site_canvas_js} > {file_web_site_codebase_js}
+{file_web_site_canvas_js} > {file_web_site_color_js}
+{file_web_site_canvas_js} > {file_web_site_drawing_js}
+{file_web_site_codebase_js} > {file_web_site_model_js}
+{file_web_site_codebase_js} > {file_web_site_studio_js}
+{file_web_site_codebase_js} > {file_web_site_patch_js}
+{file_web_site_color_js} > {file_web_site_model_js}
+{file_web_site_color_js} > {file_web_site_ui_js}
+{file_web_site_diff_js} > {file_web_site_ui_js}
+{file_web_site_diff_js} > {file_web_site_patch_js}
+{file_web_site_docs_js} > {file_web_site_ui_js}
+{file_web_site_drawing_js} > {file_web_site_labels_js}
+{file_web_site_drawing_js} > {file_web_site_bends_js}
+{file_web_site_drawing_js} > {file_web_site_routing_js}
+{file_web_site_drawing_js} > {file_web_site_architecture_js}
+{file_web_site_drawing_js} > {file_web_site_file_map_js}
+{file_web_site_drawing_js} > {file_web_site_codebase_js}
+{file_web_site_drawing_js} > {file_web_site_art_js}
+{file_web_site_drawing_js} > {file_web_site_model_js}
+{file_web_site_drawing_js} > {file_web_site_ui_js}
+{file_web_site_drawing_js} > {file_web_site_themes_js}
+{file_web_site_drawing_js} > {file_web_site_color_js}
+{file_web_site_drawing_js} > {file_web_site_studio_js}
+{file_web_site_drawing_js} > {file_web_site_glass_js}
+{file_web_site_file_map_js} > {file_web_site_ui_js}
+{file_web_site_file_map_js} > {file_web_site_color_js}
+{file_web_site_file_map_js} > {file_web_site_themes_js}
+{file_web_site_file_map_js} > {file_web_site_studio_js}
+{file_web_site_file_map_js} > {file_web_site_codebase_js}
+{file_web_site_highlight_js} > {file_web_site_ui_js}
+{file_web_site_inspect_js} > {file_web_site_architecture_js}
+{file_web_site_inspect_js} > {file_web_site_studio_js}
+{file_web_site_inspect_js} > {file_web_site_ui_js}
+{file_web_site_inspect_js} > {file_web_site_model_js}
+{file_web_site_inspect_js} > {file_web_site_art_js}
+{file_web_site_inspect_js} > {file_web_site_color_js}
+{file_web_site_inspect_js} > {file_web_site_themes_js}
+{file_web_site_review_js} > {file_web_site_ui_js}
+{file_web_site_review_js} > {file_web_site_codebase_js}
+{file_web_site_review_js} > {file_web_site_studio_js}
+{file_web_site_review_js} > {file_web_site_diff_js}
+{file_web_site_review_js} > {file_web_site_patch_js}
+{file_web_site_routing_js} > {file_web_site_bends_js}
+{file_web_site_storage_js} > {file_web_site_model_js}
+{file_web_site_studio_js} > {file_web_site_arrange_js}
+{file_web_site_studio_js} > {file_web_site_model_js}
+{file_web_site_studio_js} > {file_web_site_routing_js}
+{file_web_site_themes_js} > {file_web_site_ui_js}
+{file_web_site_themes_js} > {file_web_site_model_js}
+{file_web_site_themes_js} > {file_web_site_color_js}
+{file_web_site_themes_js} > {file_web_site_glass_js}
+{file_web_tests_architecture_test_mjs} > {file_web_site_model_js}
+{file_web_tests_architecture_test_mjs} > {file_web_site_architecture_js}
+{file_web_tests_architecture_test_mjs} > {file_web_site_studio_js}
+{file_web_tests_architecture_test_mjs} > {file_web_site_drawing_js}
+{file_web_tests_bends_test_mjs} > {file_web_site_model_js}
+{file_web_tests_bends_test_mjs} > {file_web_site_studio_js}
+{file_web_tests_bends_test_mjs} > {file_web_site_drawing_js}
+{file_web_tests_bends_test_mjs} > {file_web_site_bends_js}
+{file_web_tests_bends_test_mjs} > {file_web_site_routing_js}
+{file_web_tests_diff_test_mjs} > {file_web_site_codebase_js}
+{file_web_tests_diff_test_mjs} > {file_web_site_patch_js}
+{file_web_tests_diff_test_mjs} > {file_web_site_diff_js}
+{file_web_tests_diff_test_mjs} > {file_web_site_studio_js}
+{file_web_tests_editor_test_mjs} > {file_web_site_model_js}
+{file_web_tests_editor_test_mjs} > {file_web_site_color_js}
+{file_web_tests_editor_test_mjs} > {file_web_site_themes_js}
+{file_web_tests_editor_test_mjs} > {file_web_site_drawing_js}
+{file_web_tests_editor_test_mjs} > {file_web_site_storage_js}
+{file_web_tests_expansion_test_mjs} > {file_web_site_model_js}
+{file_web_tests_expansion_test_mjs} > {file_web_site_studio_js}
+{file_web_tests_expansion_test_mjs} > {file_web_site_drawing_js}
+{file_web_tests_expansion_test_mjs} > {file_web_site_routing_js}
+{file_web_tests_expansion_test_mjs} > {file_web_site_themes_js}
+{file_web_tests_expansion_test_mjs} > {file_web_site_color_js}
+{file_web_tests_inspector_test_mjs} > {file_web_site_ui_js}
+{file_web_tests_layout_test_mjs} > {file_web_bench_layout_mjs}
+{file_web_tests_layout_test_mjs} > {file_web_site_studio_js}
+{file_web_tests_layout_test_mjs} > {file_web_site_bends_js}
+{file_web_tests_storage_test_mjs} > {file_web_site_model_js}
+{file_web_tests_storage_test_mjs} > {file_web_site_storage_js}
+{file_web_tests_studio_test_mjs} > {file_web_site_model_js}
+{file_web_tests_studio_test_mjs} > {file_web_site_studio_js}
+{file_web_tests_studio_test_mjs} > {file_web_site_codebase_js}
+{file_web_tests_studio_test_mjs} > {file_web_site_highlight_js}
+{file_web_tests_studio_test_mjs} > {file_web_site_drawing_js}
+{file_web_tests_studio_test_mjs} > {file_web_site_file_map_js}
+{file_web_index_html} > {file_web_public_mark_svg}
+{file_web_index_html} > {file_web_site_app_js}
+// @studio {"open":["dir_web"],"map":true,"paths":{"file_github_workflows_release_yml":".github/workflows/release.yml","file_gitignore":".gitignore","file_contributing_md":"CONTRIBUTING.md","file_readme_md":"README.md","file_web_readme_md":"web/README.md","file_web_bench_layout_mjs":"web/bench/layout.mjs","file_web_build_mjs":"web/build.mjs","file_web_index_html":"web/index.html","file_web_package_lock_json":"web/package-lock.json","file_web_package_json":"web/package.json","file_web_public_cname":"web/public/CNAME","file_web_public_bot_svg":"web/public/bot.svg","file_web_public_braki_architecture_json":"web/public/braki-architecture.json","file_web_public_mark_svg":"web/public/mark.svg","file_web_site_app_js":"web/site/app.js","file_web_site_architecture_ui_js":"web/site/architecture-ui.js","file_web_site_architecture_js":"web/site/architecture.js","file_web_site_arrange_js":"web/site/arrange.js","file_web_site_art_js":"web/site/art.js","file_web_site_bends_js":"web/site/bends.js","file_web_site_canvas_js":"web/site/canvas.js","file_web_site_codebase_js":"web/site/codebase.js","file_web_site_color_js":"web/site/color.js","file_web_site_diff_js":"web/site/diff.js","file_web_site_docs_js":"web/site/docs.js","file_web_site_drawing_js":"web/site/drawing.js","file_web_site_file_map_js":"web/site/file-map.js","file_web_site_glass_js":"web/site/glass.js","file_web_site_highlight_js":"web/site/highlight.js","file_web_site_inspect_js":"web/site/inspect.js","file_web_site_labels_js":"web/site/labels.js","file_web_site_model_js":"web/site/model.js","file_web_site_modern_js":"web/site/modern.js","file_web_site_patch_js":"web/site/patch.js","file_web_site_review_js":"web/site/review.js","file_web_site_routing_js":"web/site/routing.js","file_web_site_storage_js":"web/site/storage.js","file_web_site_studio_js":"web/site/studio.js","file_web_site_themes_js":"web/site/themes.js","file_web_site_ui_js":"web/site/ui.js","file_web_tests_architecture_test_mjs":"web/tests/architecture.test.mjs","file_web_tests_bends_test_mjs":"web/tests/bends.test.mjs","file_web_tests_diff_test_mjs":"web/tests/diff.test.mjs","file_web_tests_editor_test_mjs":"web/tests/editor.test.mjs","file_web_tests_expansion_test_mjs":"web/tests/expansion.test.mjs","file_web_tests_inspector_test_mjs":"web/tests/inspector.test.mjs","file_web_tests_layout_test_mjs":"web/tests/layout.test.mjs","file_web_tests_storage_test_mjs":"web/tests/storage.test.mjs","file_web_tests_studio_test_mjs":"web/tests/studio.test.mjs","file_web_vite_config_js":"web/vite.config.js"},"diff":{"file_github_workflows_release_yml":{"status":"Modified","added":1,"removed":0,"hunks":[[37,37]]},"file_gitignore":{"status":"Modified","added":3,"removed":0,"hunks":[[2,2]]},"file_contributing_md":{"status":"Modified","added":1,"removed":1,"hunks":[[80,80]]},"file_readme_md":{"status":"Modified","added":2,"removed":1,"hunks":[[95,95]]},"file_web_readme_md":{"status":"Added","added":58,"removed":0,"hunks":[[0,1]]},"file_web_build_mjs":{"status":"Modified","added":4,"removed":20,"hunks":[[1,1]]},"file_web_index_html":{"status":"Renamed","added":4,"removed":4,"hunks":[[7,7]],"previous":"web/site/index.html"},"file_web_package_lock_json":{"status":"Added","added":1505,"removed":0,"hunks":[[0,1]]},"file_web_package_json":{"status":"Modified","added":10,"removed":3,"hunks":[[3,3]]},"file_web_public_cname":{"status":"Added","added":1,"removed":0,"hunks":[[0,1]]},"file_web_public_bot_svg":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/bot.svg"},"file_web_public_braki_architecture_json":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/braki-architecture.json"},"file_web_public_mark_svg":{"status":"Renamed","added":0,"removed":0,"hunks":[],"previous":"web/site/mark.svg"},"file_web_tests_architecture_test_mjs":{"status":"Modified","added":1,"removed":1,"hunks":[[7,7]]},"file_web_vite_config_js":{"status":"Added","added":12,"removed":0,"hunks":[[0,1]]}},"patchHash":"a891533df14d99c2f8527358f4a386edd23a2c754befd17e3779bcac0b56639e","scanned":39,"notes":{"file_web_build_mjs":"Start here. The script prepares WASM and documentation in public before Vite runs.","file_web_vite_config_js":"Check that the development origin stays on loopback and a busy port fails rather than silently changing the CLI origin.","file_web_package_lock_json":"Generated dependency lock. Review the direct tool versions in package.json first.","file_web_index_html":"Confirm the HTML, styles and module still load from the root of the static deployment."},"nested":{"[null]":["dir_web_public"]}}
