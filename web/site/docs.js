@@ -30,7 +30,7 @@ Click **+** on a group, or select the group and choose **Expand in view**. Braki
 Drag the header, border or empty part of a frame to move it with its contents. Choose **−** or **Collapse all** to return to the compact layout. Braki remembers your manual spacing for each combination of expanded groups. Opening A then B restores the same positions as opening B then A. **Auto layout** resets positions and releases pinned endpoints in the current view. It favors nearby sides with clear paths and fewer crossings. Your other layouts keep their positions and pins. Busy blocks grow to make room for incoming and outgoing arrows.
 
 ## Draw a path
-Click the + at the edge of a block to choose the next block. Drag it onto another block to connect, or drop it on empty space for a connected block at that location. Select a wire and drag either endpoint to a block edge. Expand groups before reconnecting a wire. The inspector also has side, color, stroke, routing and arrow controls for simple connections.
+Click the + at the edge of a block to choose the next block. Drag it onto another block to connect, or drop it on empty space for a connected block at that location. Select a wire and drag either endpoint to a block edge. To connect the whole service, drop on its frame border or header. The outline and name show whether the target is a frame or a block. Expand groups before reconnecting a wire. The inspector also has side, color, stroke, routing and arrow controls for simple connections.
 
 ## Follow a story
 Choose **Trace**, name a feature and pick a color. Select each wire and choose **Add to trace**. Creating a connected block with + also extends the active trace. A wire can belong to several stories. Click the trace chip to return to the whole drawing.

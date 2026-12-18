@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { compiler, position, samples } from '../site/model.js'
-import { annotate, scene, setExpansion, saveLayout, studio } from '../site/studio.js'
+import { annotate, connectionTarget, scene, setExpansion, saveLayout, studio } from '../site/studio.js'
 import { artworkFile, linkedPreview, miniWindow, block, size, wires } from '../site/drawing.js'
 import { crossings, lanes, slots } from '../site/routing.js'
 import { themes } from '../site/themes.js'
@@ -171,6 +171,17 @@ test('a pan changes just the minimap viewport position at constant scale',()=>{
   assert.equal(a.width,b.width)
   assert.equal(a.height,b.height)
   assert.ok(b.x>a.x&&b.y>a.y)
+})
+
+test('frame border and header beat a nearby child snap area even when zoomed out',()=>{
+  const g=scene(parse(nested),null,annotate(nested,d=>setExpansion(d,['first'],true)))
+  const frame=g.points.first,part=g.points.part
+  const y=part.y+part.h/2
+  assert.equal(connectionTarget(g,{x:frame.x,y},.25),'first')
+  assert.equal(connectionTarget(g,{x:frame.x-3,y},.25),'first')
+  assert.equal(connectionTarget(g,{x:part.x,y:frame.y+22},.25),'first')
+  assert.equal(connectionTarget(g,{x:part.x+6,y},.25),'part')
+  assert.equal(connectionTarget(g,{x:frame.x-90,y},.25),undefined)
 })
 
 test('manual positions belong to a scope and an unordered set of expanded groups',()=>{

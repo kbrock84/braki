@@ -374,7 +374,7 @@ function remove() {
 function connect(a,b) {
   function end(id,output) {
     const n=byId(model,id)
-    if (n.kind!=='group') return n
+    if (n.kind!=='group'||board.graph.frames.some(frame=>frame.id===id)) return n
     const {nodes}=view(model,id)
     const next=output?nodes.at(-1):nodes[0]
     return next && end(next.id,output)

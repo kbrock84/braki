@@ -123,6 +123,29 @@ export function reachable(model,id,incoming=false) {
   return [...found]
 }
 
+// A frame border is a real target. At low zoom the usual card hit area
+// can extend past that border, so resolve exact hits before proximity.
+export function connectionTarget(graph,p,scale,direct){
+  const {points}=graph
+  const distance=id=>{
+    const r=points[id]
+    return Math.max(r.x-p.x,p.x-r.x-r.w,r.y-p.y,p.y-r.y-r.h)
+  }
+  if(direct&&points[direct]&&distance(direct)<=0)return direct
+  const gap=10/scale
+  let target,nearest=Infinity
+  for(const {id} of graph.nodes){
+    const d=distance(id)
+    if(d<=0)return id
+    if(d<=gap&&d<nearest){target=id;nearest=d}
+  }
+  for(const {id} of graph.frames){
+    const d=distance(id)
+    if(d<=0)return id
+    if(d<=gap&&d<=nearest){target=id;nearest=d}
+  }
+  return target
+}
 export function nearestAnchor(p,r) {
   const x=(p.x-r.x)/r.w,y=(p.y-r.y)/r.h
   const d=[Math.abs(y)*r.h,Math.abs(1-x)*r.w,Math.abs(1-y)*r.h,Math.abs(x)*r.w]

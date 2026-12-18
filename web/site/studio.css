@@ -146,7 +146,14 @@
 .card .toggle {position:absolute;top:6px;right:9px;background:var(--soft);border:1px solid var(--edge)}
 .card:has(.toggle) .port {top:auto;bottom:4px}
 #handles {pointer-events:none}
-.card.docking .face {outline:3px solid var(--accent)}
+.card.docking .face,.frame.docking {outline:3px solid var(--highlight);outline-offset:2px}
+.frame.docking .frameHeader {background:var(--chosen);border-radius:9px}
+#dockLabel {
+  position:absolute;top:0;left:0;z-index:5;pointer-events:none;max-width:200px;
+  padding:5px 9px;border:1px solid var(--highlight);border-radius:6px;
+  color:var(--ink);background:var(--bg);font-size:12px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
 #handles circle {fill:var(--card);stroke:var(--accent);stroke-width:3;cursor:crosshair;pointer-events:all}
 .wire:is(:hover,.selected) {opacity:1}
 .wire:is(:hover,.selected) .stroke {stroke-width:3}

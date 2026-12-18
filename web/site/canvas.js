@@ -3,7 +3,7 @@ import { $, $$, esc, toast, button, icon } from './ui.js'
 import { pixels } from './art.js'
 import { named, revealOffset } from './model.js'
 import { slots } from './routing.js'
-import { scene, extent, nearestAnchor, studio } from './studio.js'
+import { scene, extent, connectionTarget, nearestAnchor, studio } from './studio.js'
 import { impact } from './codebase.js'
 import { taskColor } from './color.js'
 import { size, linkedPreview, reviewBadge, artworkFile, block, minimap, miniWindow, wire, wires } from './drawing.js'
@@ -159,15 +159,31 @@ export function canvas(actions) {
     const p=at||point(r.x+r.w+180,r.y+r.h/2)
     actions.browse({x:p.x-r.x+pos.x,y:p.y-r.y+pos.y,group:graph.parents.get(id),from:id})
   }
+  const dockLabel=$('#dockLabel')
   function dockTarget(e){
-    const {x,y}=inside(screen(e))
     const direct=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card')
-    if(direct)return direct.dataset.id
-    const gap=10/scale
-    return graph.nodes.find(n=>{
-      const p=points[n.id]
-      return x>=p.x-gap&&y>=p.y-gap&&x<=p.x+p.w+gap&&y<=p.y+p.h+gap
-    })?.id
+    return connectionTarget(graph,inside(screen(e)),scale,direct?.dataset.id)
+  }
+  function clearDock(g){
+    g?.dock?.classList.remove('docking')
+    dockLabel.hidden=true
+  }
+  function previewTarget(g,e,p){
+    const target=dockTarget(e)
+    if(g.dock?.dataset.id!==target){
+      clearDock(g)
+      g.dock=target&&$('#world [data-id="'+CSS.escape(target)+'"]')
+      if(g.dock){
+        g.dock.classList.add('docking')
+        const frame=g.dock.classList.contains('frame')
+        dockLabel.textContent=(frame?'Frame · ':'Block · ')+graph.byId.get(target).text
+        dockLabel.hidden=false
+      }
+    }
+    if(g.dock){
+      dockLabel.style.transform=`translate(${Math.max(4,Math.min(board.clientWidth-205,p.x+15))}px,${p.y>52?p.y-43:p.y+17}px)`
+    }
+    return target
   }
   board.onwheel=e=>{
     e.preventDefault()
@@ -196,6 +212,7 @@ export function canvas(actions) {
     board.setPointerCapture(e.pointerId)
     if (touches.size===2) {
       stopFrame()
+      clearDock(gesture)
       if(gesture?.drag&&(gesture.move||gesture.linking||gesture.end))actions.refresh()
       gesture={pinch:distance(...touches.values()),scale}
       return
@@ -233,17 +250,17 @@ export function canvas(actions) {
       const handle=$('#handles [data-end="'+g.end+'"]')
       if(!handle)return
       const b=inside(p)
+      handle.style.pointerEvents='none'
+      const target=previewTarget(g,e,p)
+      if(g.dock?.classList.contains('frame')){
+        const r=points[target],[side,t]=nearestAnchor(b,r)
+        b.x=r.x+r.w*(side==='left'?0:side==='right'?1:t)
+        b.y=r.y+r.h*(side==='top'?0:side==='bottom'?1:t)
+      }
       handle.setAttribute('cx',b.x)
       handle.setAttribute('cy',b.y)
-      $('#handles').style.pointerEvents='none'
-      handle.style.pointerEvents='none'
-      const target=dockTarget(e)
-      if(g.dock?.dataset.id!==target){
-        g.dock?.classList.remove('docking')
-        g.dock=target&&$('#cards [data-id="'+CSS.escape(target)+'"]')
-        g.dock?.classList.add('docking')
-      }
     }else if (g.linking && g.id && !g.pan) {
+      previewTarget(g,e,p)
       const a=inside(g.start), b=inside(p)
       if(!g.preview){
         $('#wires').insertAdjacentHTML('beforeend','<path stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"/>')
@@ -288,10 +305,8 @@ export function canvas(actions) {
     stopFrame()
     touches.clear()
     if (gesture?.move||gesture?.linking) actions.refresh()
-    if(gesture?.end){
-      handles(gesture.edge)
-      for(const c of $$('#cards .docking'))c.classList.remove('docking')
-    }
+    clearDock(gesture)
+    if(gesture?.end)handles(gesture.edge)
     gesture=null
   }
   board.onpointerup=e=>{
@@ -300,18 +315,22 @@ export function canvas(actions) {
     if(flush)movePointer(e)
     touches.delete(e.pointerId)
     const g=gesture
+    clearDock(g)
     gesture=null
     if (!g || 'pinch' in g || g.pan) return
     if(g.end){
       const target=dockTarget(e)
       handles(g.edge)
-      for(const c of $$('#cards .docking'))c.classList.remove('docking')
       if(g.drag&&target)actions.redock(+g.edge,g.end,target,nearestAnchor(inside(screen(e)),points[target]))
       return
     }
     if (g.linking && g.id) {
       g.preview?.remove()
-      const target=atId(document.elementFromPoint(e.clientX,e.clientY))
+      if(g.port&&!g.drag){
+        setTool('select')
+        return quick(g.id)
+      }
+      const target=dockTarget(e)
       const a=first || g.id
       if (target && target!==a) {
         setTool('select')
