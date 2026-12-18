@@ -2,3 +2,6 @@ target/
 node_modules/
 npm/dist/
 web/dist/
+web/public/braki.wasm
+web/public/architecture-prompt.txt
+web/public/guide.md
