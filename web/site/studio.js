@@ -377,7 +377,7 @@ export function scene(model,scope,text,options={}) {
     edges.push(info)
   })
   const result={nodes,edges,frames,points,local,parents,byId,scope,data,inset,expandable,layoutKey,portKey}
-  result.ports=preferSides(result)
+  Object.assign(result,preferSides(result))
   // A second placement pass uses visible port counts. Reuse the projected
   // edges and views and leave the saved coordinates untouched.
   if(!data.map||options.allLinks){
@@ -385,7 +385,7 @@ export function scene(model,scope,text,options={}) {
     if(room.size){
       nodes.length=frames.length=0
       place(collect(scope),{x:0,y:0})
-      result.ports=preferSides(result)
+      Object.assign(result,preferSides(result))
     }
   }
   return result

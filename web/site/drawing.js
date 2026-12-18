@@ -233,8 +233,8 @@ export function wires(graph,points,direction,paths=new Map()) {
   for(const edge of graph.edges){
     const ports=terminals(edge,points,graph,direction,routing)
     routing.ports.set(edge,ports)
-    routing.plan.protect(edge,ports.start)
-    routing.plan.protect(edge,ports.end)
+    routing.plan.protect(edge,ports.start,edge.a)
+    routing.plan.protect(edge,ports.end,edge.b)
   }
   // Honor explicit bends first and give short links the direct path.
   // Later wires can then take longer, less contested corridors.

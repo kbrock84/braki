@@ -236,6 +236,12 @@ test('busy nodes grow with visible ports and keep a manually chosen midpoint fre
   assert.doesNotMatch(wires(g,g.points,'Right'),/NaN|undefined/)
 })
 
+test('a redundant elbow midpoint does not suppress a real crossing',()=>{
+  const jump=crossings()
+  jump([[50,-60],[50,0],[50,0],[50,60]])
+  assert.match(jump([[0,0],[50,0],[50,0],[100,0]]).path,/A7 7/)
+})
+
 test('crossings have one arc with clearance from endpoints and never jump at a junction',()=>{
   const jump=crossings()
   jump([[50,-80],[50,80]])

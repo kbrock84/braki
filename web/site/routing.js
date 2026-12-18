@@ -22,8 +22,8 @@ export function sidesFor(edge,graph,points,direction){
 // Select the shortest clear pair of facing sides before distributing ports.
 // Reserve direct local links first so a long crossing carries a real cost.
 export function preferSides(graph){
-  const choices=new Map()
-  if(graph.edges.length>150)return choices
+  const ports=new Map(),exits=new Map()
+  if(graph.edges.length>150)return {ports,exits}
   const points=graph.points,plan=lanes(graph,points),runs=[]
   const length=e=>{
     const a=points[e.a],b=points[e.b]
@@ -67,15 +67,17 @@ export function preferSides(graph){
       }
       if(score<best){
         best=score
-        chosen={pair,segments}
+        chosen={pair,segments,pairs:trial.pairs}
       }
     }
     if(chosen){
-      choices.set(e,chosen.pair)
+      ports.set(e,chosen.pair)
+      const p=chosen.pairs
+      exits.set(e,[p[2],p.at(-3)])
       runs.push(...chosen.segments)
     }
   }
-  return choices
+  return {ports,exits}
 }
 
 const crosses=(s,t)=>s.flat!==t.flat&&s.lo<t.at&&s.hi>t.at&&t.lo<s.at&&t.hi>s.at
@@ -106,7 +108,8 @@ function endpoints(graph,points,direction){
       // Equal projections on a row/column fan out in depth order. The
       // nearest link turns first, inside the more distant links.
       const depth=Math.sign(mid-at)*reach
-      groups.get(key).push({e,i,id,across,manual:anchor(manual)?manual[1]:null,at,depth})
+      const exit=graph.exits?.get(e)?.[i]?.[across?1:0]??at
+      groups.get(key).push({e,i,id,across,manual:anchor(manual)?manual[1]:null,at,depth,exit})
     })
   }
   return groups.values()
@@ -141,7 +144,9 @@ export function slots(graph,points,direction){
       for(let j=1;j<free.length;j++)if(Math.abs(free[j]-pinned)<Math.abs(free[best]-pinned))best=j
       free.splice(best,1)
     }
-    list.sort((a,b)=>a.at-b.at||a.depth-b.depth)
+    // Sort by the first clear corridor beyond the port. A nearer
+    // obstacle can make that order differ from the final destinations.
+    list.sort((a,b)=>a.exit-b.exit||a.at-b.at||a.depth-b.depth)
     let next=0
     for(const {e,i,manual} of list)if(manual===null)result.get(e)[i]=free[next++]
   }
@@ -153,7 +158,13 @@ export function slots(graph,points,direction){
 const obstruction=1e8
 export function lanes(graph,points){
   const extra=[new Set(),new Set()]
-  const previous=[]
+  const previous=[],fans=new Map()
+  // Only keep local runs on the smaller diagrams where we also price
+  // crossings. Both incoming and outgoing edges share the same gutter.
+  function remember(id,runs){
+    if(!fans.has(id))fans.set(id,[])
+    fans.get(id).push(...runs)
+  }
   const boxes=new Map(),rows=new Map(),columns=new Map(),bucket=v=>Math.floor(v/64)
   function index(table,lo,hi,start,end,id,owner){
     // Do not allocate an unbounded grid for hand-authored position hints.
@@ -291,11 +302,31 @@ export function lanes(graph,points){
           if(cost([point(a+sign*reach,t),point(c-sign*reach,t)],{})>=obstruction)continue
           function leg(at,across,side,id){
             let score=Infinity,chosen
-            for(let dist=21;dist<=Math.min(probe?21:147,span/2-1);dist+=18){
+            const fan=fans.get(id),limit=Math.min(probe?21:147,span/2-1)
+            function tryTurn(dist){
               const turn=at+side*dist
-              const value=cost([point(at,across),point(turn,across),point(turn,t)],{a:id,owner:edge})-dist
+              const path=[point(at,across),point(turn,across),point(turn,t)]
+              let value=cost(path,{a:id,owner:edge})-dist
+              if(fan&&value<score){
+                for(const leg of straightRuns(path))for(const other of fan){
+                  if(crosses(leg,other))value+=200
+                }
+              }
               if(value<score){chosen=turn;score=value}
+            }
+            for(let dist=21;dist<=limit;dist+=18){
+              tryTurn(dist)
               if(score<=Math.abs(t-across))break
+            }
+            // Standard lanes can straddle the only clear exit. Try the
+            // middle of any usable space between two neighboring elbows.
+            if(fan&&score>Math.abs(t-across)){
+              const runs=fan.filter(r=>r.flat===(i===0)&&r.lo<Math.max(t,across)&&r.hi>Math.min(t,across))
+                .map(r=>(r.at-at)*side).sort((a,b)=>a-b)
+              for(let n=1;n<runs.length;n++){
+                const gap=runs[n]-runs[n-1],center=runs[n-1]+gap/2
+                if(center>=21&&center<=limit&&gap>=20)tryTurn(center)
+              }
             }
             return chosen
           }
@@ -373,13 +404,22 @@ export function lanes(graph,points){
     if(chosen)route.reserve(edge,chosen.pairs)
     return chosen
   }
-  route.protect=(edge,[x,y,i,j])=>{
+  route.protect=(edge,[x,y,i,j],id)=>{
     const a=i?x:y,at=i?y:x,b=a+(i||j)*36
+    if(graph.edges?.length<=100){
+      // A future arrowhead needs a clear exit even before its path exists.
+      remember(id,[{flat:!!i,at,lo:Math.min(a,b),hi:Math.max(a,b)}])
+    }
     index(i?rows:columns,at-1,at+1,Math.min(a,b),Math.max(a,b),null,edge)
   }
   route.reserve=(edge,pairs)=>{
     cost(pairs,edge,null,true)
-    if(graph.edges?.length<=100)previous.push(...straightRuns(pairs))
+    if(graph.edges?.length<=100){
+      const runs=straightRuns(pairs)
+      previous.push(...runs)
+      remember(edge.a,runs.slice(0,2))
+      remember(edge.b,runs.slice(-2))
+    }
   }
   // Curves and straight lines keep their style where there is clearance.
   // Test each short section's bounds, including the space for the stroke.
@@ -405,6 +445,9 @@ export function lanes(graph,points){
 export function crossings(){
   const vertical=[],horizontal=[]
   return pairs=>{
+    // An aligned elbow can have a duplicate midpoint. Only real bends
+    // and endpoints need clearance from a jump.
+    pairs=turns(pairs)
     let path=`M${pairs[0].join(' ')}`,backing=''
     const segments=[]
     for(let n=1;n<pairs.length;n++){

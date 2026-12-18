@@ -23,6 +23,36 @@ test('interleaved layers, feedback and service frames keep their wires clear of 
   }
 })
 
+test('incoming and outgoing lines stay separate around a busy block',()=>{
+  // One close branch and two long routes turn into the same narrow aisle.
+  // Mirror it to exercise both left and right ports without changing flow.
+  for(const sign of [-1,1])for(const compact of [false,true]){
+    const cards=[[0,0],[298,0],[298,-165],[0,-165],[798,-123],[798,-221],[830,112]]
+    const links=[[2,0],[0,4],[0,5],[0,6],[3,5],[2,1],[3,0]]
+    const chart=['diagram[Fan](right)',
+      ...cards.map((_,i)=>'n'+i+' = [Block '+i+'](box)'),
+      ...links.map(([a,b])=>'{n'+a+'} > {n'+b+'}'),
+      ...cards.map(([x,y],i)=>'// @position n'+i+' '+sign*x+' '+y)
+    ].join('\n')+'\n'
+    const source=compact?annotate(chart,d=>{d.map=true}):chart
+    const drawing=draw(source)
+    const {paths,g}=drawing
+    const fan=new Map([...paths].filter(([index])=>index<4))
+    const local=metrics({...drawing,paths:fan})
+    assert.equal(local.cross,0)
+    assert.equal(local.same,0)
+    assert.equal(local.blocked,0)
+    assert.equal(local.near,0)
+    const detour=paths.get(2)
+    assert.equal(detour.start[2],sign)
+    const pinned=annotate(source,d=>{
+      d.wires[detour.edge.key]={start:[sign===1?'right':'left',.5]}
+    })
+    const moved=draw(pinned)
+    assert.equal(moved.paths.get(2).start[1],g.points.n0.y+g.points.n0.h/2)
+  }
+})
+
 test('collapsed package labels stay clear of unrelated wires, cards and each other',()=>{
   const m=draw(cases.bundles(),{all:false})
   const labels=[...m.paths.values()].filter(p=>p.labelBox&&!p.labelBox.detail)
