@@ -41,17 +41,24 @@ export function symbol(type,size,vector,ink=typeColor(type)) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="-4 -4 32 32" aria-hidden="true">${tube(d,ink,1.65)}</svg>`
 }
 const truncate = (s,max) => esc([...s].length>max?[...s].slice(0,max-1).join('')+'…':s)
-export function technicalCard(n,art) {
+// Grow a busy node's silhouette while keeping its text and icon at 1:1.
+export function layers(body,content,box){
+  if(!box?.natural)return body+content
+  const {w,h}=box.natural
+  return `<g transform="scale(${box.w/w} ${box.h/h})">${body}</g>
+    <g transform="translate(${(box.w-w)/2} ${(box.h-h)/2})">${content}</g>`
+}
+export function technicalCard(n,art,box) {
   const ink=taskColor(n),style=themeName()
   const neon=style==='neon'||style==='glass', terminal=style==='terminal'
   const border=neon?'M17 1H209Q224 1 224 16V65Q224 80 209 80H17Q2 80 2 65V16Q2 1 17 1Z':
     terminal?'M1 1H224V80H1Z':'M1 1H211L225 15V81H1Z'
   const corners=style==='blueprint'?tube('M-2 9V-2H9M215 83h12V72M206 1v17h19',ink,1.5):''
   const outline=style==='glass'?glass(border,ink,4.8,true)+clips():tube(border,ink,neon?1.5:1.2)
-  return `<path d="${border}" fill="var(--card)"/>${outline}${corners}
+  return layers(`<path d="${border}" fill="var(--card)"/>${outline}${corners}`,`
     <g transform="translate(10 17)">${art}</g>
     <text x="64" y="37" fill="var(--ink)" font-family="${neon?'Segoe UI, sans-serif':'Consolas, monospace'}" font-weight="600" font-size="${n.text.length>15?14:16}">${truncate(n.text,18)}</text>
-    <text x="64" y="58" font-size="13" font-family="Consolas, monospace" fill="${colorOf(n)?'var(--sub)':ink}">${terminal?'&gt; ':''}${truncate(subtitle(n),17)}${terminal?' _':''}</text>`
+    <text x="64" y="58" font-size="13" font-family="Consolas, monospace" fill="${colorOf(n)?'var(--sub)':ink}">${terminal?'&gt; ':''}${truncate(subtitle(n),17)}${terminal?' _':''}</text>`,box)
 }
 
 export const shapes = {
@@ -72,7 +79,7 @@ export function shape(n) {
     err:'octagon',chat:'bubble',screen:'window',browser:'window'})[n.kind] || 'box'
 }
 
-export function flowCard(n,art,ink=taskColor(n)) {
+export function flowCard(n,art,ink=taskColor(n),box) {
   const d={
     diamond:'M113 1 224 41 113 81 2 41Z',
     hexagon:'M25 2H201L224 41 201 80H25L2 41Z',
@@ -100,12 +107,12 @@ export function flowCard(n,art,ink=taskColor(n)) {
   const iconY={diamond:17,triangle:23,circle:15,cylinder:24,window:21,page:6,bubble:9}[kind]||11
   const outline=style==='glass'?glass(path,ink,4.6,true):tube(path,ink,pixel?2.6:2)
   const font=['pixel','blueprint','terminal'].includes(style)?'Consolas, monospace':'Segoe UI, sans-serif'
-  return `${pixel?`<path transform="translate(3 3)" fill="var(--shadow)" d="${path}"/>`:''}
+  return layers(`${pixel?`<path transform="translate(3 3)" fill="var(--shadow)" d="${path}"/>`:''}
     <path d="${path}" fill="var(--card)"/>
     <path d="${path}" fill="${ink}" fill-opacity="${technical()?.05:.13}"/>
-    ${outline}
+    ${outline}`,`
     <g class="flowIcon" transform="translate(${113-iconSize/2} ${iconY}) scale(${iconSize/24})">${art||symbol(artwork(n),24,undefined,ink)}</g>
-    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${narrow?13:label.length>15?14:16}" font-family="${font}" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`
+    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${narrow?13:label.length>15?14:16}" font-family="${font}" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`,box)
 }
 
 // Insets keep incoming and outgoing arrowheads on sloped boundaries.

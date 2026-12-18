@@ -27,7 +27,7 @@ In Appearance choose Studio for compact cards. Select **Service**, give it a nam
 ## See inside a service
 Click **+** on a group, or select the group and choose **Expand in view**. Braki makes room for the frame and connects its visible members to their neighbors. **Expand all** opens the groups at this level only. Nested groups stay compact. Double-click a group to work one level deeper and use the breadcrumb to return.
 
-Drag the header, border or empty part of a frame to move it with its contents. Choose **−** or **Collapse all** to return to the compact layout. Expansion alone leaves your saved positions intact. Use **Auto layout** to clear positions in the current view.
+Drag the header, border or empty part of a frame to move it with its contents. Choose **−** or **Collapse all** to return to the compact layout. Braki remembers your manual spacing for each combination of expanded groups. Opening A then B restores the same positions as opening B then A. **Auto layout** resets positions and releases pinned endpoints in the current view. It favors nearby sides with clear paths and fewer crossings. Your other layouts keep their positions and pins. Busy blocks grow to make room for incoming and outgoing arrows.
 
 ## Draw a path
 Click the + at the edge of a block to choose the next block. Drag it onto another block to connect, or drop it on empty space for a connected block at that location. Select a wire and drag either endpoint to a block edge. Expand groups before reconnecting a wire. The inspector also has side, color, stroke, routing and arrow controls for simple connections.
@@ -106,7 +106,9 @@ Pick Studio, Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. Each th
 ## Follow a connection
 Automatic lines use the source block’s task type or architecture role. Picking a color for that block changes its automatic outgoing lines too. Select a connection to set a specific line color or switch back to **Auto**. Traces temporarily highlight the path in the story color. Change graphs highlight change impact.
 
-The default elbow route looks for free space around cards and other connections. If a path is ambiguous, select the line and drag an endpoint to choose its attachment point, or choose a straight or curved route.
+Automatic routing leaves space for other connections and arrowheads. Straight and curved lines detour when a card blocks the path. To pin a connection, select it and drag either endpoint to a block edge. Choose Auto in the From or To control to release that end.
+
+A small arc at a crossing means the lines pass over one another without connecting. Toggle **Line jumps** in **Appearance**. The setting also applies to exported canvas SVGs.
 
 ## Make one step stand out
 Select a block, choose a swatch or open the color picker. You can paste a three- or six-digit hex value such as ¦#df347b¦ and press Enter. Custom colors on other blocks appear under **In this diagram**, including colors from nested groups. Use **Reset** to restore the default.

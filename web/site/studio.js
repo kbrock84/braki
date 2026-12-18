@@ -1,11 +1,13 @@
-import { view, positions, W, H } from './model.js'
+import { view, position, positions, W, H } from './model.js'
+import { anchor, sides, portSpace, preferSides } from './routing.js'
+export { anchor, sides } from './routing.js'
 
 // A drawing hint, ignored by the workflow engine. Do not interpolate unchecked
 // source into CSS or SVG. Unknown fields are left alone on disk.
 const line = /^\/\/ @studio\b([^\r\n]*)\r?$/m
 export const hex = value => typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value)
-export const sides = ['top','right','bottom','left']
-export const anchor = v => Array.isArray(v) && sides.includes(v[0]) && Number.isFinite(v[1]) && v[1]>=0 && v[1]<=1
+
+const record=value=>value&&typeof value==='object'&&!Array.isArray(value)
 export function studio(text) {
   let data={}
   const match=text.match(line)
@@ -18,6 +20,9 @@ export function studio(text) {
   const strings=a=>Array.isArray(a)?a.filter(v=>typeof v==='string'):[]
   if(data.architecture&&(!data.architecture.nodes||typeof data.architecture.nodes!=='object'||Array.isArray(data.architecture.nodes)))
     delete data.architecture
+  if(!record(data.layouts))delete data.layouts
+  if(!record(data.docks))delete data.docks
+  else for(const [key,docks] of Object.entries(data.docks))if(!record(docks))delete data.docks[key]
   data.open=strings(data.open)
   data.wires=Object.fromEntries(Object.entries(data.wires||{}).filter(([,v])=>v && typeof v==='object'&&!Array.isArray(v)))
   data.stories=(Array.isArray(data.stories)?data.stories:[]).filter(s=>typeof s?.name==='string'&&hex(s.color))
@@ -62,6 +67,17 @@ export function removeHints(text,model,deleted,ids=[]) {
     if(architecture?.links)architecture.links=Object.fromEntries(Object.entries(architecture.links)
       .filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     data.open=data.open.filter(id=>!ids.includes(id))
+    for(const [key,docks] of Object.entries(data.docks||{})){
+      if(!record(docks))continue
+      data.docks[key]=Object.fromEntries(Object.entries(docks).filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
+    }
+    for(const [key,layout] of Object.entries(data.layouts||{})){
+      if(!record(layout))continue
+      for(const id of ids)delete layout[id]
+      let state
+      try{state=JSON.parse(key)}catch{continue}
+      if(Array.isArray(state)&&state.some(id=>ids.includes(id)))delete data.layouts[key]
+    }
     data.wires=Object.fromEntries(Object.entries(data.wires).filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     for(const s of data.stories)s.edges=s.edges.map(k=>keys.get(k)).filter(Boolean)
   })
@@ -81,6 +97,10 @@ export function wireStyle(data,look){
 export function remap(data,oldKey,newKey) {
   // Evidence for the previous call does not establish the new relationship.
   if(data.architecture?.links)delete data.architecture.links[oldKey]
+  for(const docks of Object.values(data.docks||{}))if(record(docks)&&docks[oldKey]){
+    docks[newKey]=docks[oldKey]
+    delete docks[oldKey]
+  }
   if(data.wires[oldKey]){
     data.wires[newKey]=data.wires[oldKey]
     delete data.wires[oldKey]
@@ -163,18 +183,19 @@ function arrange({nodes,edges},sizes,direction,isMap,architecture,compact) {
     bands.get(r).push(id)
   })
   const result=Object.create(null)
-  const clearance=architecture?edges.reduce((gap,e)=>Math.max(gap,Math.min(22,e.label?.length||0)*7+48),90):106
+  const crowded=nodes.some(n=>sizes[n.id].natural)
+  const clearance=architecture?edges.reduce((gap,e)=>Math.max(gap,Math.min(22,e.label?.length||0)*7+48),90):crowded?178:122
   let start=0
   for(const ids of bands.values()){
     const depth=Math.max(...ids.map(id=>sizes[id][main]))
-    const gap=isMap?24:compact?66:54
+    const gap=isMap?24:crowded?96:compact?72:62
     let across=-ids.reduce((sum,id)=>sum+sizes[id][cross]+gap,-gap)/2
     for(const id of ids){
       const size=sizes[id],along=(reverse?-start-depth:start)+(depth-size[main])/2
       result[id]=horizontal?{x:along,y:across}:{x:across,y:along}
       across+=size[cross]+gap
     }
-    start+=depth+(horizontal?clearance:compact?56:80)
+    start+=depth+(horizontal?clearance:crowded?108:compact?74:88)
   }
   return result
 }
@@ -188,7 +209,8 @@ function makeRoom(boxes,frames){
   const base=Object.fromEntries(ids.map(id=>[id,{...boxes[id]}]))
   // Each pair gets a separation constraint on its dominant axis. Processing
   // in coordinate order also propagates displacement through a row of cards.
-  for(const [axis,span,gap] of [['x','w',122],['y','h',68]]){
+  const crowded=ids.some(id=>boxes[id].natural)
+  for(const [axis,span,gap] of [['x','w',crowded?196:122],['y','h',crowded?104:68]]){
     const order=ids.slice().sort((a,b)=>base[a][axis]-base[b][axis])
     for(const [i,id] of order.entries()){
       const a=base[id]
@@ -210,16 +232,55 @@ export function setExpansion(data,ids,expanded){
   data.open=[...next]
 }
 
+// Keep the base layout in @position for older clients. An expanded view has
+// its own positions, keyed by scope and the set of open siblings (order-free).
+// An empty override asks for automatic layout even if the base has hints.
+export function saveLayout(text,nodes,graph,points){
+  // Auto layout releases pinned ports only in the current view. The empty
+  // override leaves colors, line styles and pins in other views intact.
+  if(!points&&(graph.data.docks?.[graph.portKey]||graph.edges.some(e=>anchor(e.look.start)||anchor(e.look.end)))){
+    text=annotate(text,d=>{
+      d.docks??={}
+      d.docks[graph.portKey]={}
+    })
+  }
+  if(!graph.layoutKey){
+    const clear=()=>Object.fromEntries(Object.keys(graph.local).map(id=>[id,null]))
+    return position(text,nodes,points||clear())
+  }
+  return annotate(text,data=>{
+    data.layouts??={}
+    const previous=data.layouts[graph.layoutKey]
+    const layout=Object.assign(Object.create(null),record(previous)?previous:{})
+    for(const id of Object.keys(graph.local))delete layout[id]
+    for(const [id,p] of Object.entries(points||{}))layout[id]={x:Math.round(p.x),y:Math.round(p.y)}
+    data.layouts[graph.layoutKey]=layout
+  })
+}
+
 export function scene(model,scope,text,options={}) {
   const data=options.data||studio(text),open=options.open||new Set(data.open)
-  const hints=options.hints||positions(text),expandable=[]
+  const root=view(model,scope)
+  const expandable=root.nodes.filter(n=>(!options.include||options.include.has(n.id))&&
+    (n.kind==='group'||n.file&&options.embed)).map(n=>n.id)
+  const opened=expandable.filter(id=>open.has(id)).sort()
+  const portKey=JSON.stringify([scope,...opened])
+  const docks=data.docks?.[portKey]
+  const layoutKey=opened.length?portKey:null
+  const saved=layoutKey&&data.layouts?.[layoutKey]
+  const custom=!options.hints&&record(saved)
+  const hints=options.hints||(custom?Object.fromEntries(Object.entries(saved)
+    .filter(([,p])=>Number.isSafeInteger(p?.x)&&Number.isSafeInteger(p?.y))):positions(text))
   const local=Object.create(null),points=Object.create(null),parents=new Map(),frames=[],nodes=[]
   const keys=edgeKeys(model)
   const byId=new Map(model.nodes.map(n=>[n.id,n]))
   const children=new Map()
   for(const node of model.nodes)if(node.group)children.set(node.group,(children.get(node.group)||0)+1)
+  const views=new Map([[scope,root]])
+  let room
   function collect(group){
-    const graph=view(model,group)
+    if(!views.has(group))views.set(group,view(model,group))
+    const graph=views.get(group)
     if(options.include){
       graph.nodes=graph.nodes.filter(n=>options.include.has(n.id))
       graph.edges=graph.edges.filter(e=>options.include.has(e.from)&&options.include.has(e.to))
@@ -227,7 +288,6 @@ export function scene(model,scope,text,options={}) {
     const sizes=Object.create(null),sub=new Map(),grown=[]
     for(const n of graph.nodes){
       const groupCard=n.kind==='group',expandableHere=group===scope&&(groupCard||n.file&&options.embed)
-      if(expandableHere)expandable.push(n.id)
       const expanded=open.has(n.id)&&(expandableHere||options.open&&groupCard)
       if(expanded&&groupCard){
         grown.push(n.id)
@@ -240,13 +300,20 @@ export function scene(model,scope,text,options={}) {
         sizes[n.id]={w:preview.w,h:preview.h}
         sub.set(n.id,{preview})
         grown.push(n.id)
-      }else sizes[n.id]=options.size?.(n,group!==scope)||{w:W,h:H}
+      }else {
+        const natural=options.size?.(n,group!==scope)||{w:W,h:H}
+        const space=room?.get(n.id)
+        if(space&&(space.w>natural.w||space.h>natural.h)){
+          sizes[n.id]={w:Math.max(space.w,natural.w),h:Math.max(space.h,natural.h),natural}
+          grown.push(n.id)
+        }else sizes[n.id]=natural
+      }
     }
     // Stack the internals of a system vertically so opening several adjacent
     // systems does not multiply the width of the overview by their depth.
     const compact=group!==scope&&!!data.architecture
     const direction=compact&&['Left','Right'].includes(model.direction)?'Down':model.direction
-    const initial=arrange(graph,sizes,direction,!!data.map,!!data.architecture&&!grown.length,compact)
+    const initial=arrange(graph,sizes,direction,!!data.map,!!data.architecture&&!opened.length,compact)
     // Within an expanded frame, reserve empty space left by an intentional drag.
     if(group!==scope&&graph.nodes.length){
       const x=Math.min(...Object.values(initial).map(p=>p.x))
@@ -259,7 +326,7 @@ export function scene(model,scope,text,options={}) {
       parents.set(id,group)
       boxes[id]={x:Math.round(at.x),y:Math.round(at.y),...sizes[id]}
     }
-    if(grown.length&&graph.nodes.some(n=>Object.hasOwn(hints,n.id)))makeRoom(boxes,grown)
+    if(!custom&&opened.length&&grown.length&&graph.nodes.some(n=>Object.hasOwn(hints,n.id)))makeRoom(boxes,grown)
     for(const [id,p] of Object.entries(boxes))local[id]={x:p.x,y:p.y}
     if(group!==scope){
       const b=extent(boxes)
@@ -298,7 +365,9 @@ export function scene(model,scope,text,options={}) {
     const a=visible(edge.from),b=visible(edge.to)
     if(!a||!b||(a===b&&(edge.from!==a||edge.to!==b)))return
     const key=keys[index],hit=highlighted.has(key)
-    const info={...edge,a,b,index,key,look:data.wires[key]||{},hit,muted:!!options.trace&&!hit,trace:hit?options.trace.color:null}
+    let look=data.wires[key]||{}
+    if(record(docks))look={...look,start:docks[key]?.start,end:docks[key]?.end}
+    const info={...edge,a,b,index,key,look,hit,muted:!!options.trace&&!hit,trace:hit?options.trace.color:null}
     if(data.architecture||data.map&&(a!==edge.from||b!==edge.to)){
       const pair=a+'>'+b
       if(bundles.has(pair)){
@@ -314,5 +383,17 @@ export function scene(model,scope,text,options={}) {
     }
     edges.push(info)
   })
-  return {nodes,edges,frames,points,local,parents,byId,scope,data,expandable}
+  const result={nodes,edges,frames,points,local,parents,byId,scope,data,expandable,layoutKey,portKey}
+  result.ports=preferSides(result)
+  // A second placement pass uses visible port counts. Reuse the projected
+  // edges and views and leave the saved coordinates untouched.
+  if(!data.map){
+    room=portSpace(result,model.direction)
+    if(room.size){
+      nodes.length=frames.length=0
+      place(collect(scope),{x:0,y:0})
+      result.ports=preferSides(result)
+    }
+  }
+  return result
 }

@@ -1,4 +1,5 @@
-import { anchor } from './studio.js'
+export const sides = ['top','right','bottom','left']
+export const anchor = v => Array.isArray(v) && sides.includes(v[0]) && Number.isFinite(v[1]) && v[1]>=0 && v[1]<=1
 
 // Assign both incoming and outgoing ends together. Otherwise reciprocal links
 // can occupy exactly the same port and look like one bidirectional arrow.
@@ -9,31 +10,130 @@ export function sidesFor(edge,graph,points,direction){
   const inner=graph.data?.architecture&&graph.parents?.get(a)!==graph.scope&&graph.parents?.get(a)===graph.parents?.get(b)
   const right=!inner&&['Left','Right'].includes(direction)
   const flat=Math.abs(dy)<(A.h+B.h)/2+12 || (right&&Math.abs(dx)>(A.w+B.w)/2+10)
-  const pair=flat?['right','left']:['bottom','top']
-  if((flat?dx:dy)<0)pair.reverse()
+  const pair=graph.ports?.get(edge)?.slice()||(flat?['right','left']:['bottom','top'])
+  if(!graph.ports?.has(edge)&&(flat?dx:dy)<0)pair.reverse()
   if(anchor(look.start))pair[0]=look.start[0]
   if(anchor(look.end))pair[1]=look.end[0]
   return pair
 }
 
-export function slots(graph,points,direction){
-  const groups=new Map(),result=new Map()
+// Select the shortest clear pair of facing sides before distributing ports.
+// Reserve direct local links first so a long crossing carries a real cost.
+export function preferSides(graph){
+  const choices=new Map()
+  if(graph.edges.length>150)return choices
+  const points=graph.points,plan=lanes(graph,points),runs=[]
+  const length=e=>{
+    const a=points[e.a],b=points[e.b]
+    return Math.abs(a.x+a.w/2-b.x-b.w/2)+Math.abs(a.y+a.h/2-b.y-b.h/2)
+  }
+  for(const e of graph.edges.slice().sort((a,b)=>length(a)-length(b))){
+    if(e.a===e.b)continue
+    const a=points[e.a],b=points[e.b]
+    const dx=b.x+b.w/2-a.x-a.w/2,dy=b.y+b.h/2-a.y-a.h/2
+    const side=(r,other,pin)=>{
+      if(anchor(pin))return [pin[0]]
+      const options=[]
+      if(r.x+r.w+14<=other.x)options.push('right')
+      if(other.x+other.w+14<=r.x)options.push('left')
+      if(r.y+r.h+14<=other.y)options.push('bottom')
+      if(other.y+other.h+14<=r.y)options.push('top')
+      return options
+    }
+    const port=(r,s,pin)=>{
+      const [i,j]=[[0,-1],[1,0],[0,1],[-1,0]][sides.indexOf(s)]
+      const t=anchor(pin)?pin[1]:.5
+      return [r.x+r.w*(i?(i+1)/2:t),r.y+r.h*(j?(j+1)/2:t),i,j]
+    }
+    const horizontal=Math.abs(dx)>(a.w+b.w)/2
+    const vertical=Math.abs(dy)>(a.h+b.h)/2
+    const candidates=[]
+    for(const first of side(a,b,e.look.start))for(const last of side(b,a,e.look.end))candidates.push([first,last])
+    if(!anchor(e.look.start)&&!anchor(e.look.end)){
+      if(horizontal)candidates.push(['top','top'],['bottom','bottom'])
+      if(vertical)candidates.push(['left','left'],['right','right'])
+    }
+    let best=Infinity,chosen
+    for(const pair of candidates){
+      const [x,y,i,j]=port(a,pair[0],e.look.start),[u,v,k,l]=port(b,pair[1],e.look.end)
+      const trial=plan(e,x,y,u,v,i,j,k,l,true)
+      if(!trial)continue
+      const segments=straightRuns(trial.pairs)
+      let score=trial.score+segments.length*18
+      for(const s of segments)for(const t of runs){
+        if(crosses(s,t))score+=145
+      }
+      if(score<best){
+        best=score
+        chosen={pair,segments}
+      }
+    }
+    if(chosen){
+      choices.set(e,chosen.pair)
+      runs.push(...chosen.segments)
+    }
+  }
+  return choices
+}
+
+const crosses=(s,t)=>s.flat!==t.flat&&s.lo<t.at&&s.hi>t.at&&t.lo<s.at&&t.hi>s.at
+function straightRuns(pairs){
+  const runs=[]
+  for(let n=1;n<pairs.length;n++){
+    const [x,y]=pairs[n-1],[u,v]=pairs[n]
+    if(x===u&&y===v)continue
+    const flat=y===v,a=flat?x:y,b=flat?u:v
+    runs.push({flat,at:flat?y:x,lo:Math.min(a,b),hi:Math.max(a,b)})
+  }
+  return runs
+}
+
+function endpoints(graph,points,direction){
+  const groups=new Map()
   for(const e of graph.edges){
     const ends=sidesFor(e,graph,points,direction)
-    const offsets=[0,0]
-    result.set(e,offsets)
     ends.forEach((side,i)=>{
       const id=i?e.b:e.a,other=points[i?e.a:e.b]
       const key=id+':'+side,across=side==='left'||side==='right'
       if(!groups.has(key))groups.set(key,[])
-      groups.get(key).push({offsets,i,id,across,at:across?other.y+other.h/2:other.x+other.w/2})
+      const manual=i?e.look?.end:e.look?.start
+      groups.get(key).push({e,i,id,across,manual:anchor(manual)?manual[1]:null,at:across?other.y+other.h/2:other.x+other.w/2})
     })
   }
-  for(const list of groups.values()){
-    const {id,across}=list[0],r=points[id]
-    const step=Math.min(across?17:36,(across?r.h:r.w)*.78/list.length)
+  return groups.values()
+}
+
+// Count visible ports on the busiest side, after bundling collapsed links.
+export function portSpace(graph,direction){
+  const needed=new Map()
+  for(const list of endpoints(graph,graph.points,direction)){
+    if(list.length<4)continue
+    const {id,across}=list[0]
+    const dim=across?'h':'w'
+    const size=needed.get(id)||{w:0,h:0}
+    const count=Math.min(12,list.length)
+    size[dim]=Math.max(size[dim],across?count*24+18:count*38+58)
+    needed.set(id,size)
+  }
+  return needed
+}
+
+export function slots(graph,points,direction){
+  const result=new Map(graph.edges.map(e=>[e,[0,0]]))
+  for(const list of endpoints(graph,points,direction)){
+    const {id,across}=list[0],r=points[id],span=across?r.h:r.w
+    const step=Math.min(across?22:38,span*.69/Math.max(1,list.length-1))
+    const free=list.map((_,i)=>(i-(list.length-1)/2)*step)
+    // Reserve the nearest free port for each explicitly placed endpoint.
+    for(const {manual} of list)if(manual!==null){
+      const pinned=(manual-.5)*span
+      let best=0
+      for(let j=1;j<free.length;j++)if(Math.abs(free[j]-pinned)<Math.abs(free[best]-pinned))best=j
+      free.splice(best,1)
+    }
     list.sort((a,b)=>a.at-b.at)
-    list.forEach(({offsets,i},j)=>offsets[i]=(j-(list.length-1)/2)*step)
+    let next=0
+    for(const {e,i,manual} of list)if(manual===null)result.get(e)[i]=free[next++]
   }
   return result
 }
@@ -41,7 +141,9 @@ export function slots(graph,points,direction){
 // Index obstacles and occupied lanes by the perpendicular coordinate. A
 // horizontal segment only needs to check objects in its own row, for example.
 export function lanes(graph,points){
-  const rows=new Map(),columns=new Map(),bucket=v=>Math.floor(v/64)
+  const extra=[new Set(),new Set()]
+  const previous=[]
+  const boxes=new Map(),rows=new Map(),columns=new Map(),bucket=v=>Math.floor(v/64)
   function index(table,lo,hi,start,end,id){
     // Do not allocate an unbounded grid for hand-authored position hints.
     const from=bucket(lo),to=bucket(hi)
@@ -52,8 +154,9 @@ export function lanes(graph,points){
     }
   }
   function obstacle(id,r){
-    index(rows,r.y-9,r.y+r.h+9,r.x-9,r.x+r.w+9,id)
-    index(columns,r.x-9,r.x+r.w+9,r.y-9,r.y+r.h+9,id)
+    boxes.set(id,r)
+    index(rows,r.y-16,r.y+r.h+16,r.x-16,r.x+r.w+16,id)
+    index(columns,r.x-16,r.x+r.w+16,r.y-16,r.y+r.h+16,id)
   }
   for(const n of graph.nodes)obstacle(n.id,points[n.id])
   for(const n of graph.frames||[]){
@@ -67,10 +170,16 @@ export function lanes(graph,points){
       if(x===u&&y===v)continue
       const horizontal=y===v,table=horizontal?rows:columns,at=horizontal?y:x
       const start=horizontal?Math.min(x,u):Math.min(y,v),end=horizontal?Math.max(x,u):Math.max(y,v)
-      if(keep){index(table,at-8,at+8,start,end);continue}
+      if(keep){
+        index(table,at-19,at+19,start,end)
+        // Offer parallel lanes to the obstacle search on compact diagrams.
+        const axis=extra[horizontal?1:0]
+        if(axis.size<160&&end-start>40){axis.add(at-22);axis.add(at+22)}
+        continue
+      }
       score+=end-start
       for(const r of table.get(bucket(at))||[]){
-        if(at<=r.lo||at>=r.hi||edge.a===r.id||edge.b===r.id)continue
+        if(at<=r.lo||at>=r.hi||r.id&&(edge.a===r.id||edge.b===r.id))continue
         const overlap=Math.min(end,r.end)-Math.max(start,r.start)
         if(overlap<=0)continue
         if(r.id){
@@ -84,45 +193,58 @@ export function lanes(graph,points){
 
   // Test parallel elbows first. When a card is in the way, try both sides
   // of the obstruction. Previously allocated lanes penalize shared runs.
-  return (edge,x,y,u,v,i,j)=>{
+  function route(edge,x,y,u,v,i,j,k=-i,l=-j,probe=false){
     const [a,b,c,d,sign]=i?[x,y,u,v,i]:[y,x,v,u,j]
     const point=(along,cross)=>i?[along,cross]:[cross,along]
     const mid=(a+c)/2,span=(c-a)*sign
     const hits=new Set()
     let best=Infinity,chosen
     function consider(pairs,offset,initial=false){
-      const score=cost(pairs,edge,initial?hits:null)+(pairs.length-4)*14
-      if(score<best){chosen={pairs,offset};best=score}
+      let score=cost(pairs,edge,initial?hits:null)+(pairs.length-4)*14
+      if(previous.length&&score<best){
+        for(const run of straightRuns(pairs))for(const other of previous)if(crosses(run,other))score+=125
+      }
+      if(score<best){chosen={pairs,offset,score};best=score}
     }
     function elbow(m,initial=false){
       consider([[x,y],point(m,b),point(m,d),[u,v]],m,initial)
     }
-    elbow(mid,true)
+    const opposed=i===-k&&j===-l&&span>0
+    if(opposed)elbow(mid,true)
+    else if(i===k&&j===l){
+      for(const margin of [26,48,70]){
+        const m=sign>0?Math.max(a,c)+margin:Math.min(a,c)-margin
+        elbow(m)
+      }
+    }else if(i*k+j*l===0&&i*(u-x)+j*(v-y)>16&&k*(x-u)+l*(y-v)>16){
+      consider([[x,y],i?[u,y]:[x,v],[u,v]])
+    }
     const length=span+Math.abs(d-b)
-    if(best>length+.01&&span>38){
-      if(b!==d)for(const delta of [12,-12,24,-24,36,-36,span/2-18,18-span/2]){
-        if(Math.abs(delta)<=span/2-16)elbow(mid+delta)
+    if(opposed&&best>length+.01&&span>38){
+      if(b!==d)for(const delta of [22,-22,44,-44,66,-66,span/2-24,24-span/2]){
+        if(Math.abs(delta)<=span/2-22)elbow(mid+delta)
         if(best<=length+.01)break
       }
       if(best>length+.01){
         const tracks=new Set([Math.min(b,d)-24,Math.max(b,d)+24])
         let low=Infinity,high=-Infinity
         for(const id of hits){
-          const r=points[id]
+          const r=boxes.get(id)
           low=Math.min(low,(i?r.y:r.x)-21)
           high=Math.max(high,(i?r.y+r.h:r.x+r.w)+21)
         }
-        if(hits.size)for(const gap of [0,12,24,36]){
+        if(hits.size)for(const gap of [0,22,44,66]){
           tracks.add(low-gap)
           tracks.add(high+gap)
         }
         // The two ends need not have matching clearances. A dense fan-out
         // beside a card may have a wide open channel at the far side.
+        const distances=probe?[21]:graph.nodes.length>100?[21,43,65,87]:[21,43,65,87,109,131,153]
         for(const track of tracks){
-          for(const inset of [18,30,42,54]){
+          for(const inset of distances){
             if(inset+16>=span)break
             const start=a+sign*inset
-            for(const back of [18,30,42,54]){
+            for(const back of distances){
               if(inset+back>=span)break
               const end=c-sign*back
               consider([[x,y],point(start,b),point(start,track),point(end,track),point(end,d),[u,v]])
@@ -131,7 +253,112 @@ export function lanes(graph,points){
         }
       }
     }
-    cost(chosen.pairs,edge,null,true)
+    if(probe)return chosen
+    // A staggered row or two manually pinned sides can need more than
+    // four bends. Search the free corridors only for these hard cases.
+    if(best>=50000||opposed&&graph.nodes.length<100&&best>length+370){
+      const start=[x+i*24,y+j*24],end=[u+k*24,v+l*24]
+      const search=grid=>around(start,end,boxes,(a,b)=>cost([a,b],{}),grid)
+      const path=search(extra)||search([[],[]])
+      if(path)consider([[x,y],...path,[u,v]])
+    }
+    if(chosen){
+      cost(chosen.pairs,edge,null,true)
+      if(graph.edges?.length<=100)previous.push(...straightRuns(chosen.pairs))
+    }
     return chosen
+  }
+  // Curves and straight lines keep their style where there is clearance.
+  // Test each short section's bounds, including the space for the stroke.
+  route.blocked=(edge,line)=>{
+    for(const [id,r] of boxes){
+      if(id===edge.a||id===edge.b)continue
+      for(let n=1;n<line.length;n++){
+        const [x,y]=line[n-1],[u,v]=line[n]
+        if(Math.max(x,u)<=r.x-10||Math.min(x,u)>=r.x+r.w+10||
+           Math.max(y,v)<=r.y-10||Math.min(y,v)>=r.y+r.h+10)continue
+        const distance=Math.abs((u-x)*(r.y+r.h/2-y)-(v-y)*(r.x+r.w/2-x))
+        if(distance<=Math.abs(u-x)*(r.h/2+10)+Math.abs(v-y)*(r.w/2+10))return true
+      }
+    }
+    return false
+  }
+  return route
+}
+
+// A jump belongs to the later wire so its small backing stroke clears the
+// earlier line. Never bridge at a port, a corner, or a collinear segment.
+export function crossings(){
+  const vertical=[],horizontal=[]
+  return pairs=>{
+    let path=`M${pairs[0].join(' ')}`,backing=''
+    const segments=[]
+    for(let n=1;n<pairs.length;n++){
+      const [x,y]=pairs[n-1],[u,v]=pairs[n]
+      const flat=y===v,a=flat?x:y,b=flat?u:v,at=flat?y:x
+      if(a===b)continue
+      const low=Math.min(a,b),high=Math.max(a,b),dir=Math.sign(b-a)
+      const hits=(flat?vertical:horizontal).filter(r=>r.lo+12<at&&r.hi-12>at&&r.at>low+18&&r.at<high-18)
+      const xy=p=>flat?p+' '+at:at+' '+p
+      let previous=a
+      for(const r of hits.sort((l,r)=>dir*(l.at-r.at))){
+        if(Math.abs(previous-r.at)<18)continue
+        const arc=`${xy(r.at-7*dir)}A7 7 0 0 ${dir>0?1:0} ${xy(r.at+7*dir)}`
+        path+='L'+arc
+        backing+='M'+arc
+        previous=r.at
+      }
+      const next=pairs[n+1]
+      if(next){
+        const dx=next[0]-u,dy=next[1]-v
+        const radius=Math.min(10,(high-low)/2,(Math.abs(dx)+Math.abs(dy))/2)
+        path+=`L${xy(b-dir*radius)}Q${u} ${v} ${u+Math.sign(dx)*radius} ${v+Math.sign(dy)*radius}`
+      }else path+='L'+xy(b)
+      segments.push([flat?horizontal:vertical,{lo:low,hi:high,at}])
+    }
+    for(const [list,segment] of segments)list.push(segment)
+    return {path,backing}
+  }
+}
+
+// Sparse A* on a rectilinear grid through the ends and card boundaries.
+// No pixel grid or unbounded allocation for distant hand-positioned nodes.
+function around(start,end,boxes,score,extra){
+  const xs=new Set([start[0],end[0],...extra[0]]),ys=new Set([start[1],end[1],...extra[1]])
+  for(const r of boxes.values()){
+    xs.add(r.x-20);xs.add(r.x+r.w+20)
+    ys.add(r.y-20);ys.add(r.y+r.h+20)
+  }
+  const x=[...xs].sort((a,b)=>a-b),y=[...ys].sort((a,b)=>a-b)
+  const queue=[],seen=new Map()
+  function visit(i,j,axis,cost,prev){
+    const key=(j*x.length+i)*3+axis
+    if((seen.get(key)??Infinity)<=cost)return
+    seen.set(key,cost)
+    const estimate=cost+Math.abs(x[i]-end[0])+Math.abs(y[j]-end[1])
+    let lo=0,hi=queue.length
+    while(lo<hi){
+      const mid=(lo+hi)>>1
+      if(queue[mid].estimate>estimate)lo=mid+1
+      else hi=mid
+    }
+    queue.splice(lo,0,{i,j,axis,cost,key,estimate,prev,p:[x[i],y[j]]})
+  }
+  visit(x.indexOf(start[0]),y.indexOf(start[1]),0,0,null)
+  while(queue.length&&seen.size<12000){
+    const n=queue.pop()
+    if(seen.get(n.key)!==n.cost)continue
+    if(n.p[0]===end[0]&&n.p[1]===end[1]){
+      const path=[n.p]
+      for(let cur=n;cur.prev;cur=cur.prev)if(cur.axis!==cur.prev.axis)path.push(cur.prev.p)
+      return path.reverse()
+    }
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const i=n.i+di,j=n.j+dj,axis=di?1:2
+      if(i<0||i>=x.length||j<0||j>=y.length)continue
+      const step=score(n.p,[x[i],y[j]])
+      if(step>=50000)continue
+      visit(i,j,axis,n.cost+step+(n.axis&&n.axis!==axis?35:0),n)
+    }
   }
 }

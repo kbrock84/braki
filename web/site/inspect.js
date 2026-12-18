@@ -90,7 +90,7 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded) {
     apply(source=>replace(source,s.range,text))
   }
 }
-export function inspectEdge(edge,model,commit,key,look={},automatic) {
+export function inspectEdge(edge,model,commit,key,look={},automatic,portKey) {
   const describe=id=>esc(byId(model,id)?.text||id)
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${icon('connect')}<h2>Connection</h2>${close}</div>
@@ -117,6 +117,14 @@ export function inspectEdge(edge,model,commit,key,look={},automatic) {
     const line=connection(edge.from,edge.to,data.outcome.trim(),data.label,data.pattern!=='solid')
     commit(source=>annotate(replace(source,edge.source.line,line),d=>{
       const style=wireStyle(data,look)
+      const docks=d.docks?.[portKey]
+      if(docks){
+        docks[key]={start:style.start,end:style.end}
+        for(const side of ['start','end']){
+          delete style[side]
+          if(d.wires[key]?.[side])style[side]=d.wires[key][side]
+        }
+      }
       if(Object.keys(style).length)d.wires[key]=style
       else delete d.wires[key]
       if(d.architecture?.links&&(data.label!==edge.label||data.outcome!==edge.outcome))

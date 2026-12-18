@@ -10,7 +10,7 @@ import { themes, themeName, isShape, isDark } from './themes.js'
 import { restyle, isColor, taskColor } from './color.js'
 
 import { size } from './drawing.js'
-import { studio, setExpansion, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
+import { studio, setExpansion, saveLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
 import { importMap, findNode, guide, relations, bundle } from './review.js'
 import { highlight } from './highlight.js'
 import { attachPatch, openDiff } from './diff.js'
@@ -31,7 +31,7 @@ const board=canvas({select,embedded:name=>{
     const files=sourceMap(file)
     return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
   },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
-  refresh:()=>render(),position:points=>change(position(file.source,model.nodes,points))})
+  refresh:()=>render(),position:points=>moveLayout(points)})
 const files=()=>[...browser.files,...disk]
 const workspace=()=>file.disk ? disk : browser.files
 const fileTitle=f=>f===file&&model?.title || f.source.match(/^\s*diagram\[([^\]\n]+)\]/m)?.[1] || f.name.slice(0,-6)
@@ -61,6 +61,7 @@ function theme(dark,save=true) {
   }
 }
 document.documentElement.dataset.style=Object.hasOwn(themes,recall('style'))?recall('style'):'studio'
+document.documentElement.dataset.jumps=recall('jumps')==='off'?'off':'on'
 document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
 theme(preference?preference==='dark':systemMode.matches,false)
 systemMode.addEventListener('change',event=>{if (!preference) theme(event.matches,false)})
@@ -86,7 +87,9 @@ function appearance(el) {
   }).join('')
   const flow=document.documentElement.dataset.geometry==='flow'
   menu(el, '<small>Shapes</small>'+button('cards','box','Cards',flow?'':'chosen')+
-    button('flow','flow','Flowchart',flow?'chosen':'')+'<small>Theme</small>'+items+
+    button('flow','flow','Flowchart',flow?'chosen':'')+
+    button('jumps','connect','Line jumps',document.documentElement.dataset.jumps==='off'?'':'chosen')+
+    '<small>Theme</small>'+items+
     '<small>Color mode</small>'+button('light','sun','Light',isDark()?'':'chosen')+
     button('dark','moon','Dark',isDark()?'chosen':''))
   for (const option of $$('#menu button')) option.setAttribute('aria-pressed',option.classList.contains('chosen'))
@@ -336,7 +339,8 @@ function selectEdge(index,individual=false) {
   }
   const key=edgeKeys(model)[index]
   const source=board.graph.byId.get(shown?.a||edge.from)
-  inspectEdge(edge,model,applyPanel,key,board.graph.data.wires[key],taskColor(source,board.graph.data))
+  const g=board.graph
+  inspectEdge(edge,model,applyPanel,key,shown?.look||g.data.wires[key],taskColor(source,g.data),g.portKey)
   evidence(board.graph.data.architecture?.links?.[key])
   if(!individual&&!board.graph.pivot&&shown?.a===edge.from&&shown.b===edge.to)board.handles(index)
   const story=traceOf(board.graph.data)
@@ -413,7 +417,8 @@ function addBlock(kind,point) {
     const n=byId(inspect(next),result.id)
     if(!n)return toast('Could not add that block here.')
     const update={...board.graph.local,[result.id]:freePosition(board.graph,group,point,size(n,architecturePalette?studio(next):null,group!==scope))}
-    next=position(next,[...model.nodes,{id:result.id}],update)
+    try{next=saveLayout(next,[...model.nodes,{id:result.id}],board.graph,update)}
+    catch(error){return toast(error.message,6000)}
   }
   if (!inspect(next).valid) return toast('Check the diagram source before adding this block.')
   focusChanges=false
@@ -679,6 +684,11 @@ function editStudio(edit,reset=false){
   try {change(annotate(file.source,edit),reset)}
   catch(error){toast(error.message,6000)}
 }
+function moveLayout(points){
+  try{change(saveLayout(file.source,model.nodes,board.graph,points),!points)}
+  catch(error){render();toast(error.message,6000);return false}
+  return true
+}
 function expandInView(ids,expanded){
   if(!ids.length||!model.valid)return
   focusFile=null
@@ -720,7 +730,8 @@ function redock(index,end,target,at){
     return annotate(text,d=>{
       if(rewire)remap(d,key,next)
       const k=rewire?next:key
-      d.wires[k]={...d.wires[k],[end]:at}
+      const docks=d.docks?.[board.graph.portKey]||d.wires
+      docks[k]={...docks[k],[end]:at}
     })
   }))selectEdge(index)
 }
@@ -825,6 +836,12 @@ const actions={
   codebase:()=>codebaseDialog(openArchitecture),folders:()=>openMap(false),
   summary:()=>summary(board.graph,showTrace),
   changes:()=>openMap(true),guide:()=>guide(board.graph),find:()=>findNode(board.graph),
+  jumps:()=>{
+    const value=document.documentElement.dataset.jumps==='off'?'on':'off'
+    document.documentElement.dataset.jumps=value
+    remember('jumps',value)
+    if(model.valid)board.draw(model,scope,file.source)
+  },
   appearance,cards:()=>geometry('cards'),flow:()=>geometry('flow'),light:()=>theme(false),dark:()=>theme(true),
   sidebar:()=>sidebar.hidden=!sidebar.hidden,
   canvas:()=>toggleCode(false),code:()=>toggleCode(true),
@@ -846,8 +863,7 @@ const actions={
   undo:()=>historyMove('undo','redo'),redo:()=>historyMove('redo','undo'),
   root:()=>navigate(null),arrange:()=>{
     if(board.graph.columns?.length)return board.fit()
-    const clear=Object.fromEntries(Object.keys(board.graph.local).map(id=>[id,null]))
-    change(position(file.source,model.nodes,clear),true)
+    if(!moveLayout(null))return
     board.fit()
     toast('Layout arranged')
   },

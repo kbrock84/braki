@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { compiler, position, samples } from '../site/model.js'
-import { annotate, scene, setExpansion, studio } from '../site/studio.js'
+import { annotate, scene, setExpansion, saveLayout, studio } from '../site/studio.js'
 import { artworkFile, linkedPreview, miniWindow, block, size, wires } from '../site/drawing.js'
-import { lanes, slots } from '../site/routing.js'
+import { crossings, lanes, slots } from '../site/routing.js'
 import { themes } from '../site/themes.js'
 import { taskColor } from '../site/color.js'
 
@@ -171,4 +171,78 @@ test('a pan changes just the minimap viewport position at constant scale',()=>{
   assert.equal(a.width,b.width)
   assert.equal(a.height,b.height)
   assert.ok(b.x>a.x&&b.y>a.y)
+})
+
+test('manual positions belong to a scope and an unordered set of expanded groups',()=>{
+  const model=parse(nested)
+  let text=position(nested,model.nodes,{first:{x:123,y:-77}})
+  const toggle=(ids,on)=>{text=annotate(text,d=>setExpansion(d,ids,on))}
+  const read=()=>scene(parse(text),null,text)
+  toggle(['first'],true)
+  const single=read()
+  text=saveLayout(text,model.nodes,single,{...single.local,first:{x:-400,y:-70}})
+  toggle(['second'],true)
+  const both=read()
+  text=saveLayout(text,model.nodes,both,{...both.local,first:{x:998,y:351},plain:{x:20,y:740}})
+  toggle(['first','second'],false)
+  assert.deepEqual(read().local.first,{x:123,y:-77})
+  toggle(['second','first'],true)
+  assert.deepEqual(read().local.first,{x:998,y:351})
+  assert.deepEqual(read().local.plain,{x:20,y:740})
+  text=saveLayout(text,model.nodes,read(),null)
+  assert.notEqual(read().local.first.x,998)
+  toggle(['second'],false)
+  assert.deepEqual(read().local.first,{x:-400,y:-70})
+  toggle(['first'],false)
+  assert.equal(read().local.first.x,123)
+})
+
+test('auto layout releases old pins for this view and takes the near side of a frame',()=>{
+  const text=annotate('diagram[Frame](right)\njob = [Job]\nservice = group[Service] {\n  item = [Item]\n}\n{job} > {service}\n',d=>{
+    d.open=['service']
+    d.wires['job>service']={start:['top',.5],end:['bottom',.5],color:'#abcd12'}
+  })
+  const model=parse(text)
+  const before=scene(model,null,text)
+  const reset=saveLayout(text,model.nodes,before,null)
+  const after=scene(model,null,reset)
+  assert.deepEqual(after.ports.get(after.edges[0]),['right','left'])
+  assert.equal(after.edges[0].look.color,'#abcd12')
+  const closed=scene(model,null,annotate(reset,d=>setExpansion(d,['service'],false)))
+  assert.deepEqual(closed.edges[0].look.end,['bottom',.5])
+})
+
+test('busy nodes grow with visible ports and keep a manually chosen midpoint free',()=>{
+  const text='diagram[Fan](right)\nstore = db[Storage]\n'+
+    Array.from({length:5},(_,i)=>'job'+i+' = [Job '+i+']\n{job'+i+'} > {store}\n').join('')
+  const g=scene(parse(text),null,text)
+  assert.ok(g.points.store.h>120)
+  g.edges[0].look.end=['left',.5]
+  const offsets=slots(g,g.points,'Right')
+  const ends=g.edges.map(e=>offsets.get(e)[1]).sort((a,b)=>a-b)
+  for(let i=1;i<ends.length;i++)assert.ok(ends[i]-ends[i-1]>=20)
+  assert.match(block(g.byId.get('store'),g),/scale\(/)
+  assert.doesNotMatch(wires(g,g.points,'Right'),/NaN|undefined/)
+})
+
+test('crossings have one arc with clearance from endpoints and never jump at a junction',()=>{
+  const jump=crossings()
+  jump([[50,-80],[50,80]])
+  assert.match(jump([[0,0],[100,0]]).path,/A7 7/)
+  assert.equal(jump([[50,40],[100,40]]).backing,'')
+  assert.equal(jump([[0,80],[100,80]]).backing,'')
+})
+
+test('blocked curves, straight lines and pinned elbows detour on the canvas and in export',()=>{
+  const text='diagram[Cross](right)\na = [A]\nb = [B]\nc = [C]\n{a} > {c}\n'
+  const g=scene(parse(text),null,text,{hints:{a:{x:0,y:0},b:{x:310,y:0},c:{x:620,y:0}}})
+  for(const route of ['straight','curve','elbow']){
+    g.edges[0].look={route}
+    const svg=wires(g,g.points,'Right')
+    assert.doesNotMatch(svg,/M225 41[CL]621 41|M225 41C/)
+    assert.match(svg,/-21|103/)
+  }
+  const plan=lanes(g,g.points)
+  const pinned=plan(g.edges[0],225,41,730,1,1,0,0,-1)
+  assert.ok(pinned.pairs.some(([,y])=>y<0))
 })
