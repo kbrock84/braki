@@ -7,7 +7,7 @@ import { scene, studio, annotate, removeHints, remap } from '../site/studio.js'
 import { artworkFile, size } from '../site/drawing.js'
 
 const inspect=await compiler(await readFile(new URL('../dist/braki.wasm',import.meta.url)))
-const sample=JSON.parse(await readFile(new URL('../site/braki-architecture.json',import.meta.url)))
+const sample=JSON.parse(await readFile(new URL('../public/braki-architecture.json',import.meta.url)))
 function parse(source){
   const model=inspect('architecture.braki',source)
   assert.ok(model.valid,JSON.stringify(model.issues))

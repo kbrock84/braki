@@ -37,6 +37,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           rustup target add wasm32-unknown-unknown
+          npm --prefix web ci
           npm --prefix web test
       - run: cargo bench --locked
 
