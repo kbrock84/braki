@@ -3,6 +3,7 @@ import { add, append, byId, compiler, connection, ident, label, named, position,
   replace, samples, title, basics, view } from './diagram/model.js'
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
+import { editSource, endTyping, moveHistory } from './diagram/history.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
 import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage/storage.js'
 import { docs, keys } from './features/help/docs.js'
@@ -26,7 +27,7 @@ const small=()=>compact.matches
 compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', disk=[], file, model, scope=null, selected, edge, code=false
 let allLinks=false,focusFile=null
-let focusChanges=true,trace=null,placement, saveTimer, lastInput=0, polling=false, running=false, online=false
+let focusChanges=true,trace=null,placement, saveTimer, polling=false, running=false, online=false
 const board=canvas({select,embedded:name=>{
     const files=sourceMap(file)
     return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
@@ -149,7 +150,8 @@ function setFile(f) {
   allLinks=false
   focusFile=null
   trace=null
-  file=f; scope=null; lastInput=0
+  file=f; scope=null
+  endTyping(file)
   if (!file.disk) remember('diagram',file.name)
   editor.scrollTop=editor.scrollLeft=0
   board.setTool('select')
@@ -202,31 +204,21 @@ function render(reset=false) {
     model.nodes.some(n=>legacyName(n.id)))
   if(architecture!==architecturePalette){architecturePalette=architecture;library()}
 }
-function change(text,reset=false,typing=false,keepSelection=false) {
+function change(text, { reset = false, kind = 'command', keepSelection = false } = {}) {
   if (file.pending) return warnPending()
-  if (text===file.source) return
-  if (!typing || Date.now()-lastInput>700) {
-    file.undo.push(file.source)
-    if (file.undo.length>100) file.undo.shift()
-  }
-  lastInput=typing?Date.now():0
-  file.redo=[]
-  file.source=text
+  if (!editSource(file, text, kind)) return
   touched()
   if (!keepSelection) deselect()
   render(reset)
 }
-function historyMove(from,to) {
+function historyMove(direction) {
   if (file.pending) return warnPending()
-  if (!file[from].length) return
-  file[to].push(file.source)
-  file.source=file[from].pop()
-  lastInput=0
+  if (!moveHistory(file, direction)) return
   deselect()
   touched()
   render(true)
 }
-editor.oninput=()=>change(editor.value,true,true)
+editor.oninput=()=>change(editor.value, { reset: true, kind: 'typing' })
 function syncScroll(){
   $('#lines').scrollTop=editor.scrollTop
   $('#highlight').scrollTop=editor.scrollTop
@@ -317,7 +309,7 @@ function select(id,{focus=false,pointer=false}={}) {
     const next=restyle(file.source,node,value,shape?isShape:isColor)
     const check=inspect(next)
     if (!check.valid) return toast(check.issues.find(d=>d.error).message)
-    change(next,false,false,true)
+    change(next, { keepSelection: true })
     selected=byId(model,node.id)
     $$('.card,.frame').find(el=>el.dataset.id===id)?.classList.add('selected')
     return selected
@@ -692,11 +684,11 @@ function jump(id){
   board.reveal(id)
 }
 function editStudio(edit,reset=false){
-  try {change(annotate(file.source,edit),reset)}
+  try {change(annotate(file.source,edit), { reset })}
   catch(error){toast(error.message,6000)}
 }
 function moveLayout(points){
-  try{change(saveLayout(file.source,model.nodes,board.graph,points),!points)}
+  try{change(saveLayout(file.source,model.nodes,board.graph,points), { reset: !points })}
   catch(error){render();toast(error.message,6000);return false}
   return true
 }
@@ -887,7 +879,7 @@ const actions={
   download:()=>download(file.name,serialize(file),'text/plain'),
   svg:()=>svg('',model.svg),art:()=>svg('-canvas',board.image()),
   copy:async()=>{await navigator.clipboard.writeText(file.source);toast('Source copied')},
-  undo:()=>historyMove('undo','redo'),redo:()=>historyMove('redo','undo'),
+  undo:()=>historyMove('undo'),redo:()=>historyMove('redo'),
   root:()=>navigate(null),arrange:()=>{
     if(board.graph.columns?.length)return board.fit()
     if(!moveLayout(null))return

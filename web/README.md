@@ -15,7 +15,7 @@ npm --prefix web run dev
 
 Open http://127.0.0.1:4173/ or set `PORT` before starting the server.
 Restart it after changing Rust, the guide or the investigation prompt.
-`npm --prefix web test` builds the site and exercises the
+`npm --prefix web test` checks types, builds the site and exercises the
 editor with the compiled WebAssembly module. Deploy only `web/dist`.
 
 ## Structure plan
