@@ -1,4 +1,4 @@
-import { esc } from './ui.js'
+import { esc } from '../../ui/ui.js'
 
 // Tokenize before escaping. Braki code remains plain text in a real textarea.
 export function highlight(source){

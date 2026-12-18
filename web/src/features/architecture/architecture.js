@@ -1,5 +1,5 @@
-import { quoted, connection } from './model.js'
-import { annotate, edgeKeys, studio } from './studio.js'
+import { quoted, connection } from '../../diagram/model.js'
+import { annotate, edgeKeys, studio } from '../../diagram/studio.js'
 
 // Only drawing primitives can cross the boundary from an investigation to a diagram.
 export const roles={

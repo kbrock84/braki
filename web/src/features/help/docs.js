@@ -1,4 +1,4 @@
-import { $, esc, modal } from './ui.js'
+import { $, esc, modal } from '../../ui/ui.js'
 
 export const shortcuts = [
   ['V','Select and move'],['B','Browse every block'],['C','Connect two blocks'],['H / Space','Pan the canvas'],

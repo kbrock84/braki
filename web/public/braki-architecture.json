@@ -10,8 +10,8 @@
       "description": "Builds diagrams and runs validation locally. Live execution is optional.",
       "confidence": "observed",
       "evidence": [
-        "web/site/app.js:169",
-        "web/site/app.js:898"
+        "web/src/app.js:169",
+        "web/src/app.js:898"
       ],
       "components": [
         {
@@ -21,8 +21,8 @@
           "description": "Edits source and draws the graph.",
           "confidence": "observed",
           "evidence": [
-            "web/site/app.js:169",
-            "web/site/canvas.js:74"
+            "web/src/app.js:169",
+            "web/src/canvas/canvas.js:74"
           ]
         },
         {
@@ -32,7 +32,7 @@
           "description": "Checks diagrams in WebAssembly.",
           "confidence": "observed",
           "evidence": [
-            "web/site/model.js:69",
+            "web/src/diagram/model.js:69",
             "src/editor.rs:181"
           ]
         }
@@ -45,7 +45,7 @@
       "description": "Keeps local drafts in IndexedDB.",
       "confidence": "observed",
       "evidence": [
-        "web/site/storage.js:45"
+        "web/src/storage/storage.js:45"
       ]
     },
     {
@@ -112,7 +112,7 @@
       "protocol": "WebAssembly",
       "confidence": "observed",
       "evidence": [
-        "web/site/app.js:37",
+        "web/src/app.js:37",
         "src/editor.rs:181"
       ]
     },
@@ -123,8 +123,8 @@
       "protocol": "IndexedDB",
       "confidence": "observed",
       "evidence": [
-        "web/site/app.js:102",
-        "web/site/storage.js:47"
+        "web/src/app.js:102",
+        "web/src/storage/storage.js:47"
       ]
     },
     {
@@ -134,8 +134,8 @@
       "protocol": "HTTP POST /run · loopback",
       "confidence": "observed",
       "evidence": [
-        "web/site/app.js:615",
-        "web/site/storage.js:79"
+        "web/src/app.js:615",
+        "web/src/storage/storage.js:79"
       ]
     },
     {

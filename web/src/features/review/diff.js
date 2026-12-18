@@ -1,4 +1,4 @@
-import { $, esc, icon, modal } from './ui.js'
+import { $, esc, icon, modal } from '../../ui/ui.js'
 import { diffPage, matchesPatch, patchLimit, readPatch } from './patch.js'
 
 // Draft objects live only in this tab. Never add source text to a draft,

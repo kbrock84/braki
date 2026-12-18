@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inspectorDelay } from '../site/ui.js'
+import { inspectorDelay } from '../src/ui/ui.js'
 
 function fixture(t) {
   t.mock.timers.enable({apis:['setTimeout']})
