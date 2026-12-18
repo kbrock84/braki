@@ -15,25 +15,7 @@
 <body>
   <header></header>
   <main>
-    <aside id="sidebar">
-      <section id="workspace">
-        <div class="sectionHead"><h2>Diagrams</h2>
-          <button class="icon" title="Import .braki files" data-action="import" data-icon="folder"></button>
-          <button class="icon" title="New diagram" data-action="new" data-icon="plus"></button>
-        </div>
-        <nav id="diagrams" aria-label="Diagrams"></nav>
-      </section>
-      <div id="explore">
-        <button data-action="codebase" data-icon="folder">Codebase map</button>
-        <button data-action="changes" data-icon="flow">Change graph</button>
-      </div>
-      <section id="library">
-        <div class="sectionHead"><h2>Blocks</h2><button class="icon" data-action="browse" title="All blocks" data-icon="grid"></button></div>
-        <label class="search"><span data-icon="search"></span><input type="search" id="search" placeholder="Search blocks" aria-label="Search blocks"><kbd>/</kbd></label>
-        <div id="blocks"></div>
-      </section>
-      <button id="cli" data-action="connect"></button>
-    </aside>
+    <aside id="sidebar"></aside>
     <section id="code" hidden>
       <div class="sectionHead"><h2 id="filename"></h2>
         <button hidden data-action="nameSystems" title="Replace sys1, sys2 and other numbered IDs with names from block labels">Name blocks</button>

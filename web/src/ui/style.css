@@ -71,7 +71,6 @@ main {height:calc(100dvh - var(--header));align-items:stretch;position:relative}
 #diagrams small {display:block;padding:6px 10px;font:12px var(--mono)}
 .diagram,.child {width:100%;justify-content:flex-start;height:35px;padding:0 10px;gap:10px;font-size:13.5px;font-weight:450;overflow:hidden;text-align:left}
 .diagram svg {color:var(--sub)}
-.diagram svg:last-child {margin-left:auto}
 .chosen {background:var(--chosen)!important;font-weight:600;color:var(--highlight)}
 .chosen svg {color:inherit}
 .child {font-size:13px;height:32px;color:var(--sub);gap:8px}
