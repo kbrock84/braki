@@ -55,7 +55,7 @@ header {height:var(--header);border-bottom:1px solid var(--border);padding-right
 #name svg {color:var(--sub)}
 #saved {padding:0 4px;gap:6px;color:var(--sub);font-size:12px;font-weight:400}
 .actions {margin-left:auto;gap:6px}
-.actions [data-action=run] {margin-left:6px}
+.actions .primary {margin-left:6px}
 .switch {background:var(--soft);border:1px solid var(--border);border-radius:9px;padding:3px;gap:2px;margin-left:6vw}
 .switch button {height:29px;font-size:13px;color:var(--sub);gap:7px;border-radius:6px}
 .switch .active {border-color:var(--border);box-shadow:var(--lift);color:var(--ink);background:var(--bg)}
@@ -277,7 +277,7 @@ tr:first-child {background:var(--soft);font-weight:600}
   .reader article {padding:10px 0}
 }
 @media(max-width:440px){
-  .actions [data-action=theme] {display:none}
+  .actions .mode {display:none}
   #name {min-width:0;gap:2px}
   .actions button:not(.primary) {padding:0 4px}
 }

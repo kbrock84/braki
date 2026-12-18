@@ -1,4 +1,4 @@
-const icons = {
+export const icons = {
   sidebar:'M3 4h18v16H3zM9 4v16', plus:'M5 12h14M12 5v14', minus:'M5 12h14',
   chevron:'m6 9 6 6 6-6', right:'m9 6 6 6-6 6', close:'M6 6l12 12M6 18 18 6',
   more:'M5 12h.1m7 0h.1m7 0h.1', folder:'M3 17V5h7l2 3h9v3M3 19l2-8h17l-2 8z',
