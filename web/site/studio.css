@@ -160,6 +160,10 @@
 #board.bending #handles rect {display:none}
 #board.bending .wire.blocked .stroke {stroke:var(--error);stroke-opacity:1;stroke-dasharray:5 4}
 .wire:is(:hover,.selected) {opacity:1}
+#wires.following .wire:not(.incident,.selected),
+#wires.crowded:has(.wire:hover) .wire:not(:hover,.selected) {opacity:.12}
+#wires.following .wire.incident {opacity:1}
+#wires.following .incident .stroke {stroke-width:2.6}
 .wire:is(:hover,.selected) .stroke {stroke-width:3}
 #trail {position:absolute;top:59px;left:20px;max-width:calc(100% - 40px);display:flex;flex-wrap:wrap;gap:5px;pointer-events:none}
 #trail>* {pointer-events:auto}

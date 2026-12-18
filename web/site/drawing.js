@@ -1,3 +1,4 @@
+import { placeLabels } from './labels.js'
 import { rebase, turns } from './bends.js'
 import { crossings, lanes, sidesFor, slots } from './routing.js'
 import { roleOf } from './architecture.js'
@@ -105,12 +106,10 @@ function curve(a,b,horizontal,mid) {
   return `M${at(x,y)} L${at(x,mid-r*t)} Q${at(x,mid)} ${at(x+r*s,mid)} L${at(u-r*s,mid)} Q${at(u,mid)} ${at(u,mid+r*t)} L${at(u,v)}`
 }
 
-export function wire(edge, points, graph, direction, routing) {
+function terminals(edge, points, graph, direction, routing) {
   const {a,b} = edge
   const A = points[a], B = points[b]
   const look=edge.look||{}
-  const source=graph.byId?.get(a)||graph.nodes.find(n=>n.id===a)
-  const color=edge.trace||(hex(look.color)?look.color:taskColor(source,graph.data))
   const [from,to]=sidesFor(edge,graph,points,direction)
   const offsets=routing?.slots.get(edge)||[0,0]
   function dock(r,key,side,hint,shift){
@@ -125,11 +124,19 @@ export function wire(edge, points, graph, direction, routing) {
     const inset=node&&natural.w===W&&!system(node,graph.data)?insets(node,offset/(across?sy:sx),across,dir)*(across?sx:sy):0
     return [r.x+r.w/2+(across?dir*(r.w/2-1-inset):offset),r.y+r.h/2+(across?offset:dir*(r.h/2-1-inset)),across?dir:0,across?0:dir]
   }
-  const [x,y,i,j]=dock(A,'a',from,a===b?['right',.24]:look.start,offsets[0])
-  const [u,v,k,l]=dock(B,'b',to,a===b?['right',.76]:look.end,offsets[1])
+  const start=dock(A,'a',from,a===b?['right',.24]:look.start,offsets[0])
+  const end=dock(B,'b',to,a===b?['right',.76]:look.end,offsets[1])
+  return {start,end,offsets}
+}
+
+export function wire(edge,points,graph,direction,routing){
+  const {a,b}=edge,look=edge.look||{}
+  const source=graph.byId?.get(a)||graph.nodes.find(n=>n.id===a)
+  const color=edge.trace||(hex(look.color)?look.color:taskColor(source,graph.data))
+  const {start,end,offsets}=routing?.ports?.get(edge)||terminals(edge,points,graph,direction,routing)
+  const [x,y,i,j]=start,[u,v,k,l]=end
   let path,backing='',cx=(x+u)/2,cy=(y+v)/2
   const plan=routing===undefined?lanes(graph,points):routing?.plan
-  const start=[x,y,i,j],end=[u,v,k,l]
   const saved=edge.bend&&!graph.pivot&&rebase(edge.bend,start,end)
   const manual=routing?.manual||(saved&&!plan?.blocked(edge,saved,true)?saved:null)
   let pairs
@@ -185,38 +192,61 @@ export function wire(edge, points, graph, direction, routing) {
     }
   }
   const label = edge.indices?.length>1?edge.indices.length+(graph.data?.architecture?' links':' imports'):trim([edge.outcome,edge.label].filter(Boolean).join(' · '),22)
-  const width = Math.max(label.length*7+20,42)
+  let width = Math.max(label.length*7+20,42)
+  const labelBox=label&&{cx,cy,width}
   if(routing?.paths&&edge.key&&!graph.columns?.length){
-    const labelBox=label&&{cx,cy,width}
     routing.paths.set(edge.index,{edge,start,end,pairs:pairs&&turns(pairs),offsets,labelBox})
   }
-  const tag = /^(yes|ok|true)$/i.test(label) ? 'yes' : /^(no|failed|false)$/i.test(label) ? 'no' : 'label'
-  const subdued=graph.data?.architecture&&graph.frames?.length&&!edge.hit
-  const tagText = label ? `<g ${subdued?'class="detail" ':''}transform="translate(${cx} ${cy})">
-    <rect x="${-width/2}" y="-12" width="${width}" height="24" rx="7" fill="var(--${tag})" stroke="var(--${tag}Line)"/>
-    <text fill="var(--${tag}Ink)" font-family="Consolas, monospace" text-anchor="middle" font-weight="600" font-size="13" y="4">${esc(label)}</text>
-  </g>` : ''
-  const dash=look.pattern==='dots'?'2 5':edge.dashed?'6 5':''
-  const marker='arrow'+edge.index
-  const thick=edge.hit?3:1.7
-  return `<g data-edge="${edge.index}" opacity="${edge.muted ? .14 : 1}" class="wire">
-    <defs><marker id="${marker}" viewBox="0 0 10 10" refX="9.4" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-    <path fill="${color}" d="M0 0 10 5 0 10z"/></marker></defs>
-    ${backing?`<path d="${backing}" fill="none" stroke="var(--board)" stroke-width="6"/>`:''}
-    <path fill="none" stroke="transparent" stroke-width="15" d="${path}"/>
-    ${themeName()==='glass'&&!dash?glass(path,color,2.35):''}
-    ${themeName()==='neon'?`<path fill="none" stroke="${color}" stroke-width="5" opacity=".52" filter="blur(3px)" d="${path}"/>`:''}
-    <path class="stroke" fill="none" stroke="${color}" stroke-opacity="${themeName()==='glass'&&!dash?0:1}" stroke-width="${thick}" d="${path}" stroke-linejoin="round" stroke-dasharray="${dash||'none'}"
-      ${edge.arrow&&look.tip!=='none'?'marker-end="url(#'+marker+')"':''} ${edge.back||look.tip==='both'?'marker-start="url(#'+marker+')"':''}/>
-    ${tagText}
-    <circle data-end="start" display="none" cx="${x}" cy="${y}" r="7"/>
-    <circle data-end="end" display="none" cx="${u}" cy="${v}" r="7"/></g>`
+  function paint(){
+    if(labelBox)({cx,cy,width}=labelBox)
+    const tag = /^(yes|ok|true)$/i.test(label) ? 'yes' : /^(no|failed|false)$/i.test(label) ? 'no' : 'label'
+    const subdued=labelBox?.detail||graph.data?.architecture&&graph.frames?.length&&!edge.hit
+    const tagText = label ? `<g ${subdued?'class="detail" ':''}transform="translate(${cx} ${cy})">
+      <rect x="${-width/2}" y="-12" width="${width}" height="24" rx="7" fill="var(--${tag})" stroke="var(--${tag}Line)"/>
+      <text fill="var(--${tag}Ink)" font-family="Consolas, monospace" text-anchor="middle" font-weight="600" font-size="13" y="4">${esc(labelBox.short||label)}</text>
+    </g>` : ''
+    const dash=look.pattern==='dots'?'2 5':edge.dashed?'6 5':''
+    const marker='arrow'+edge.index
+    const thick=edge.hit?3:1.7
+    return `<g data-edge="${edge.index}" opacity="${edge.muted ? .14 : 1}" class="wire">
+      <defs><marker id="${marker}" viewBox="0 0 10 10" refX="9.4" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path fill="${color}" d="M0 0 10 5 0 10z"/></marker></defs>
+      ${backing?`<path d="${backing}" fill="none" stroke="var(--board)" stroke-width="6"/>`:''}
+      <path fill="none" stroke="transparent" stroke-width="15" d="${path}"/>
+      ${themeName()==='glass'&&!dash?glass(path,color,2.35):''}
+      ${themeName()==='neon'?`<path fill="none" stroke="${color}" stroke-width="5" opacity=".52" filter="blur(3px)" d="${path}"/>`:''}
+      <path class="stroke" fill="none" stroke="${color}" stroke-opacity="${themeName()==='glass'&&!dash?0:1}" stroke-width="${thick}" d="${path}" stroke-linejoin="round" stroke-dasharray="${dash||'none'}"
+        ${edge.arrow&&look.tip!=='none'?'marker-end="url(#'+marker+')"':''} ${edge.back||look.tip==='both'?'marker-start="url(#'+marker+')"':''}/>
+      ${tagText}
+      <circle data-end="start" display="none" cx="${x}" cy="${y}" r="7"/>
+      <circle data-end="end" display="none" cx="${u}" cy="${v}" r="7"/></g>`
+  }
+  return routing?.defer?paint:paint()
 }
 
-export function wires(graph,points,direction,paths) {
+export function wires(graph,points,direction,paths=new Map()) {
   const jumps=globalThis.document?.documentElement.dataset.jumps!=='off'?crossings():null
-  const routing={plan:lanes(graph,points),slots:slots(graph,points,direction),jumps,paths}
-  return graph.edges.map(edge=>wire(edge,points,graph,direction,routing)).join('')
+  const routing={plan:lanes(graph,points),slots:slots(graph,points,direction),jumps,paths,defer:true}
+  // Keep enough room for every future arrowhead and first turn, including
+  // unrelated wires leaving two facing cards at the same height.
+  routing.ports=new Map()
+  for(const edge of graph.edges){
+    const ports=terminals(edge,points,graph,direction,routing)
+    routing.ports.set(edge,ports)
+    routing.plan.protect(edge,ports.start)
+    routing.plan.protect(edge,ports.end)
+  }
+  // Honor explicit bends first and give short links the direct path.
+  // Later wires can then take longer, less contested corridors.
+  const length=e=>{
+    if(e.bend)return -1
+    const a=points[e.a],b=points[e.b]
+    return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)
+  }
+  const order=graph.edges.slice().sort((a,b)=>length(a)-length(b))
+  const draw=order.map(edge=>wire(edge,points,graph,direction,routing))
+  placeLabels(graph,points,paths)
+  return draw.map(paint=>paint()).join('')
 }
 
 export function reviewBadge(graph,id){

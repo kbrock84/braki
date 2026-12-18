@@ -1,3 +1,4 @@
+import { arrange } from './arrange.js'
 import { view, position, positions, W, H } from './model.js'
 import { anchor, sides, portSpace, preferSides } from './routing.js'
 export { anchor, sides } from './routing.js'
@@ -185,57 +186,6 @@ export function extent(points) {
   return {x,y,w:Math.max(...boxes.map(p=>p.x+p.w))-x,h:Math.max(...boxes.map(p=>p.y+p.h))-y}
 }
 
-// Lay out one scope at a time. A group's position is the origin of its local
-// coordinate space, so a frame drag edits one point, even for nested services.
-function arrange({nodes,edges},sizes,direction,isMap,architecture,compact) {
-  const horizontal=['Left','Right'].includes(direction)
-  const reverse=['Up','Left'].includes(direction)
-  const main=horizontal?'w':'h',cross=horizontal?'h':'w'
-  const rank=new Map(),out=new Map(),degree=new Map(nodes.map(n=>[n.id,0]))
-  for(const {a,b} of edges){
-    if(a===b)continue
-    if(!out.has(a))out.set(a,[])
-    out.get(a).push(b);degree.set(b,degree.get(b)+1)
-  }
-  const ready=nodes.map(n=>n.id).filter(id=>!degree.get(id))
-  const pending=new Set(degree.keys())
-  let next=0
-  while(pending.size){
-    const id=ready[next]??pending.values().next().value
-    if(next<ready.length)next++
-    pending.delete(id)
-    for(const b of out.get(id)||[])if(pending.has(b)){
-      rank.set(b,Math.max(rank.get(b)||0,(rank.get(id)||0)+1))
-      degree.set(b,degree.get(b)-1)
-      if(!degree.get(b))ready.push(b)
-    }
-  }
-  const bands=new Map()
-  const rows=isMap?Math.max(3,Math.ceil(Math.sqrt(nodes.length*1.7))):Infinity
-  const ordered=[...nodes].sort((a,b)=>(rank.get(a.id)||0)-(rank.get(b.id)||0))
-  ordered.forEach(({id},i)=>{
-    const r=isMap&&(!edges.length||nodes.length>16)?Math.floor(i/rows):rank.get(id)||0
-    if(!bands.has(r))bands.set(r,[])
-    bands.get(r).push(id)
-  })
-  const result=Object.create(null)
-  const crowded=nodes.some(n=>sizes[n.id].natural)
-  const clearance=architecture?edges.reduce((gap,e)=>Math.max(gap,Math.min(22,e.label?.length||0)*7+48),90):crowded?178:122
-  let start=0
-  for(const ids of bands.values()){
-    const depth=Math.max(...ids.map(id=>sizes[id][main]))
-    const gap=isMap?24:crowded?96:compact?72:62
-    let across=-ids.reduce((sum,id)=>sum+sizes[id][cross]+gap,-gap)/2
-    for(const id of ids){
-      const size=sizes[id],along=(reverse?-start-depth:start)+(depth-size[main])/2
-      result[id]=horizontal?{x:along,y:across}:{x:across,y:along}
-      across+=size[cross]+gap
-    }
-    start+=depth+(horizontal?clearance:crowded?108:compact?74:88)
-  }
-  return result
-}
-
 // Saved positions describe the user's collapsed layout. Reflow only when a
 // growing frame runs into a sibling, without rewriting the saved coordinates.
 function makeRoom(boxes,frames){
@@ -311,6 +261,8 @@ export function scene(model,scope,text,options={}) {
   const custom=!options.hints&&record(saved)
   const hints=options.hints||(custom?Object.fromEntries(Object.entries(saved)
     .filter(([,p])=>Number.isSafeInteger(p?.x)&&Number.isSafeInteger(p?.y))):positions(text))
+  // Leave space to route across the top and outside a package's files.
+  const inset=data.map?{x:52,y:92}:{x:22,y:50}
   const local=Object.create(null),points=Object.create(null),parents=new Map(),frames=[],nodes=[]
   const keys=edgeKeys(model)
   const byId=new Map(model.nodes.map(n=>[n.id,n]))
@@ -334,7 +286,7 @@ export function scene(model,scope,text,options={}) {
         const content=collect(n.id)
         sub.set(n.id,content)
         const bounds=extent(content.boxes)
-        sizes[n.id]={w:Math.max(245,bounds.x+bounds.w+44),h:Math.max(128,bounds.y+bounds.h+74)}
+        sizes[n.id]={w:Math.max(245,bounds.x+bounds.w+2*inset.x),h:Math.max(128,bounds.y+bounds.h+inset.y+inset.x+2)}
       }else if(expanded&&n.file){
         const preview=options.embed(n)
         sizes[n.id]={w:preview.w,h:preview.h}
@@ -388,7 +340,7 @@ export function scene(model,scope,text,options={}) {
         continue
       }
       frames.push(node)
-      place(nested,{x:p.x+22,y:p.y+50})
+      place(nested,{x:p.x+inset.x,y:p.y+inset.y})
     }
   }
   place(collect(scope),{x:0,y:0})
@@ -424,11 +376,11 @@ export function scene(model,scope,text,options={}) {
     }
     edges.push(info)
   })
-  const result={nodes,edges,frames,points,local,parents,byId,scope,data,expandable,layoutKey,portKey}
+  const result={nodes,edges,frames,points,local,parents,byId,scope,data,inset,expandable,layoutKey,portKey}
   result.ports=preferSides(result)
   // A second placement pass uses visible port counts. Reuse the projected
   // edges and views and leave the saved coordinates untouched.
-  if(!data.map){
+  if(!data.map||options.allLinks){
     room=portSpace(result,model.direction)
     if(room.size){
       nodes.length=frames.length=0

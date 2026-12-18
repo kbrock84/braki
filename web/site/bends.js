@@ -14,11 +14,14 @@ export function turns(pairs){
   return out
 }
 
-export function nearestSegment(pairs,{x,y}){
+export function nearestSegment(pairs,{x,y},scale=1){
   let best=Infinity,index=0
   for(let n=0;n<pairs.length-1;n++){
     const [a,b]=pairs[n],[u,v]=pairs[n+1]
-    const d=Math.hypot(Math.max(0,Math.min(a,u)-x,x-Math.max(a,u)),
+    // Subpixel steps look straight. Give the adjoining visible segment
+    // priority over a tiny elbow with the opposite drag direction.
+    const tiny=(Math.abs(a-u)+Math.abs(b-v))*scale<6
+    const d=(tiny?6/scale:0)+Math.hypot(Math.max(0,Math.min(a,u)-x,x-Math.max(a,u)),
       Math.max(0,Math.min(b,v)-y,y-Math.max(b,v)))
     if(d<best){best=d;index=n}
   }

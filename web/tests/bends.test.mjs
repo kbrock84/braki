@@ -16,6 +16,7 @@ test('a drag creates a detour with fixed endpoints and can straighten it again',
   assert.deepEqual(slide(straight,0,4,70),bent)
   assert.deepEqual(slide(bent,2,5,-70),straight)
   assert.equal(nearestSegment(bent,{x:99,y:33}),3)
+  assert.notEqual(nearestSegment([[0,0],[0,50],[1,50],[1,100]],{x:.5,y:50},.7),1)
   assert.deepEqual(slide(bent,3,-15,30),[[0,0],[22,0],[22,70],[83,70],[83,0],[120,0]])
   assert.deepEqual(slide([[2,100],[2,0]],0,-44,70),[[2,100],[2,78],[-42,78],[-42,22],[2,22],[2,0]])
 })

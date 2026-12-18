@@ -1,3 +1,5 @@
+import { turns, slide, usable } from './bends.js'
+
 export const sides = ['top','right','bottom','left']
 export const anchor = v => Array.isArray(v) && sides.includes(v[0]) && Number.isFinite(v[1]) && v[1]>=0 && v[1]<=1
 
@@ -97,7 +99,14 @@ function endpoints(graph,points,direction){
       const key=id+':'+side,across=side==='left'||side==='right'
       if(!groups.has(key))groups.set(key,[])
       const manual=i?e.look?.end:e.look?.start
-      groups.get(key).push({e,i,id,across,manual:anchor(manual)?manual[1]:null,at:across?other.y+other.h/2:other.x+other.w/2})
+      const rect=points[id]
+      const at=across?other.y+other.h/2:other.x+other.w/2
+      const mid=across?rect.y+rect.h/2:rect.x+rect.w/2
+      const reach=across?Math.abs(other.x+other.w/2-rect.x-rect.w/2):Math.abs(other.y+other.h/2-rect.y-rect.h/2)
+      // Equal projections on a row/column fan out in depth order. The
+      // nearest link turns first, inside the more distant links.
+      const depth=Math.sign(mid-at)*reach
+      groups.get(key).push({e,i,id,across,manual:anchor(manual)?manual[1]:null,at,depth})
     })
   }
   return groups.values()
@@ -107,12 +116,13 @@ function endpoints(graph,points,direction){
 export function portSpace(graph,direction){
   const needed=new Map()
   for(const list of endpoints(graph,graph.points,direction)){
-    if(list.length<4)continue
+    if(list.length<(graph.data?.map?3:4))continue
     const {id,across}=list[0]
     const dim=across?'h':'w'
     const size=needed.get(id)||{w:0,h:0}
-    const count=Math.min(12,list.length)
-    size[dim]=Math.max(size[dim],across?count*24+18:count*38+58)
+    const count=Math.min(graph.data?.map?26:18,list.length)
+    const span=graph.data?.map?count*14+16:across?count*24+18:count*38+58
+    size[dim]=Math.max(size[dim],span)
     needed.set(id,size)
   }
   return needed
@@ -122,7 +132,7 @@ export function slots(graph,points,direction){
   const result=new Map(graph.edges.map(e=>[e,[0,0]]))
   for(const list of endpoints(graph,points,direction)){
     const {id,across}=list[0],r=points[id],span=across?r.h:r.w
-    const step=Math.min(across?22:38,span*.69/Math.max(1,list.length-1))
+    const step=Math.min(across?22:38,(graph.data?.map?span-22:span*.69)/Math.max(1,list.length-1))
     const free=list.map((_,i)=>(i-(list.length-1)/2)*step)
     // Reserve the nearest free port for each explicitly placed endpoint.
     for(const {manual} of list)if(manual!==null){
@@ -131,7 +141,7 @@ export function slots(graph,points,direction){
       for(let j=1;j<free.length;j++)if(Math.abs(free[j]-pinned)<Math.abs(free[best]-pinned))best=j
       free.splice(best,1)
     }
-    list.sort((a,b)=>a.at-b.at)
+    list.sort((a,b)=>a.at-b.at||a.depth-b.depth)
     let next=0
     for(const {e,i,manual} of list)if(manual===null)result.get(e)[i]=free[next++]
   }
@@ -140,17 +150,18 @@ export function slots(graph,points,direction){
 
 // Index obstacles and occupied lanes by the perpendicular coordinate. A
 // horizontal segment only needs to check objects in its own row, for example.
+const obstruction=1e8
 export function lanes(graph,points){
   const extra=[new Set(),new Set()]
   const previous=[]
   const boxes=new Map(),rows=new Map(),columns=new Map(),bucket=v=>Math.floor(v/64)
-  function index(table,lo,hi,start,end,id){
+  function index(table,lo,hi,start,end,id,owner){
     // Do not allocate an unbounded grid for hand-authored position hints.
     const from=bucket(lo),to=bucket(hi)
     if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||to-from>1024)return
     for(let i=from;i<=to;i++){
       if(!table.has(i))table.set(i,[])
-      table.get(i).push({lo,hi,start,end,id})
+      table.get(i).push({lo,hi,start,end,id,owner})
     }
   }
   function obstacle(id,r){
@@ -163,7 +174,19 @@ export function lanes(graph,points){
     const r=points[n.id]
     obstacle(n.id,n.preview?r:{...r,h:32})
   }
-  function cost(path,edge,hits,keep=false){
+  // Search visits many small intervals. Obstacles are indexed before wires,
+  // so the first collision tells us whether the step is blocked or busy.
+  function searchStep([x,y],[u,v]){
+    const flat=y===v,at=flat?y:x
+    const lo=flat?Math.min(x,u):Math.min(y,v),hi=flat?Math.max(x,u):Math.max(y,v)
+    const length=hi-lo
+    for(const r of (flat?rows:columns).get(bucket(at))||[]){
+      if(at<=r.lo||at>=r.hi||hi<=r.start||lo>=r.end)continue
+      return r.id?obstruction:length+Math.min(length*.35,18)
+    }
+    return length
+  }
+  function cost(path,edge,hits,keep=false,refine=false){
     let score=0
     for(let i=1;i<path.length;i++){
       const [x,y]=path[i-1],[u,v]=path[i]
@@ -171,7 +194,7 @@ export function lanes(graph,points){
       const horizontal=y===v,table=horizontal?rows:columns,at=horizontal?y:x
       const start=horizontal?Math.min(x,u):Math.min(y,v),end=horizontal?Math.max(x,u):Math.max(y,v)
       if(keep){
-        index(table,at-19,at+19,start,end)
+        index(table,at-15,at+15,start,end)
         // Offer parallel lanes to the obstacle search on compact diagrams.
         const axis=extra[horizontal?1:0]
         if(axis.size<160&&end-start>40){axis.add(at-22);axis.add(at+22)}
@@ -179,20 +202,38 @@ export function lanes(graph,points){
       }
       score+=end-start
       for(const r of table.get(bucket(at))||[]){
-        if(at<=r.lo||at>=r.hi||r.id&&(edge.a===r.id||edge.b===r.id))continue
+        if(r.owner&&(edge===r.owner||edge.owner===r.owner))continue
+        if(at<=r.lo||at>=r.hi||r.id&&(i===1&&edge.a===r.id||i===path.length-1&&edge.b===r.id))continue
         const overlap=Math.min(end,r.end)-Math.max(start,r.start)
         if(overlap<=0)continue
         if(r.id){
-          score+=50000+overlap
+          score+=obstruction+overlap
           hits?.add(r.id)
-        }else score+=overlap*6+40
+        }else{
+          const gap=Math.abs(at-(r.lo+r.hi)/2)
+          if(refine&&gap<10){
+            score+=gap<1?50000+overlap*40:gap<5?4000+overlap*6:600+overlap*2
+          }else score+=gap<1?1400+overlap*4:gap<10?420+overlap*2:40+overlap*.25
+        }
       }
     }
     return score
   }
 
-  // Test parallel elbows first. When a card is in the way, try both sides
-  // of the obstruction. Previously allocated lanes penalize shared runs.
+  // Long links can share a channel without sharing a track. Probe the
+  // clear rows between cards, independently choosing the two end legs.
+  // This avoids a Cartesian product of every possible pair of elbows.
+  const tracks=[new Set(),new Set()]
+  for(const r of boxes.values()){
+    for(const margin of [21,39,57,75]){
+      tracks[0].add(r.x-margin).add(r.x+r.w+margin)
+      tracks[1].add(r.y-margin).add(r.y+r.h+margin)
+    }
+  }
+  const shifts=[12,24,36,48,60,72,84,96,108,120,6,18,30,42,54,66,78,90,5,10,15,20,25,3,8]
+  if(graph.frames?.length)for(let d=132;d<Math.min(640,graph.edges.length);d+=12)shifts.push(d)
+  const deltas=shifts.flatMap(n=>[-n,n])
+  const big=graph.edges?.length>150
   function route(edge,x,y,u,v,i,j,k=-i,l=-j,probe=false){
     const [a,b,c,d,sign]=i?[x,y,u,v,i]:[y,x,v,u,j]
     const point=(along,cross)=>i?[along,cross]:[cross,along]
@@ -200,70 +241,141 @@ export function lanes(graph,points){
     const hits=new Set()
     let best=Infinity,chosen
     function consider(pairs,offset,initial=false){
-      let score=cost(pairs,edge,initial?hits:null)+(pairs.length-4)*14
+      let score=cost(pairs,edge,initial?hits:null)+(pairs.length-4)*22
       if(previous.length&&score<best){
-        for(const run of straightRuns(pairs))for(const other of previous)if(crosses(run,other))score+=125
+        for(const run of straightRuns(pairs))for(const other of previous)if(crosses(run,other))score+=85
       }
       if(score<best){chosen={pairs,offset,score};best=score}
     }
     function elbow(m,initial=false){
       consider([[x,y],point(m,b),point(m,d),[u,v]],m,initial)
     }
+    const length=Math.abs(span)+Math.abs(d-b)
     const opposed=i===-k&&j===-l&&span>0
+    const same=i===k&&j===l
     if(opposed)elbow(mid,true)
-    else if(i===k&&j===l){
-      for(const margin of [26,48,70]){
-        const m=sign>0?Math.max(a,c)+margin:Math.min(a,c)-margin
-        elbow(m)
+    else if(same){
+      const bound=sign>0?Math.max(a,c):Math.min(a,c)
+      for(let extra=22;extra<=(probe?64:248);extra+=18){
+        elbow(bound+sign*extra)
+        if(best<=length+2*extra)break
       }
     }else if(i*k+j*l===0&&i*(u-x)+j*(v-y)>16&&k*(x-u)+l*(y-v)>16){
       consider([[x,y],i?[u,y]:[x,v],[u,v]])
     }
-    const length=span+Math.abs(d-b)
     if(opposed&&best>length+.01&&span>38){
-      if(b!==d)for(const delta of [22,-22,44,-44,66,-66,span/2-24,24-span/2]){
-        if(Math.abs(delta)<=span/2-22)elbow(mid+delta)
-        if(best<=length+.01)break
+      if(b!==d){
+        const range=Math.min(180,span/2-18)
+        for(let delta=18;delta<range&&best>length+.01;delta+=18){
+          elbow(mid+delta)
+          elbow(mid-delta)
+        }
+        if(best>length+.01){elbow(a+sign*21);elbow(c-sign*21)}
       }
-      if(best>length+.01){
-        const tracks=new Set([Math.min(b,d)-24,Math.max(b,d)+24])
-        let low=Infinity,high=-Infinity
+      if(best>length+140||hits.size&&probe){
+        const candidates=new Set([Math.min(b,d)-22,Math.max(b,d)+22])
         for(const id of hits){
           const r=boxes.get(id)
-          low=Math.min(low,(i?r.y:r.x)-21)
-          high=Math.max(high,(i?r.y+r.h:r.x+r.w)+21)
+          candidates.add((i?r.y:r.x)-21).add((i?r.y+r.h:r.x+r.w)+21)
         }
-        if(hits.size)for(const gap of [0,22,44,66]){
-          tracks.add(low-gap)
-          tracks.add(high+gap)
-        }
-        // The two ends need not have matching clearances. A dense fan-out
-        // beside a card may have a wide open channel at the far side.
-        const distances=probe?[21]:graph.nodes.length>100?[21,43,65,87]:[21,43,65,87,109,131,153]
-        for(const track of tracks){
-          for(const inset of distances){
-            if(inset+16>=span)break
-            const start=a+sign*inset
-            for(const back of distances){
-              if(inset+back>=span)break
-              const end=c-sign*back
-              consider([[x,y],point(start,b),point(start,track),point(end,track),point(end,d),[u,v]])
+        if(!probe)for(const t of tracks[i?1:0])candidates.add(t)
+        const middle=(b+d)/2
+        const ordered=[...candidates].sort((p,q)=>Math.abs(p-middle)-Math.abs(q-middle))
+        let tried=0
+        for(const t of ordered){
+          const base=span+Math.abs(t-b)+Math.abs(t-d)
+          if(base+44>=best)break
+          if(Math.abs(t-b)<12||Math.abs(t-d)<12)continue
+          // A through track must at least clear the middle of the gap.
+          const reach=Math.min(span/2-1,62)
+          if(cost([point(a+sign*reach,t),point(c-sign*reach,t)],{})>=obstruction)continue
+          function leg(at,across,side,id){
+            let score=Infinity,chosen
+            for(let dist=21;dist<=Math.min(probe?21:147,span/2-1);dist+=18){
+              const turn=at+side*dist
+              const value=cost([point(at,across),point(turn,across),point(turn,t)],{a:id,owner:edge})-dist
+              if(value<score){chosen=turn;score=value}
+              if(score<=Math.abs(t-across))break
             }
+            return chosen
           }
+          const first=leg(a,b,sign,edge.a),last=leg(c,d,-sign,edge.b)
+          if(first!=null&&last!=null){
+            consider([[x,y],point(first,b),point(first,t),point(last,t),point(last,d),[u,v]])
+          }
+          if(++tried>=(probe?5:big?16:32)&&best<obstruction)break
         }
       }
     }
     if(probe)return chosen
-    // A staggered row or two manually pinned sides can need more than
-    // four bends. Search the free corridors only for these hard cases.
-    if(best>=50000||opposed&&graph.nodes.length<100&&best>length+370){
-      const start=[x+i*24,y+j*24],end=[u+k*24,v+l*24]
-      const search=grid=>around(start,end,boxes,(a,b)=>cost([a,b],{}),grid)
-      const path=search(extra)||search([[],[]])
-      if(path)consider([[x,y],...path,[u,v]])
+    // Search the irregular gaps in staggered rows and pinned routes. The
+    // large-map search uses just box boundaries, independent of link count.
+    if(best>=obstruction||!big&&best>length+700){
+      const start=[x+i*21,y+j*21],end=[u+k*21,v+l*21]
+      const search=grid=>around(start,end,boxes,searchStep,grid)
+      const path=(!big&&search(extra))||search([[],[]])
+      if(path)consider(turns([[x,y],...path,[u,v]]))
+    }
+    // Shift one interior run at a time if its channel is busy. Keep port
+    // directions, adjacent elbows and card clearance intact. This also
+    // separates paths sharing part of a longer obstacle detour.
+    if(chosen&&best>length+260){
+      const path=chosen.pairs
+      for(let n=1;n<path.length-2;n++){
+        const p=path[n],q=path[n+1],axis=p[0]===q[0]?0:1
+        const before=path[n-1][axis],after=path[n+2][axis]
+        const move=(p,t)=>axis?[p[0],t]:[t,p[1]]
+        const first=n===1,last=n===path.length-3
+        const ends={owner:edge,a:first?edge.a:null,b:last?edge.b:null}
+        const score=(p,q)=>cost([path[n-1],p,q,path[n+2]],ends,null,false,true)
+        const base=Math.abs(q[1-axis]-p[1-axis])+Math.abs(p[axis]-before)+Math.abs(p[axis]-after)
+        let bestRun=score(p,q)
+        if(bestRun<base+260)continue
+        for(const delta of deltas){
+          const t=p[axis]+delta
+          if((t-before)*Math.sign(p[axis]-before)<(first?17:7)||
+             (t-after)*Math.sign(p[axis]-after)<(last?17:7))continue
+          const a=move(p,t),b=move(q,t)
+          const value=score(a,b)+Math.abs(delta)*.8
+          if(value>=bestRun)continue
+          bestRun=value
+          path[n]=a
+          path[n+1]=b
+          chosen.offset=undefined
+          if(value<=base+140)break
+        }
+      }
+      // Opposing end legs can share a row even after their turns move.
+      // Give the later connector its own short jog without moving a port.
+      const overlaps=path=>{
+        for(let n=1;n<path.length;n++){
+          const ends={owner:edge,a:n===1?edge.a:null,b:n===path.length-1?edge.b:null}
+          if(cost([path[n-1],path[n]],ends,null,false,true)>=50000)return n-1
+        }
+        return -1
+      }
+      const run=overlaps(path)
+      if(run>=0&&points[edge.a]&&points[edge.b]){
+        let score=Infinity
+        for(let step=1;step<=48;step++){
+          const delta=(step%2?1:-1)*Math.ceil(step/2)*5
+          const trial=slide(path,run,delta,delta,points[edge.a],points[edge.b])
+          if(!usable(trial,[x,y,i,j],[u,v,k,l])||overlaps(trial)>=0)continue
+          const value=cost(trial,edge)+Math.abs(delta)
+          if(value<score){
+            score=value
+            chosen={pairs:trial,score}
+          }
+          if(score<=length+250)break
+        }
+      }
     }
     if(chosen)route.reserve(edge,chosen.pairs)
     return chosen
+  }
+  route.protect=(edge,[x,y,i,j])=>{
+    const a=i?x:y,at=i?y:x,b=a+(i||j)*36
+    index(i?rows:columns,at-1,at+1,Math.min(a,b),Math.max(a,b),null,edge)
   }
   route.reserve=(edge,pairs)=>{
     cost(pairs,edge,null,true)
@@ -337,7 +449,10 @@ function around(start,end,boxes,score,extra){
     const key=(j*x.length+i)*3+axis
     if((seen.get(key)??Infinity)<=cost)return
     seen.set(key,cost)
-    const estimate=cost+Math.abs(x[i]-end[0])+Math.abs(y[j]-end[1])
+    // Prefer vertices making progress towards the target on large grids.
+    // Uniform-cost ties in a wide empty channel otherwise exhaust the search.
+    const distance=Math.abs(x[i]-end[0])+Math.abs(y[j]-end[1])
+    const estimate=cost+distance*(boxes.size>80?1.6:1.01)
     let lo=0,hi=queue.length
     while(lo<hi){
       const mid=(lo+hi)>>1
@@ -347,7 +462,7 @@ function around(start,end,boxes,score,extra){
     queue.splice(lo,0,{i,j,axis,cost,key,estimate,prev,p:[x[i],y[j]]})
   }
   visit(x.indexOf(start[0]),y.indexOf(start[1]),0,0,null)
-  while(queue.length&&seen.size<12000){
+  while(queue.length&&seen.size<48000){
     const n=queue.pop()
     if(seen.get(n.key)!==n.cost)continue
     if(n.p[0]===end[0]&&n.p[1]===end[1]){
@@ -359,7 +474,7 @@ function around(start,end,boxes,score,extra){
       const i=n.i+di,j=n.j+dj,axis=di?1:2
       if(i<0||i>=x.length||j<0||j>=y.length)continue
       const step=score(n.p,[x[i],y[j]])
-      if(step>=50000)continue
+      if(step>=obstruction)continue
       visit(i,j,axis,n.cost+step+(n.axis&&n.axis!==axis?35:0),n)
     }
   }

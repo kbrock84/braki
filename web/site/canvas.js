@@ -87,10 +87,36 @@ export function canvas(actions) {
       '<circle data-edge="'+index+'" data-end="'+c.dataset.end+'" cx="'+c.getAttribute('cx')+'" cy="'+c.getAttribute('cy')+'" r="8"/>').join(''):''
     $('#handles').innerHTML=wire?grips(index)+circles:''
   }
+  // On a dense map, isolate a file's immediate links without rearranging
+  // anything. Index once per draw so pointer motion needn't scan the graph.
+  const incident=new Map(),wireLayer=$('#wires')
+  let following
+  function follow(id){
+    const next=incident.get(id)
+    if(next===following)return
+    for(const wire of following||[])wire.classList.remove('incident')
+    following=next
+    wireLayer.classList.toggle('following',!!next)
+    for(const wire of next||[])wire.classList.add('incident')
+  }
+  board.onpointerleave=()=>follow(null)
   function renderEdges() {
+    follow(null)
+    incident.clear()
     handles(null)
     paths.clear()
-    $('#wires').innerHTML=wires(graph,points,direction,paths)
+    wireLayer.innerHTML=wires(graph,points,direction,paths)
+    const crowded=graph.edges.length>=20&&!graph.pivot
+    wireLayer.classList.toggle('crowded',crowded)
+    if(!crowded)return
+    for(const el of wireLayer.querySelectorAll('.wire')){
+      const edge=paths.get(+el.dataset.edge)?.edge
+      if(!edge)continue
+      for(const id of [edge.a,edge.b]){
+        if(!incident.has(id))incident.set(id,[])
+        incident.get(id).push(el)
+      }
+    }
   }
   function setTool(value,source=null) {
     first=source
@@ -113,7 +139,8 @@ export function canvas(actions) {
       if(!previews.has(n.file))previews.set(n.file,linkedPreview(actions.embedded(n.file),getComputedStyle(board)))
       return previews.get(n.file)
     }
-    graph=scene(model,scope,source,{data,size:measure,trace,include,embed})
+    const mapView=actions.fileView()
+    graph=scene(model,scope,source,{data,size:measure,trace,include,embed,allLinks:mapView.all})
     graph.impact=review
     graph.focused=focused
     if(review.affected.size&&!trace){
@@ -124,7 +151,7 @@ export function canvas(actions) {
         if(targets.length)edge.trace=targets.some(e=>!review.affected.get(e.to).depth)?'var(--highlight)':'#ce8e3d'
       }
     }
-    fileView(graph,model,{...actions.fileView(),trace})
+    fileView(graph,model,{...mapView,trace})
     board.classList.toggle('mapping',!!data.map)
     board.classList.toggle('reading',!!graph.columns?.length)
     $('[data-action=arrange]').hidden=!!graph.columns?.length
@@ -173,7 +200,7 @@ export function canvas(actions) {
     const frame=el?.closest('.frame')
     if(!frame||graph.byId.get(frame.dataset.id)?.file)return p
     const id=frame.dataset.id,r=points[id]
-    return {x:p.x-r.x-22,y:p.y-r.y-50,group:id}
+    return {x:p.x-r.x-graph.inset.x,y:p.y-r.y-graph.inset.y,group:id}
   }
   function quick(id,at){
     const r=points[id],pos=graph.local[id]
@@ -234,7 +261,7 @@ export function canvas(actions) {
         b.pairs=route?turns(route.pairs):[]
       }
       if(b.pairs.length<2)return
-      b.segment??=nearestSegment(b.pairs,inside(g.start))
+      b.segment??=nearestSegment(b.pairs,inside(g.start),scale)
       b.original=$('#wires [data-edge="'+g.edge+'"]')
       b.el=b.original
       board.classList.add('bending')
@@ -266,6 +293,7 @@ export function canvas(actions) {
   }
   board.onpointerdown=e=>{
     if (e.target.closest('.bar,#map,#empty,#problems,#trail,[data-toggle],[data-inside],[data-open]') || !graph || e.button===2) return
+    follow(null)
     const start=screen(e), id=atId(e.target)
     const el=e.target.closest('.card,.frame')
     const edge=e.target.closest('[data-edge]')?.dataset.edge
@@ -296,11 +324,12 @@ export function canvas(actions) {
   }
   board.onpointermove=e=>{
     if(!gesture&&tool==='select'){
+      if(incident.size)follow(e.target.closest('.card')?.dataset.id)
       const wire=e.target.closest('.wire')
       const line=wire&&paths.get(+wire.dataset.edge)
       if(line){
         const p=line.pairs
-        const n=p?.length>1?nearestSegment(p,inside(screen(e))):-1
+        const n=p?.length>1?nearestSegment(p,inside(screen(e)),scale):-1
         wire.style.cursor=n<0?'move':p[n][1]===p[n+1][1]?'ns-resize':'ew-resize'
       }
     }

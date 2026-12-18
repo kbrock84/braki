@@ -1,6 +1,6 @@
 import { esc } from './ui.js'
 import { accentOf } from './color.js'
-import { themeName, shaped } from './themes.js'
+import { themeName, shaped, layers } from './themes.js'
 import { extent } from './studio.js'
 import { impactLabel, impactDistance } from './codebase.js'
 
@@ -32,14 +32,14 @@ export function fileCard(n,g){
     info?(info.binary?status+' · binary':status+'   +'+Number(info.added)+'  −'+Number(info.removed)):
     (incoming+' in · '+outgoing+' out')
   const title=trim(name,note||checked?19:22)
-  return `<title>${esc(g.data.paths[id])}${note?' — '+esc(note):''}</title>
-    <rect x="1" y="1" width="220" height="54" rx="${mono?3:8}" fill="var(--card)" stroke="${border}" stroke-width="${active?2:1}"/>
+  return layers(`<title>${esc(g.data.paths[id])}${note?' — '+esc(note):''}</title>
+    <rect x="1" y="1" width="220" height="54" rx="${mono?3:8}" fill="var(--card)" stroke="${border}" stroke-width="${active?2:1}"/>`,`
     <rect x="11" y="15" width="28" height="26" rx="5" fill="${accent}" fill-opacity=".1"/>
     <text x="25" y="32" text-anchor="middle" font-family="Consolas,monospace" font-size="11" font-weight="600" fill="${accent}">${esc(trim(ext,4)||'·')}</text>
     <text x="49" y="23" font-family="${mono?'Consolas,monospace':'Segoe UI,sans-serif'}" font-size="13" font-weight="600" fill="var(--ink)">${esc(title)}</text>
     <text x="49" y="40" font-family="Consolas,monospace" font-size="11" fill="${status?accent:'var(--sub)'}" xml:space="preserve">${esc(meta)}</text>
     ${note?`<path transform="translate(193 13)" d="M1 1H14V10H8L4 14V10H1Z" fill="none" stroke="var(--sub)" stroke-width="1.3" stroke-linejoin="round"/>`:''}
-    ${checked?'<path d="M194 37l4 4 8-9" fill="none" stroke="var(--yesInk)" stroke-width="2"/>':''}`
+    ${checked?'<path d="M194 37l4 4 8-9" fill="none" stroke="var(--yesInk)" stroke-width="2"/>':''}`,g.points[id])
 }
 
 function column(g,name,nodes,x,y,step=68){
