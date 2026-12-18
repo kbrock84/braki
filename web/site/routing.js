@@ -262,18 +262,20 @@ export function lanes(graph,points){
       const path=search(extra)||search([[],[]])
       if(path)consider([[x,y],...path,[u,v]])
     }
-    if(chosen){
-      cost(chosen.pairs,edge,null,true)
-      if(graph.edges?.length<=100)previous.push(...straightRuns(chosen.pairs))
-    }
+    if(chosen)route.reserve(edge,chosen.pairs)
     return chosen
+  }
+  route.reserve=(edge,pairs)=>{
+    cost(pairs,edge,null,true)
+    if(graph.edges?.length<=100)previous.push(...straightRuns(pairs))
   }
   // Curves and straight lines keep their style where there is clearance.
   // Test each short section's bounds, including the space for the stroke.
-  route.blocked=(edge,line)=>{
+  route.blocked=(edge,line,manual=false)=>{
     for(const [id,r] of boxes){
-      if(id===edge.a||id===edge.b)continue
+      if(!manual&&(id===edge.a||id===edge.b))continue
       for(let n=1;n<line.length;n++){
+        if((n===1&&id===edge.a)||(n===line.length-1&&id===edge.b))continue
         const [x,y]=line[n-1],[u,v]=line[n]
         if(Math.max(x,u)<=r.x-10||Math.min(x,u)>=r.x+r.w+10||
            Math.max(y,v)<=r.y-10||Math.min(y,v)>=r.y+r.h+10)continue

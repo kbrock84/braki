@@ -154,7 +154,22 @@ export function headingSVG({name,x,y,count}){
     <path d="M2 21H220" stroke="var(--edge)"/></g>`
 }
 
-export function mapBounds(g,points){
+export function mapBounds(g,points,paths){
   const b=extent(points)
+  function include(x,y){
+    const right=Math.max(b.x+b.w,x),bottom=Math.max(b.y+b.h,y)
+    b.x=Math.min(b.x,x)
+    b.y=Math.min(b.y,y)
+    b.w=right-b.x
+    b.h=bottom-b.y
+  }
+  for(const {pairs,labelBox} of paths?.values()||[]){
+    for(const [x,y] of pairs||[])include(x,y)
+    if(labelBox){
+      const {cx,cy,width}=labelBox
+      include(cx-width/2,cy-12)
+      include(cx+width/2,cy+12)
+    }
+  }
   return g.columns?.length?{...b,y:b.y-40,h:b.h+40}:b
 }

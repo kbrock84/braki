@@ -2,7 +2,8 @@ import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.
 import { $, $$, esc, toast, button, icon } from './ui.js'
 import { pixels } from './art.js'
 import { named, revealOffset } from './model.js'
-import { slots } from './routing.js'
+import { slots, lanes, crossings } from './routing.js'
+import { nearestSegment, slide, turns, usable } from './bends.js'
 import { scene, extent, connectionTarget, nearestAnchor, studio } from './studio.js'
 import { impact } from './codebase.js'
 import { taskColor } from './color.js'
@@ -49,7 +50,7 @@ export function canvas(actions) {
   function fit() {
     autoFit=true
     if (!graph || !board.clientWidth) return
-    const b=mapBounds(graph,points)
+    const b=mapBounds(graph,points,paths)
     const extra=graph.columns?.length?55:0
     const top=98+extra,bottom=78
     scale=Math.min(1,Math.max(80,board.clientWidth-55)/b.w,Math.max(100,board.clientHeight-top-bottom)/b.h)
@@ -62,14 +63,34 @@ export function canvas(actions) {
     x=at.x-p.x*scale; y=at.y-p.y*scale
     transform()
   }
-  function handles(index){
-    const wire=$('[data-edge="'+index+'"]')
-    $('#handles').innerHTML=wire?[...wire.querySelectorAll('[data-end]')].map(c=>
+  const paths=new Map()
+  function grips(index){
+    const {pairs,labelBox}=paths.get(+index)||{}
+    if(!pairs)return ''
+    return pairs.slice(1).map(([u,v],n)=>{
+      const [x,y]=pairs[n],flat=y===v,length=Math.abs(u-x)+Math.abs(v-y)
+      if(length<36)return ''
+      // Keep grip pills clear of the label and the round reconnect handles.
+      for(const t of [.5,.25,.75]){
+        const a=x+(u-x)*t,b=y+(v-y)*t
+        if(Math.min(t,1-t)*length<17)continue
+        if(labelBox&&Math.abs(a-labelBox.cx)<labelBox.width/2+12&&Math.abs(b-labelBox.cy)<23)continue
+        const w=flat?18:7,h=flat?7:18
+        return `<rect data-edge="${index}" data-segment="${n}" x="${a-w/2}" y="${b-h/2}" width="${w}" height="${h}" rx="3.5" cursor="${flat?'ns':'ew'}-resize"/>`
+      }
+      return ''
+    }).join('')
+  }
+  function handles(index,ends=true){
+    const wire=index!=null&&$('#wires [data-edge="'+index+'"]')
+    const circles=wire&&ends?[...wire.querySelectorAll('[data-end]')].map(c=>
       '<circle data-edge="'+index+'" data-end="'+c.dataset.end+'" cx="'+c.getAttribute('cx')+'" cy="'+c.getAttribute('cy')+'" r="8"/>').join(''):''
+    $('#handles').innerHTML=wire?grips(index)+circles:''
   }
   function renderEdges() {
     handles(null)
-    $('#wires').innerHTML=wires(graph,points,direction)
+    paths.clear()
+    $('#wires').innerHTML=wires(graph,points,direction,paths)
   }
   function setTool(value,source=null) {
     first=source
@@ -201,6 +222,48 @@ export function canvas(actions) {
     pending=null
     if(event)movePointer(event)
   }
+  function previewLine(g,dx,dy){
+    const b=g.bend
+    const {edge,start,end,offsets}=b
+    if(!b.plan){
+      b.plan=lanes(graph,points)
+      // A dragged curve or diagonal becomes an editable elbow route.
+      if(!b.pairs){
+        const [x,y,i,j]=start,[u,v,k,l]=end
+        const route=b.plan(edge,x,y,u,v,i,j,k,l)
+        b.pairs=route?turns(route.pairs):[]
+      }
+      if(b.pairs.length<2)return
+      b.segment??=nearestSegment(b.pairs,inside(g.start))
+      b.original=$('#wires [data-edge="'+g.edge+'"]')
+      b.el=b.original
+      board.classList.add('bending')
+    }
+    if(!b.el)return
+    const snap=v=>Math.round(v/scale)
+    const pairs=slide(b.pairs,b.segment,snap(dx),snap(dy),points[edge.a],points[edge.b])
+    b.changed=pairs!==b.pairs
+    b.valid=usable(pairs,start,end)&&!b.plan.blocked(edge,pairs,true)
+    b.result=pairs
+    const routing={slots:new Map([[edge,offsets]]),manual:pairs,
+      jumps:document.documentElement.dataset.jumps!=='off'?crossings():null}
+    const old=b.el
+    old.insertAdjacentHTML('afterend',wire(edge,points,graph,direction,routing))
+    b.el=old.nextElementSibling
+    b.el.classList.add('selected')
+    b.el.classList.toggle('blocked',!b.valid)
+    old.remove()
+  }
+  function restoreLine(g){
+    if(!g?.bend?.el)return
+    g.bend.el.replaceWith(g.bend.original)
+    board.classList.remove('bending')
+  }
+  function cancelLine(){
+    if(!gesture?.bend)return false
+    board.onpointercancel()
+    return true
+  }
   board.onpointerdown=e=>{
     if (e.target.closest('.bar,#map,#empty,#problems,#trail,[data-toggle],[data-inside],[data-open]') || !graph || e.button===2) return
     const start=screen(e), id=atId(e.target)
@@ -213,12 +276,15 @@ export function canvas(actions) {
     if (touches.size===2) {
       stopFrame()
       clearDock(gesture)
+      restoreLine(gesture)
       if(gesture?.drag&&(gesture.move||gesture.linking||gesture.end))actions.refresh()
       gesture={pinch:distance(...touches.values()),scale}
       return
     }
     const move=el && !pan && !linking && !graph.columns?.length
     const end=e.target.dataset.end
+    const line=!pan&&!end&&tool==='select'&&paths.get(+edge)
+    const bend=line&&{...line,segment:e.target.dataset.segment===undefined?null:+e.target.dataset.segment}
     const moving=[]
     if(move)for(const child of $$('#world [data-id]')){
       const key=child.dataset.id
@@ -226,9 +292,18 @@ export function canvas(actions) {
         if(parent===id){moving.push({key,child,origin:points[key]});break}
       }
     }
-    gesture={start,x,y,id,el,edge,linking,pan,move,moving,end,port:!!e.target.closest('.port'),origin:id && points[id]}
+    gesture={start,x,y,id,el,edge,bend,linking,pan,move,moving,end,port:!!e.target.closest('.port'),origin:id && points[id]}
   }
   board.onpointermove=e=>{
+    if(!gesture&&tool==='select'){
+      const wire=e.target.closest('.wire')
+      const line=wire&&paths.get(+wire.dataset.edge)
+      if(line){
+        const p=line.pairs
+        const n=p?.length>1?nearestSegment(p,inside(screen(e))):-1
+        wire.style.cursor=n<0?'move':p[n][1]===p[n+1][1]?'ns-resize':'ew-resize'
+      }
+    }
     if (!gesture || !touches.has(e.pointerId)) return
     // One paint per frame even on high-frequency pointer devices.
     if(gesture.pinch!=null)touches.set(e.pointerId,screen(e))
@@ -259,6 +334,8 @@ export function canvas(actions) {
       }
       handle.setAttribute('cx',b.x)
       handle.setAttribute('cy',b.y)
+    }else if(g.bend){
+      previewLine(g,dx,dy)
     }else if (g.linking && g.id && !g.pan) {
       previewTarget(g,e,p)
       const a=inside(g.start), b=inside(p)
@@ -306,6 +383,7 @@ export function canvas(actions) {
     touches.clear()
     if (gesture?.move||gesture?.linking) actions.refresh()
     clearDock(gesture)
+    restoreLine(gesture)
     if(gesture?.end)handles(gesture.edge)
     gesture=null
   }
@@ -323,6 +401,14 @@ export function canvas(actions) {
       handles(g.edge)
       if(g.drag&&target)actions.redock(+g.edge,g.end,target,nearestAnchor(inside(screen(e)),points[target]))
       return
+    }
+    if(g.bend&&g.drag){
+      restoreLine(g)
+      const b=g.bend
+      if(!b.changed)return
+      if(!b.valid)return toast('Keep the line clear of blocks and their ports.')
+      autoFit=false
+      return actions.moveLine(b.edge,b.result)
     }
     if (g.linking && g.id) {
       g.preview?.remove()
@@ -413,7 +499,7 @@ export function canvas(actions) {
     reveal(board.querySelector('.card.selected')?.dataset.id)
   }).observe(board)
   return {
-    draw,fit,reveal,handles,setTool,zoom:factor=>zoom(factor?scale*factor:1),
+    draw,fit,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
     get graph(){return graph},get points(){return points},
   }

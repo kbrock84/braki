@@ -21,8 +21,10 @@ export function studio(text) {
   if(data.architecture&&(!data.architecture.nodes||typeof data.architecture.nodes!=='object'||Array.isArray(data.architecture.nodes)))
     delete data.architecture
   if(!record(data.layouts))delete data.layouts
-  if(!record(data.docks))delete data.docks
-  else for(const [key,docks] of Object.entries(data.docks))if(!record(docks))delete data.docks[key]
+  for(const field of ['docks','bends']){
+    if(!record(data[field]))delete data[field]
+    else for(const [key,view] of Object.entries(data[field]))if(!record(view))delete data[field][key]
+  }
   data.open=strings(data.open)
   data.wires=Object.fromEntries(Object.entries(data.wires||{}).filter(([,v])=>v && typeof v==='object'&&!Array.isArray(v)))
   data.stories=(Array.isArray(data.stories)?data.stories:[]).filter(s=>typeof s?.name==='string'&&hex(s.color))
@@ -36,6 +38,10 @@ export function annotate(text,edit) {
   if(!data.open.length)delete data.open
   if(!data.stories.length)delete data.stories
   if(!Object.keys(data.wires).length)delete data.wires
+  if(data.bends){
+    for(const [key,view] of Object.entries(data.bends))if(!Object.keys(view).length)delete data.bends[key]
+    if(!Object.keys(data.bends).length)delete data.bends
+  }
   const hint=Object.keys(data).length?'// @studio '+JSON.stringify(data):''
   if(line.test(text))return text.replace(line,()=>hint)
   return hint?text.trimEnd()+'\n'+hint+'\n':text
@@ -67,9 +73,8 @@ export function removeHints(text,model,deleted,ids=[]) {
     if(architecture?.links)architecture.links=Object.fromEntries(Object.entries(architecture.links)
       .filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     data.open=data.open.filter(id=>!ids.includes(id))
-    for(const [key,docks] of Object.entries(data.docks||{})){
-      if(!record(docks))continue
-      data.docks[key]=Object.fromEntries(Object.entries(docks).filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
+    for(const settings of [data.docks,data.bends])for(const [view,entries] of Object.entries(settings||{})){
+      settings[view]=Object.fromEntries(Object.entries(entries).filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     }
     for(const [key,layout] of Object.entries(data.layouts||{})){
       if(!record(layout))continue
@@ -94,9 +99,17 @@ export function wireStyle(data,look){
   return style
 }
 
+export function setBend(data,view,key,pairs){
+  if(!pairs)return delete data.bends?.[view]?.[key]
+  data.bends??={}
+  data.bends[view]??={}
+  data.bends[view][key]=pairs
+}
+
 export function remap(data,oldKey,newKey) {
   // Evidence for the previous call does not establish the new relationship.
   if(data.architecture?.links)delete data.architecture.links[oldKey]
+  for(const view of Object.values(data.bends||{}))delete view[oldKey]
   for(const docks of Object.values(data.docks||{}))if(record(docks)&&docks[oldKey]){
     docks[newKey]=docks[oldKey]
     delete docks[oldKey]
@@ -261,10 +274,14 @@ export function setExpansion(data,ids,expanded){
 export function saveLayout(text,nodes,graph,points){
   // Auto layout releases pinned ports only in the current view. The empty
   // override leaves colors, line styles and pins in other views intact.
-  if(!points&&(graph.data.docks?.[graph.portKey]||graph.edges.some(e=>anchor(e.look.start)||anchor(e.look.end)))){
+  const pins=graph.data.docks?.[graph.portKey]||graph.edges.some(e=>anchor(e.look.start)||anchor(e.look.end))
+  if(!points&&(pins||graph.data.bends?.[graph.portKey])){
     text=annotate(text,d=>{
-      d.docks??={}
-      d.docks[graph.portKey]={}
+      delete d.bends?.[graph.portKey]
+      if(pins){
+        d.docks??={}
+        d.docks[graph.portKey]={}
+      }
     })
   }
   if(!graph.layoutKey){
@@ -390,7 +407,8 @@ export function scene(model,scope,text,options={}) {
     const key=keys[index],hit=highlighted.has(key)
     let look=data.wires[key]||{}
     if(record(docks))look={...look,start:docks[key]?.start,end:docks[key]?.end}
-    const info={...edge,a,b,index,key,look,hit,muted:!!options.trace&&!hit,trace:hit?options.trace.color:null}
+    const bend=data.bends?.[portKey]?.[key]
+    const info={...edge,a,b,index,key,look,bend,hit,muted:!!options.trace&&!hit,trace:hit?options.trace.color:null}
     if(data.architecture||data.map&&(a!==edge.from||b!==edge.to)){
       const pair=a+'>'+b
       if(bundles.has(pair)){

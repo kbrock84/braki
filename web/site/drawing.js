@@ -1,3 +1,4 @@
+import { rebase, turns } from './bends.js'
 import { crossings, lanes, sidesFor, slots } from './routing.js'
 import { roleOf } from './architecture.js'
 import { fileNode, fileSize, fileCard, headingSVG, mapBounds } from './file-map.js'
@@ -128,8 +129,15 @@ export function wire(edge, points, graph, direction, routing) {
   const [u,v,k,l]=dock(B,'b',to,a===b?['right',.76]:look.end,offsets[1])
   let path,backing='',cx=(x+u)/2,cy=(y+v)/2
   const plan=routing===undefined?lanes(graph,points):routing?.plan
-  if(a===b){
+  const start=[x,y,i,j],end=[u,v,k,l]
+  const saved=edge.bend&&!graph.pivot&&rebase(edge.bend,start,end)
+  const manual=routing?.manual||(saved&&!plan?.blocked(edge,saved,true)?saved:null)
+  let pairs
+  if(manual){
+    plan?.reserve(edge,manual)
+  }else if(a===b){
     cx=x+40
+    pairs=[[x,y],[cx,y],[cx,v],[u,v]]
     path=`M${x} ${y}H${cx}V${v}H${u}`
   }else if(look.route==='straight'&&!routing?.plan?.blocked(edge,[[x,y],[u,v]])){
     path=`M${x} ${y}L${u} ${v}`
@@ -146,9 +154,10 @@ export function wire(edge, points, graph, direction, routing) {
     }
   }
   if(!path){
-    const route=plan?.(edge,x,y,u,v,i,j,k,l)
+    const route=manual?{pairs:manual}:plan?.(edge,x,y,u,v,i,j,k,l)
     if(route){
       const p=route.pairs
+      pairs=p
       let mid=p.length/2
       if(route.offset===undefined){
         // Center the label on the longest clear run.
@@ -177,6 +186,10 @@ export function wire(edge, points, graph, direction, routing) {
   }
   const label = edge.indices?.length>1?edge.indices.length+(graph.data?.architecture?' links':' imports'):trim([edge.outcome,edge.label].filter(Boolean).join(' · '),22)
   const width = Math.max(label.length*7+20,42)
+  if(routing?.paths&&edge.key&&!graph.columns?.length){
+    const labelBox=label&&{cx,cy,width}
+    routing.paths.set(edge.index,{edge,start,end,pairs:pairs&&turns(pairs),offsets,labelBox})
+  }
   const tag = /^(yes|ok|true)$/i.test(label) ? 'yes' : /^(no|failed|false)$/i.test(label) ? 'no' : 'label'
   const subdued=graph.data?.architecture&&graph.frames?.length&&!edge.hit
   const tagText = label ? `<g ${subdued?'class="detail" ':''}transform="translate(${cx} ${cy})">
@@ -200,9 +213,9 @@ export function wire(edge, points, graph, direction, routing) {
     <circle data-end="end" display="none" cx="${u}" cy="${v}" r="7"/></g>`
 }
 
-export function wires(graph,points,direction) {
+export function wires(graph,points,direction,paths) {
   const jumps=globalThis.document?.documentElement.dataset.jumps!=='off'?crossings():null
-  const routing={plan:lanes(graph,points),slots:slots(graph,points,direction),jumps}
+  const routing={plan:lanes(graph,points),slots:slots(graph,points,direction),jumps,paths}
   return graph.edges.map(edge=>wire(edge,points,graph,direction,routing)).join('')
 }
 
@@ -232,7 +245,8 @@ export function linkedPreview(file,css){
 
 export function artworkFile(graph,points,direction,css) {
   points=Object.fromEntries(Object.entries(points).map(([id,p])=>[id,{w:W,h:H,...p}]))
-  const box=mapBounds(graph,points)
+  const paths=new Map(),lines=wires(graph,points,direction,paths)
+  const box=mapBounds(graph,points,paths)
   const frames=(graph.frames||[]).map(n=>{
     const {x,y,w,h}=points[n.id]
     const ink=taskColor(n,graph.data)
@@ -255,7 +269,7 @@ export function artworkFile(graph,points,direction,css) {
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${box.w+128}" height="${box.h+100}" viewBox="${view}">
     <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--dot)"/></pattern></defs>
     <g transform="translate(${box.x-64} ${box.y-50})"><rect width="100%" height="100%" fill="var(--board)"/><rect width="100%" height="100%" fill="url(#dots)"/></g>
-    ${headings}${frames}${wires(graph,points,direction)}${cards}${badges}</svg>`
+    ${headings}${frames}${lines}${cards}${badges}</svg>`
   return svg.replace(/var\((--\w+)\)/g,(_,name)=>css.getPropertyValue(name).trim())
 }
 

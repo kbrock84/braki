@@ -10,7 +10,7 @@ import { themes, themeName, isShape, isDark } from './themes.js'
 import { restyle, isColor, taskColor } from './color.js'
 
 import { size } from './drawing.js'
-import { studio, setExpansion, saveLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
+import { studio, setBend, setExpansion, saveLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './studio.js'
 import { importMap, findNode, guide, relations, bundle } from './review.js'
 import { highlight } from './highlight.js'
 import { attachPatch, openDiff } from './diff.js'
@@ -30,7 +30,7 @@ let focusChanges=true,trace=null,placement, saveTimer, lastInput=0, polling=fals
 const board=canvas({select,embedded:name=>{
     const files=sourceMap(file)
     return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
-  },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
+  },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,moveLine,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
   refresh:()=>render(),position:points=>moveLayout(points)})
 const files=()=>[...browser.files,...disk]
 const workspace=()=>file.disk ? disk : browser.files
@@ -332,17 +332,27 @@ function selectEdge(index,individual=false) {
   if (small()) sidebar.hidden=true
   $(`[data-edge="${index}"]`)?.classList.add('selected')
   const shown=board.graph.edges.find(e=>e.index===index)
+  if(shown&&!individual&&!board.graph.pivot){
+    board.handles(index,!shown.indices&&shown.a===edge.from&&shown.b===edge.to)
+  }
+  function pathControl(){
+    if(!shown?.bend||individual)return
+    inspector.querySelector('.heading')?.insertAdjacentHTML('afterend',button('resetLine','undo','Reset path','wide border'))
+    const reset=inspector.querySelector('[data-action=resetLine]')
+    if(reset)reset.onclick=()=>moveLine(shown,null)
+  }
   if(shown?.indices&&!individual){
     edge=null
-    if(board.graph.data.architecture)return connections(board.graph,model,shown.indices,i=>selectEdge(i,true))
-    return bundle(board.graph,model,shown.indices)
+    if(board.graph.data.architecture)connections(board.graph,model,shown.indices,i=>selectEdge(i,true))
+    else bundle(board.graph,model,shown.indices)
+    return pathControl()
   }
   const key=edgeKeys(model)[index]
   const source=board.graph.byId.get(shown?.a||edge.from)
   const g=board.graph
   inspectEdge(edge,model,applyPanel,key,shown?.look||g.data.wires[key],taskColor(source,g.data),g.portKey)
   evidence(board.graph.data.architecture?.links?.[key])
-  if(!individual&&!board.graph.pivot&&shown?.a===edge.from&&shown.b===edge.to)board.handles(index)
+  pathControl()
   const story=traceOf(board.graph.data)
   if(story&&typeof trace==='string'){
     inspector.querySelector('.heading').insertAdjacentHTML('afterend',button('traceEdge','connect',story.edges.includes(key)?'Remove from trace':'Add to trace','wide border'))
@@ -716,6 +726,13 @@ function service(){
     })))board.fit()
   }
 }
+function moveLine(shown,pairs){
+  const g=board.graph
+  if(!g.edges.includes(shown)||!shown.key)return
+  const active=$('#wires .selected')?.dataset.edge===String(shown.index)
+  editStudio(data=>setBend(data,g.portKey,shown.key,pairs))
+  if(active&&!file.pending)selectEdge(shown.index)
+}
 function redock(index,end,target,at){
   const e=model.edges[index],shown=board.graph.edges.find(w=>w.index===index)
   if(!shown||shown.a!==e.from||shown.b!==e.to)return toast('Expand both groups to edit the endpoints.')
@@ -729,6 +746,7 @@ function redock(index,end,target,at){
     if(rewire)text=replace(text,e.source.line,connection(from,to,e.outcome,e.label,e.dashed))
     return annotate(text,d=>{
       if(rewire)remap(d,key,next)
+      else setBend(d,board.graph.portKey,key,null)
       const k=rewire?next:key
       const docks=d.docks?.[board.graph.portKey]||d.wires
       docks[k]={...docks[k],[end]:at}
@@ -908,6 +926,7 @@ window.addEventListener('keydown',e=>{
   if (!file || dialog.open) return
   const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey
   if (key==='escape') {
+    if(board.cancelLine())return
     if (!$('#menu').hidden) {
       $('#menu').hidden=true
       style(recall('style')||'studio',true)

@@ -1,5 +1,5 @@
 import { roleOf, roles } from './architecture.js'
-import { annotate, anchor, hex, sides, wireStyle } from './studio.js'
+import { annotate, anchor, hex, sides, wireStyle, setBend } from './studio.js'
 import { $, button, close, esc, icon } from './ui.js'
 import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from './model.js'
 import { sprite } from './art.js'
@@ -99,7 +99,7 @@ export function inspectEdge(edge,model,commit,key,look={},automatic,portKey) {
       ${field('Outcome','outcome',edge.outcome,'placeholder="yes, no, ok, failed…" pattern="[^{}]*"')}
       <small>Follow this path only for this result. Leave empty for the default path.</small>
       ${field('Label','label',edge.label,'placeholder="Optional description"')}
-      <small>Drag either end to move it along a block or reconnect it.</small>
+      <small>Drag a line to bend it. Drag a round endpoint to reconnect it.</small>
       <div class="duo">${['start','end'].map(k=>select(k==='start'?'From':'To',k,['auto',...sides],anchor(look[k])?look[k][0]:'auto')).join('')}</div>
       ${select('Routing','route',['elbow','curve','straight'],look.route)}
       <div class="duo">${select('Stroke','pattern',['solid','dashed','dots'],look.pattern==='dots'?'dots':edge.dashed?'dashed':'solid')}
@@ -117,6 +117,8 @@ export function inspectEdge(edge,model,commit,key,look={},automatic,portKey) {
     const line=connection(edge.from,edge.to,data.outcome.trim(),data.label,data.pattern!=='solid')
     commit(source=>annotate(replace(source,edge.source.line,line),d=>{
       const style=wireStyle(data,look)
+      if(style.route!==look.route||['start','end'].some(k=>style[k]?.[0]!==look[k]?.[0]))
+        setBend(d,portKey,key,null)
       const docks=d.docks?.[portKey]
       if(docks){
         docks[key]={start:style.start,end:style.end}
