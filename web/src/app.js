@@ -4,6 +4,7 @@ import { add, append, byId, compiler, connection, ident, label, named, position,
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
+import { mountHeader } from './features/header/mountHeader.svelte.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
 import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage/storage.js'
 import { docs, keys } from './features/help/docs.js'
@@ -21,6 +22,7 @@ import { codebaseDialog, evidence, summary, connections } from './features/archi
 import { impactCount } from './features/review/codebase.js'
 
 decorate()
+const header = mountHeader($('header'), runAction)
 const dialog=$('#modal'), editor=$('#source'), sidebar=$('#sidebar'), inspector=$('#inspector')
 const compact=matchMedia('(max-width: 980px)')
 const small=()=>compact.matches
@@ -46,9 +48,7 @@ const systemMode=matchMedia('(prefers-color-scheme:dark)')
 let preference=recall('theme')||recall('technical-mode')
 function theme(dark,save=true) {
   document.documentElement.dataset.theme=dark?'dark':'light'
-  const toggle=$('[data-action="theme"]')
-  toggle.innerHTML=icon(dark?'sun':'moon')
-  toggle.title=dark?'Switch to light mode':'Switch to dark mode'
+  header.dark = dark
   if (save) {
     preference=document.documentElement.dataset.theme
     remember('theme',preference)
@@ -102,13 +102,14 @@ function appearance(el) {
 
 function status() {
   if (!file) return
-  const state=file.error?'Save failed':file.pending?'Changed on disk':file.changes!==file.savedChanges?'Saving…':file.disk?'On disk':browser.offline?'In memory':'Saved locally'
-  $('#saved').innerHTML=icon(file.error||file.pending?'warn':'saved')+'<span>'+state+'</span>'
-  $('#saved').title=file.error||state+' · '+file.name
-  $('#saved').classList.toggle('danger',!!file.error || !!browser.offline&&!file.disk)
+  header.saveError = file.error
+  header.pending = !!file.pending
+  header.saving = file.changes !== file.savedChanges
+  header.disk = file.disk
+  header.inMemory = !!browser.offline && !file.disk
+  header.running = running
   $('#cli').innerHTML=icon('terminal',19)+`<span>${cli?esc(folder):'Connect CLI'}</span>`+
     (cli?`<small>${online?'Connected':'Offline'}</small>`:icon('right',15))
-  $('[data-action=run]').innerHTML=icon('play',16)+`<span>${running?'Running':'Run'}</span>`
 }
 function saveNow(f=file) {
   if (f.changes===f.savedChanges || f.error) return f.writing
@@ -138,7 +139,8 @@ function entry(f) {
 function tree() {
   $('#diagrams').innerHTML=(cli?`<small>CLI · ${esc(folder)}</small>`+disk.map(entry).join('')+'<small>Browser</small>':'')+
     browser.files.map(entry).join('')
-  $('#name').innerHTML=`<span>${esc(fileTitle(file))}</span>${icon('chevron',15)}`
+  header.title = fileTitle(file)
+  header.filename = file.name
   document.title=fileTitle(file)+' · braki'
   $('#filename').textContent=file.name
   status()
@@ -171,8 +173,7 @@ function navigate(id) {
 function toggleCode(value) {
   code=value
   $('#code').hidden=!code
-  $('[data-action=canvas]').classList.toggle('active',!code)
-  $('[data-action=code]').classList.toggle('active',code)
+  header.code = code
   document.body.classList.toggle('coding',code)
   deselect()
   if (small()) sidebar.hidden=true
@@ -895,9 +896,20 @@ const actions={
   link:()=>{board.setTool('link',selected.id);deselect()},
   issues:()=>goIssue(Math.max(0,model.issues.findIndex(d=>d.error))),
 }
-window.addEventListener('click',async e=>{
+async function runAction(action, el) {
+  if (!file) return
+  if (action==='close' && dialog.open) return dialog.close()
+  if (dialog.open) dialog.close()
+  try {
+    await actions[action]?.(el)
+  } catch (error) {
+    modal('Could not complete action', `<p>${esc(error.message)}</p>`)
+  }
+}
+// Close the old menu before either Svelte or a delegated button opens one.
+window.addEventListener('click', () => { $('#menu').hidden = true }, true)
+window.addEventListener('click',e=>{
   const el=e.target.closest('button')
-  $('#menu').hidden=true
   if (!el || !file) return
   const d=el.dataset
   if(d.flow!==undefined)showTrace(board.graph.data.stories[+d.flow].name)
@@ -916,11 +928,7 @@ window.addEventListener('click',async e=>{
   } else if (d.open) openNode(d.open)
   else if (d.issue!==undefined) goIssue(+d.issue)
   else if (d.tool) {deselect();board.setTool(d.tool)}
-  else if (d.action) {
-    if (d.action==='close' && dialog.open) return dialog.close()
-    if (dialog.open) dialog.close()
-    try {await actions[d.action]?.(el)} catch(error) {modal('Could not complete action',`<p>${esc(error.message)}</p>`)}
-  }
+  else if (d.action) runAction(d.action, el)
 })
 dialog.addEventListener('click',e=>{if (e.target===dialog && !dialog.matches(':hover')) dialog.close()})
 window.addEventListener('keydown',e=>{

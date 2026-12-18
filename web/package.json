@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.mjs && vite build",
     "dev": "node build.mjs && vite",
-    "check": "tsc --noEmit",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "npm run check && npm run build && node --experimental-strip-types --test tests/*.test.mjs"
   },
   "devDependencies": {
