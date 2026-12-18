@@ -5,6 +5,7 @@ import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
 import { mountHeader } from './features/header/mountHeader.svelte.ts'
+import { mountSidebar } from './features/workspace/mountSidebar.svelte.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
 import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage/storage.js'
 import { docs, keys } from './features/help/docs.js'
@@ -24,6 +25,7 @@ import { impactCount } from './features/review/codebase.js'
 decorate()
 const header = mountHeader($('header'), runAction)
 const dialog=$('#modal'), editor=$('#source'), sidebar=$('#sidebar'), inspector=$('#inspector')
+const navigation = mountSidebar(sidebar, { onaction: runAction, onopen: openNode })
 const compact=matchMedia('(max-width: 980px)')
 const small=()=>compact.matches
 compact.addEventListener('change',()=>sidebar.hidden=small())
@@ -108,8 +110,9 @@ function status() {
   header.disk = file.disk
   header.inMemory = !!browser.offline && !file.disk
   header.running = running
-  $('#cli').innerHTML=icon('terminal',19)+`<span>${cli?esc(folder):'Connect CLI'}</span>`+
-    (cli?`<small>${online?'Connected':'Offline'}</small>`:icon('right',15))
+  navigation.folder = folder
+  navigation.connected = !!cli
+  navigation.online = online
 }
 function saveNow(f=file) {
   if (f.changes===f.savedChanges || f.error) return f.writing
@@ -123,22 +126,27 @@ function touched() {
   else saveNow(file)
   status()
 }
+function visibleChildren() {
+  if (!model.valid) return []
+  const parents = new Set([null])
+  for (let n = byId(model, scope); n; n = byId(model, n.group)) parents.add(n.id)
+  return model.nodes
+    .filter(n => (n.kind === 'group' || n.file) && parents.has(n.group))
+    .map(({ id, text }) => ({ id, text }))
+}
 function entry(f) {
-  const current=f===file, index=files().indexOf(f)
-  let html=`<button class="diagram ${current&&!scope?'chosen':''}" data-file="${index}" title="${esc(f.name)}">
-    ${icon('flow',17)}<span>${esc(fileTitle(f))}</span>${current?icon('more',16):''}</button>`
-  if (current && model.valid) {
-    const parents=new Set([null])
-    for(let n=byId(model,scope);n;n=byId(model,n.group))parents.add(n.id)
-    for(const n of model.nodes.filter(n=>(n.kind==='group'||n.file)&&parents.has(n.group))){
-      html+=`<button class="child ${scope===n.id?'chosen':''}" data-open="${esc(n.id)}">${icon('layers',15)}<span>${esc(n.text)}</span></button>`
-    }
+  return {
+    name: f.name,
+    title: fileTitle(f),
+    current: f === file,
+    open: () => setFile(f),
+    children: f === file ? visibleChildren() : [],
   }
-  return html
 }
 function tree() {
-  $('#diagrams').innerHTML=(cli?`<small>CLI · ${esc(folder)}</small>`+disk.map(entry).join('')+'<small>Browser</small>':'')+
-    browser.files.map(entry).join('')
+  navigation.scope = scope
+  navigation.disk = disk.map(entry)
+  navigation.local = browser.files.map(entry)
   header.title = fileTitle(file)
   header.filename = file.name
   document.title=fileTitle(file)+' · braki'
@@ -922,9 +930,6 @@ window.addEventListener('click',e=>{
     const point=dialog.open?placement:null
     dialog.close()
     addBlock(d.kind,point)
-  } else if (d.file!==undefined) {
-    if (e.target.closest('svg:last-child') && files()[+d.file]===file) fileMenu(el)
-    else setFile(files()[+d.file])
   } else if (d.open) openNode(d.open)
   else if (d.issue!==undefined) goIssue(+d.issue)
   else if (d.tool) {deselect();board.setTool(d.tool)}
