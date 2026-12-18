@@ -17,7 +17,7 @@ import { restyle, isColor, taskColor } from './canvas/art/color.js'
 import { size } from './canvas/drawing.js'
 import { studio, setBend, setExpansion, saveLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './diagram/studio.js'
 import { importMap, findNode, guide, relations, bundle } from './features/review/review.js'
-import { highlight } from './features/code/highlight.js'
+import { mountCode } from './features/code/mountCode.svelte.ts'
 import { attachPatch, openDiff } from './features/review/diff.js'
 import { readPatch } from './features/review/patch.js'
 import { architecture, flowScope, legacyName, nameSystems } from './features/architecture/architecture.js'
@@ -26,7 +26,12 @@ import { impactCount } from './features/review/codebase.js'
 
 decorate()
 const header = mountHeader($('header'), runAction)
-const dialog=$('#modal'), editor=$('#source'), sidebar=$('#sidebar'), inspector=$('#inspector')
+const dialog=$('#modal'), sidebar=$('#sidebar'), inspector=$('#inspector')
+const { state: codeState, pane: codePane } = mountCode($('#code'), {
+  onaction: runAction,
+  onissue: goIssue,
+  onedit: text => change(text, { reset: true, kind: 'typing' }),
+})
 const navigation = mountSidebar(sidebar, {
   onaction: runAction,
   onopen: openNode,
@@ -157,7 +162,7 @@ function tree() {
   header.title = fileTitle(file)
   header.filename = file.name
   document.title=fileTitle(file)+' · braki'
-  $('#filename').textContent=file.name
+  codeState.filename = file.name
   status()
 }
 function setFile(f) {
@@ -170,7 +175,7 @@ function setFile(f) {
   file=f; scope=null
   endTyping(file)
   if (!file.disk) remember('diagram',file.name)
-  editor.scrollTop=editor.scrollLeft=0
+  codePane.resetScroll()
   board.setTool('select')
   deselect()
   render(true)
@@ -185,20 +190,17 @@ function navigate(id) {
   render(true)
   if (small()) sidebar.hidden=true
 }
-function toggleCode(value) {
+function toggleCode(value, range) {
   code=value
   $('#code').hidden=!code
   header.code = code
   document.body.classList.toggle('coding',code)
   deselect()
   if (small()) sidebar.hidden=true
-  if (value) editor.focus()
+  if (value) codePane.focus(range)
 }
 function render(reset=false) {
-  if (editor.value!==file.source) editor.value=file.source
-  $('#lines').textContent=file.source.split('\n').map((_,i)=>i+1).join('\n')
-  $('#highlight').innerHTML=highlight(file.source)
-  syncScroll()
+  codeState.source = file.source
   model=inspect(file.source)
   if (!byId(model,scope) || !model.valid) scope=null
   tree()
@@ -207,7 +209,7 @@ function render(reset=false) {
   const problems=$('#problems')
   problems.hidden=!model.issues.length
   problems.innerHTML=icon('warn',16)+model.issues.length+' issue'+(model.issues.length===1?'':'s')
-  $('#issues').innerHTML=model.issues.map((d,i)=>`<button class="issue ${d.error?'danger':''}" data-issue="${i}">${esc(d.file)} L${d.line} · ${esc(d.message)} ${esc(d.hint)}</button>`).join('')
+  codeState.issues = model.issues
   const crumbs=[]
   for(let n=byId(model,scope);n;n=byId(model,n.group)) {
     if (n.kind==='group') crumbs.unshift(icon('right',15)+`<button data-open="${n.id}">${esc(n.text)}</button>`)
@@ -216,7 +218,7 @@ function render(reset=false) {
   board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
   context()
   const architecture=!!board.graph.data.architecture
-  $('[data-action="nameSystems"]').hidden=!(architecture&&model.valid&&!model.hasSteps&&model.nodeNames&&
+  codeState.canNameBlocks = !!(architecture&&model.valid&&!model.hasSteps&&model.nodeNames&&
     model.nodes.some(n=>legacyName(n.id)))
   navigation.blocks.architecture = architecture
 }
@@ -234,18 +236,8 @@ function historyMove(direction) {
   touched()
   render(true)
 }
-editor.oninput=()=>change(editor.value, { reset: true, kind: 'typing' })
-function syncScroll(){
-  $('#lines').scrollTop=editor.scrollTop
-  $('#highlight').scrollTop=editor.scrollTop
-  $('#highlight').scrollLeft=editor.scrollLeft
-}
-editor.onscroll=syncScroll
 function locate(range) {
-  toggleCode(true)
-  const [a,b]=range||[0,0]
-  editor.setSelectionRange(a,b)
-  editor.scrollTop=Math.max(0,(file.source.slice(0,a).split('\n').length-4)*23)
+  toggleCode(true, range || [0, 0])
 }
 function goIssue(i) {
   const d=model.issues[i], f=workspace().find(f=>f.name===d.file)
@@ -917,7 +909,6 @@ window.addEventListener('click',e=>{
   else if(d.jump)jump(d.jump)
   else if(d.styleChoice) style(d.styleChoice)
   else if (d.open) openNode(d.open)
-  else if (d.issue!==undefined) goIssue(+d.issue)
   else if (d.tool) {deselect();board.setTool(d.tool)}
   else if (d.action) runAction(d.action, el)
 })
@@ -940,12 +931,13 @@ window.addEventListener('keydown',e=>{
     return
   }
   if (mod && key==='s') {e.preventDefault();saveNow();return}
-  if (e.target.matches('input,textarea,select') && e.target!==editor) return
+  const inSource = e.target.matches('#source')
+  if (e.target.matches('input,textarea,select') && !inSource) return
   if (mod && ['z','y'].includes(key)) {
     e.preventDefault()
     return key==='y'||e.shiftKey?actions.redo():actions.undo()
   }
-  if (mod || e.altKey || e.target===editor) return
+  if (mod || e.altKey || inSource) return
   const action={b:'browse',f:'fit','+':'in','=':'in','-':'out','?':'keys',delete:'remove',backspace:'remove'}[key]
   const tool={v:'select',h:'hand',c:'link',t:'text',n:'note'}[key]
   if (action) {e.preventDefault();actions[action]()}
