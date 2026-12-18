@@ -2,7 +2,7 @@ import { view, positions, named, W, H } from './model.js'
 
 // A drawing hint, ignored by the workflow engine. Do not interpolate unchecked
 // source into CSS or SVG. Unknown fields are left alone on disk.
-const line = /^\/\/ @studio (\{[^\r\n]*\})[ \t]*\r?$/m
+const line = /^\/\/ @studio\b([^\r\n]*)\r?$/m
 export const hex = value => typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value)
 export const sides = ['top','right','bottom','left']
 export const anchor = v => Array.isArray(v) && sides.includes(v[0]) && Number.isFinite(v[1]) && v[1]>=0 && v[1]<=1
@@ -10,7 +10,10 @@ export function studio(text) {
   let data={}
   const match=text.match(line)
   if(match) {
-    try {data=JSON.parse(match[1])} catch {data.broken=true}
+    try {
+      const value=JSON.parse(match[1])
+      data=value&&typeof value==='object'&&!Array.isArray(value)?value:{broken:true}
+    } catch {data.broken=true}
   }
   const strings=a=>Array.isArray(a)?a.filter(v=>typeof v==='string'):[]
   if(data.architecture&&(!data.architecture.nodes||typeof data.architecture.nodes!=='object'||Array.isArray(data.architecture.nodes)))
@@ -63,6 +66,18 @@ export function removeHints(text,model,deleted,ids=[]) {
     for(const s of data.stories)s.edges=s.edges.map(k=>keys.get(k)).filter(Boolean)
   })
 }
+// Dashed lines already live in the source. Only persist non-default canvas options.
+export function wireStyle(data,look){
+  const style={}
+  if(data.route!=='elbow')style.route=data.route
+  if(data.pattern==='dots')style.pattern='dots'
+  if(data.tip!=='forward')style.tip=data.tip
+  if(!data.auto)style.color=data.color
+  for(const k of ['start','end'])if(data[k]!=='auto')
+    style[k]=anchor(look[k])&&look[k][0]===data[k]?look[k]:[data[k],.5]
+  return style
+}
+
 export function remap(data,oldKey,newKey) {
   // Evidence for the previous call does not establish the new relationship.
   if(data.architecture?.links)delete data.architecture.links[oldKey]

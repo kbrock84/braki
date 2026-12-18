@@ -31,8 +31,11 @@ fn investigation(agent: Agent, context: Option<&str>) -> Job {
 }
 
 fn parse_report(reply: &str) -> Result<Value, String> {
-    let reply = reply.trim();
-    let text = reply.strip_prefix("```json").and_then(|r| r.strip_suffix("```")).unwrap_or(reply);
+    // Some agents surround the object with a Markdown fence or a short explanation.
+    let text = match (reply.find('{'), reply.rfind('}')) {
+        (Some(first), Some(last)) if first < last => &reply[first..=last],
+        _ => return Err("the agent returned no JSON object".into()),
+    };
     let report: Value = serde_json::from_str(text).map_err(|e| format!("invalid architecture JSON: {e}"))?;
     if report["version"] != 1
         || report["nodes"].as_array().is_none_or(Vec::is_empty)
@@ -42,6 +45,24 @@ fn parse_report(reply: &str) -> Result<Value, String> {
         return Err("expected an architecture report with version 1, nodes and links up to 512 KiB".into());
     }
     Ok(report)
+}
+
+fn check_destination(output: Option<&str>) -> Result<(), String> {
+    match output {
+        None => editor::origin().map(|_| ()),
+        Some("-") => Ok(()),
+        Some(name) => {
+            let path = Path::new(name);
+            if path.file_name().is_none() || path.parent().is_some_and(|p| !p.as_os_str().is_empty() && !p.is_dir()) {
+                return Err("choose a report filename in an existing folder".into());
+            }
+            match fs::symlink_metadata(path) {
+                Ok(_) => Err(format!("{} already exists, choose a new report file", shown_path(path))),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(e.to_string()),
+            }
+        }
+    }
 }
 
 pub fn investigate(
@@ -74,10 +95,11 @@ pub fn investigate(
         }
         return Ok(ExitCode::SUCCESS);
     }
+    check_destination(output)?;
     let agent = agent.unwrap_or_else(|| usual_agent(&folder));
     check_agent(agent, &folder)?;
     let job = investigation(agent, notes.as_deref());
-    eprintln!("{} will investigate {} in read-only mode.", agent.program(), shown_path(&folder));
+    eprintln!("{} will investigate {} in read-only mode.", agent.program(), shown_path(&braki::plain_path(&folder)));
     eprintln!(
         "The agent may send files it reads and any context notes to its provider. Braki keeps run notes locally."
     );
@@ -94,15 +116,24 @@ pub fn investigate(
     }
 
     let (_, notes) = new_folder(&home()?.join("runs"), Path::new("architecture"))?;
+    let processes = Arc::new(Processes::default());
+    let stop = processes.clone();
+    ctrlc::set_handler(move || {
+        stop.stop();
+        std::process::exit(130);
+    })
+    .map_err(|e| format!("can't listen for Ctrl+C: {e}"))?;
     let runner = Programs {
         folder,
         notes: notes.clone(),
         limit: Duration::try_from_secs_f64(settings.minutes * 60.0).map_err(|e| e.to_string())?,
-        processes: Arc::new(Processes::default()),
+        processes,
         watch: Some(Arc::new(|_, _, line| eprintln!("{}", clean(line)))),
     };
     let answer = runner.work(&job)?;
-    let report = parse_report(&answer.result)?;
+    let report = parse_report(&answer.result).map_err(|error| {
+        format!("{error}\nRead the agent's reply in {}", shown_path(&notes.join("1-architecture-1.result.txt")))
+    })?;
     let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
     let saved = notes.join("architecture.json");
     fs::write(&saved, &json).map_err(|e| e.to_string())?;
@@ -125,6 +156,24 @@ pub fn investigate(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checks_output_before_starting_a_provider() {
+        assert!(check_destination(Some("Cargo.toml")).unwrap_err().contains("already exists"));
+        assert!(check_destination(Some("Cargo.toml/out.json")).is_err());
+        assert!(check_destination(Some("-")).is_ok());
+    }
+
+    #[test]
+    fn accepts_explanations_around_a_single_report() {
+        let text = r#"My analysis:
+```json
+{"version":1,"nodes":[{"name":"Service"}],"links":[]}
+```
+End of review."#;
+        assert_eq!(parse_report(text).unwrap()["nodes"][0]["name"], "Service");
+        assert!(parse_report("} {").is_err());
+    }
 
     #[test]
     fn investigation_is_read_only_with_external_evidence() {

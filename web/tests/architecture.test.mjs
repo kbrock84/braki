@@ -60,6 +60,16 @@ test('all architecture roles are drawing nodes and report strings cannot add wor
   assert.match(svg,/Inferred/)
 })
 
+test('agent labels keep Braki references literal',()=>{
+  const report=structuredClone(sample)
+  report.title=report.nodes[0].name=report.nodes[1].name=report.links[0].action='Reads ${HOME}/.braki'
+  const model=parse(architecture(report))
+  assert.equal(model.title,report.title)
+  assert.equal(model.nodes.find(n=>n.id==='sys4').text,report.title)
+  assert.equal(model.nodes.find(n=>n.id==='sys1').text,report.title)
+  assert.equal(model.edges[0].label,report.title)
+})
+
 test('reject unknown roles, missing evidence, repeated IDs and disconnected flow steps',()=>{
   for(const type of ['run','prompt','__proto__','constructor']){
     const report=structuredClone(sample)

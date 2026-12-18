@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { compiler, position, samples, add } from '../site/model.js'
-import { annotate, studio, scene, reachable, nearestAnchor, edgeKeys, removeHints, freePosition, remap } from '../site/studio.js'
+import { annotate, studio, scene, reachable, nearestAnchor, edgeKeys, removeHints, freePosition, remap, wireStyle } from '../site/studio.js'
 import { buildMap, readFolder, parseDiff, impact, example } from '../site/codebase.js'
 import { highlight } from '../site/highlight.js'
 import { artworkFile, wire } from '../site/drawing.js'
@@ -108,6 +108,14 @@ test('folder map supports module resolution, escaped labels and nested drill dow
   const expanded=scene(model,null,source,{open:new Set([web.id,components.id])})
   assert.equal(expanded.frames.length,2)
   assert.equal(expanded.edges[0].b,expanded.nodes.find(n=>n.text==='index.tsx').id)
+})
+
+test('damaged metadata blocks changes and wire defaults need no studio hint',()=>{
+  for(const broken of ['{bad}', '{"open":', 'null'])assert.throws(()=>annotate('// @studio '+broken,()=>{}),/Fix the JSON/)
+  const defaults={start:'auto',end:'auto',route:'elbow',pattern:'solid',tip:'forward',auto:'on'}
+  assert.deepEqual(wireStyle(defaults,{}),{})
+  assert.deepEqual(wireStyle({...defaults,pattern:'dashed'},{}),{})
+  assert.deepEqual(wireStyle({...defaults,pattern:'dots',start:'top'},{start:['top',.2]}),{pattern:'dots',start:['top',.2]})
 })
 
 test('a service drag translates children, keeps local coordinates, and persists through reload',()=>{

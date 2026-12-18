@@ -666,13 +666,17 @@ function jump(id){
   select(id)
   board.reveal(id)
 }
+function editStudio(edit,reset=false){
+  try {change(annotate(file.source,edit),reset)}
+  catch(error){toast(error.message,6000)}
+}
 function toggleFrame(id){
   const node=byId(model,id)
   if(node?.kind!=='group')return
-  change(annotate(file.source,d=>{
+  editStudio(d=>{
     if(d.open.includes(id))d.open=d.open.filter(k=>k!==id)
     else d.open.push(id)
-  }),true)
+  },true)
 }
 function service(){
   if(!model.valid)return toggleCode(true)
@@ -771,7 +775,7 @@ function traces(){
   for(const el of $$('#modal [data-forget]'))el.onclick=()=>{
     dialog.close()
     trace=null
-    change(annotate(file.source,d=>d.stories.splice(+el.dataset.forget,1)))
+    editStudio(d=>d.stories.splice(+el.dataset.forget,1))
   }
   $('#newTrace').onsubmit=e=>{
     e.preventDefault()
@@ -780,15 +784,15 @@ function traces(){
     const edges=typeof trace==='object'&&active?active.edges:[]
     trace=name
     dialog.close()
-    change(annotate(file.source,d=>d.stories.push({name,color,edges:edges.slice()})))
+    editStudio(d=>d.stories.push({name,color,edges:edges.slice()}))
   }
 }
 function traceEdge(){
   const key=edgeKeys(model)[model.edges.indexOf(edge)]
-  change(annotate(file.source,d=>{
+  editStudio(d=>{
     const story=traceOf(d)
     if(story)story.edges=story.edges.includes(key)?story.edges.filter(k=>k!==key):[...story.edges,key]
-  }))
+  })
 }
 
 const actions={

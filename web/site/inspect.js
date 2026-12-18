@@ -1,5 +1,5 @@
 import { roleOf, roles } from './architecture.js'
-import { annotate, anchor, hex, sides } from './studio.js'
+import { annotate, anchor, hex, sides, wireStyle } from './studio.js'
 import { $, button, close, esc, icon } from './ui.js'
 import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from './model.js'
 import { sprite } from './art.js'
@@ -115,11 +115,9 @@ export function inspectEdge(edge,model,commit,key,look={}) {
     const data=Object.fromEntries(new FormData(form))
     const line=connection(edge.from,edge.to,data.outcome.trim(),data.label,data.pattern!=='solid')
     commit(source=>annotate(replace(source,edge.source.line,line),d=>{
-      const style={route:data.route,pattern:data.pattern,tip:data.tip}
-      if(!data.auto)style.color=data.color
-      for(const k of ['start','end'])if(data[k]!=='auto')
-        style[k]=anchor(look[k])&&look[k][0]===data[k]?look[k]:[data[k],.5]
-      d.wires[key]=style
+      const style=wireStyle(data,look)
+      if(Object.keys(style).length)d.wires[key]=style
+      else delete d.wires[key]
       if(d.architecture?.links&&(data.label!==edge.label||data.outcome!==edge.outcome))
         delete d.architecture.links[key]
     }))

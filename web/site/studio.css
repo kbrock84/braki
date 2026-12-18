@@ -85,7 +85,7 @@
   --accent:#87a4ff;--highlight:#a1bbff;--chosen:#243456;--ink:#edf2fe;
   --border:#2a3447;--wire:#879ab8;--line:#43516a;--sub:#a4b0c5;
 }
-[data-style=studio] :is(header,#inspector,#sidebar) button {font-size:12px;height:29px;gap:6px}
+[data-style=studio] :is(header,#inspector,#sidebar) button:not(.swatch) {font-size:12px;height:29px;gap:6px}
 [data-style=studio] header button svg {width:16px;height:16px}
 [data-style=studio] #name {font-size:14px}
 [data-style=studio] #brand {padding-left:14px}

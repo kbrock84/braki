@@ -26,7 +26,7 @@ fn key() -> Result<String, String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn origin() -> Result<String, String> {
+pub(super) fn origin() -> Result<String, String> {
     let Ok(site) = env::var("BRAKI_EDITOR_ORIGIN") else { return Ok("https://braki.dev".into()) };
     if site.strip_prefix("http://127.0.0.1:").and_then(|p| p.parse::<u16>().ok()).is_none() {
         return Err("BRAKI_EDITOR_ORIGIN must be http://127.0.0.1:<port>".into());

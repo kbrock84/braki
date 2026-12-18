@@ -13,9 +13,12 @@ export const roles={
 export const roleOf=info=>typeof info?.type==='string'&&Object.hasOwn(roles,info.type)?roles[info.type]:null
 export const sourceNames={observed:'Repository evidence',context:'Supplied context',inferred:'Inferred',manual:'Your design'}
 export const reportLimit=512*1024
+// Escape Braki interpolation in agent text, including text with a literal backslash.
+const literal=value=>value.replaceAll('${','\\${')
+
 export function systemLine(id,type,name){
   if(!Object.hasOwn(roles,type))throw Error('Choose a known architecture role.')
-  return id+' = '+roles[type][1]+'['+quoted(name)+']'
+  return id+' = '+roles[type][1]+'['+quoted(literal(name))+']'
 }
 function field(value,name,max=128){
   if(typeof value!=='string'||!value.trim()||value.length>max)throw Error('Expected '+name+' (1–'+max+' characters).')
@@ -64,9 +67,9 @@ export function architecture(report){
     const children=list(item.components??[],'components',36)
     if(!children.length)return systemLine(id,item.type,name)
     if(inside)throw Error('Only one level of components is supported.')
-    return id+' = group['+quoted(name)+'] {\n'+children.map(n=>'  '+node(n,true)).join('\n')+'\n}'
+    return id+' = group['+quoted(literal(name))+'] {\n'+children.map(n=>'  '+node(n,true)).join('\n')+'\n}'
   }
-  const lines=['diagram['+quoted(title)+'](right)',...list(report.nodes,'systems',36).map(n=>node(n))]
+  const lines=['diagram['+quoted(literal(title))+'](right)',...list(report.nodes,'systems',36).map(n=>node(n))]
   if(!ids.size)throw Error('Include at least one system.')
   function endpoint(key){
     if(!ids.has(key))throw Error('A connection refers to an unknown system or component.')
@@ -78,7 +81,7 @@ export function architecture(report){
     if(links[key])throw Error('Combine parallel architecture links for '+action+'.')
     const protocol=link.protocol?field(link.protocol,'protocol'):''
     links[key]={action,protocol,...provenance(link,action)}
-    lines.push(connection(from,to,'',action,link.confidence==='inferred'))
+    lines.push(connection(from,to,'',literal(action),link.confidence==='inferred'))
   }
   const colors=['#318fe0','#14b29e','#e29534','#9474dc']
   for(const flow of list(report.flows??[],'flows',20)){
