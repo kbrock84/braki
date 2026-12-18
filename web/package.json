@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node build.mjs && vite build",
     "dev": "node build.mjs && vite",
-    "test": "npm run build && node --test tests/*.test.mjs"
+    "check": "tsc --noEmit",
+    "test": "npm run check && npm run build && node --experimental-strip-types --test tests/*.test.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "6.2.4",
