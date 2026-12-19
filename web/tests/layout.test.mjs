@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cases, draw, metrics } from '../bench/layout.mjs'
 import { saveLayout, annotate, setBend, setExpansion } from '../src/diagram/studio.js'
+import { lanes } from '../src/canvas/routing.js'
 import { slide } from '../src/canvas/bends.js'
 
 test('automatic layers give a shared destination separate, ordered ports',()=>{
@@ -21,6 +22,39 @@ test('interleaved layers, feedback and service frames keep their wires clear of 
     assert.equal(stats.same,0,key)
     assert.ok(stats.near<6,key)
   }
+})
+
+test('architecture follows the client into a worker feedback loop',()=>{
+  const src=annotate(`
+diagram[Jobs](right)
+client = [Client]
+audit = [Audit]
+api = [API]
+queue = [Queue]
+worker = [Worker]
+{client} > {audit}
+{client} > {api} > {queue} > {worker}
+{worker} > {api}
+{queue} > {audit}
+`,d=>{d.architecture={nodes:{}}})
+  const {points}=draw(src).g
+  assert.ok(points.client.x<points.api.x)
+  assert.ok(points.api.x<points.queue.x)
+  assert.ok(points.queue.x<points.worker.x)
+  assert.ok(points.queue.x<points.audit.x)
+})
+
+test('a route from an inset flowchart port can detour around a service header',()=>{
+  const points={
+    store:{x:0,y:0,w:226,h:82},
+    header:{x:-150,y:200,w:900,h:32},
+    sink:{x:350,y:330,w:226,h:82}
+  }
+  const edge={a:'store',b:'sink'}
+  const graph={nodes:[{id:'store'},{id:'sink'}],frames:[{id:'header'}],edges:[edge],points}
+  const route=lanes(graph,points)
+  const {pairs}=route(edge,216,41,351,371,1,0,-1,0)
+  assert.equal(route.blocked(edge,pairs),false)
 })
 
 test('incoming and outgoing lines stay separate around a busy block',()=>{

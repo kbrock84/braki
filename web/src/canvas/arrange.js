@@ -108,12 +108,12 @@ function cluster(bands,links){
   })
 }
 
-function layers(nodes,edges,isMap){
+function layers(nodes,edges,isMap,architecture){
   const rank=new Map(),out=new Map(),degree=new Map(nodes.map(n=>[n.id,0]))
   const links=[]
   for(const edge of edges){
     const {a,b}=edge
-    if(a===b)continue
+    if(a===b||!degree.has(a)||!degree.has(b))continue
     if(!out.has(a))out.set(a,new Set())
     if(out.get(a).has(b))continue
     out.get(a).add(b)
@@ -122,22 +122,39 @@ function layers(nodes,edges,isMap){
   }
   const ready=nodes.map(n=>n.id).filter(id=>!degree.get(id))
   const pending=new Set(degree.keys())
-  let next=0
+  function reaches(start,target,within){
+    const seen=new Set([start])
+    for(const id of seen)for(const next of out.get(id)||[]){
+      if(next===target)return true
+      if(!within||within.has(next))seen.add(next)
+    }
+    return false
+  }
+  let next=0,feedback=false
   while(pending.size){
-    let id=ready[next]
-    if(next<ready.length)next++
+    let id
+    if(next<ready.length)id=ready[next++]
     else{
-      // Break a cycle at a producer. Taking the first file in source order
-      // often puts a shared library in front of all of its callers.
-      let best=-Infinity
+      // Only break a loop at one of its members. A downstream join
+      // can have fewer inputs and still need to wait for the loop.
+      feedback=architecture
+      let entry,best=-Infinity
       for(const node of pending){
+        if(architecture&&!reaches(node,node,pending))continue
+        // Continue from a service the flow has already reached, preferring
+        // fewer outstanding inputs. Otherwise prefer a producer.
+        if(architecture&&rank.has(node)&&(entry===undefined||degree.get(node)<degree.get(entry)))entry=node
         const score=(out.get(node)?.size||0)-degree.get(node)
         if(score>best){best=score;id=node}
       }
+      id=entry??id
     }
     pending.delete(id)
     for(const b of out.get(id)||[])if(pending.has(b)){
-      rank.set(b,Math.max(rank.get(b)||0,(rank.get(id)||0)+1))
+      // Keep the first rank for a return path within a feedback loop.
+      if(!feedback||!rank.has(b)||!reaches(b,id)){
+        rank.set(b,Math.max(rank.get(b)||0,(rank.get(id)||0)+1))
+      }
       degree.set(b,degree.get(b)-1)
       if(!degree.get(b))ready.push(b)
     }
@@ -184,11 +201,11 @@ function channels(bands,links){
   })
 }
 
-export function arrange({nodes,edges},sizes,direction,isMap,architecture,compact) {
+export function arrange({nodes,edges},sizes,direction,{isMap,architecture,compact,expanded}) {
   const horizontal=['Left','Right'].includes(direction)
   const reverse=['Up','Left'].includes(direction)
   const main=horizontal?'w':'h',cross=horizontal?'h':'w'
-  const {bands,links}=layers(nodes,edges,isMap)
+  const {bands,links}=layers(nodes,edges,isMap,architecture)
   const widths=channels(bands,links)
   const packages=isMap&&nodes.some(n=>n.kind==='group'&&sizes[n.id].w>400)
   const lanes=packages?Math.min(640,Math.ceil(edges.length/Math.max(1,nodes.length))*28):0
@@ -201,7 +218,7 @@ export function arrange({nodes,edges},sizes,direction,isMap,architecture,compact
   if(grid)for(const band of bands)band.forEach((id,i)=>{
     rows[i]=Math.max(rows[i]||0,sizes[id][cross])
   })
-  const clearance=architecture?edges.reduce((gap,e)=>Math.max(gap,Math.min(22,e.label?.length||0)*7+48),90):crowded?178:122
+  const clearance=architecture&&!expanded?edges.reduce((gap,e)=>Math.max(gap,Math.min(22,e.label?.length||0)*7+48),90):crowded?178:122
   const density=Math.ceil(links.length/Math.max(1,nodes.length))
   const mapGap=links.length?Math.min(124,56+density*14):24
   const gap=isMap?mapGap:crowded?96:compact?72:62
