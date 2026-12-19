@@ -44,13 +44,15 @@ grid {
 
 ## Use it
 
-Braki is one small program with nothing else to install. It's in beta, so the language and the library may still change. Get it ready built from npm:
+Braki is one small program. The language and library may change during the beta. To install the current source with [Rust](https://rustup.rs) 1.88 or newer, run `cargo install --git https://github.com/kbrock84/braki --locked`.
+
+Once the beta is published, install the prebuilt CLI from npm:
 
 ```sh
 npm install -g braki@beta
 ```
 
-Or build it with [Rust](https://rustup.rs) 1.88 or newer:
+Or install the published crate with Cargo:
 
 ```sh
 cargo install braki --version 0.1.0-beta.1 --locked
