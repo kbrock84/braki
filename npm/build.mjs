@@ -88,16 +88,18 @@ for (const platform of names) {
   // Uploading build artifacts loses the executable bit.
   chmodSync(join(folder, binary), 0o755);
 }
-const main = writePackage(`${SCOPE}/cli`, [[join(root, 'npm', 'braki.js'), 'braki.js'], license], {
+writePackage(`${SCOPE}/cli`, [
+  [join(root, 'npm', 'braki.js'), 'braki.js'],
+  [join(root, 'npm', 'README.md'), 'README.md'],
+  license,
+], {
+  description: 'Draw diagrams from text, export SVG or HTML, and run workflows with scripts and AI agents.',
+  keywords: [
+    'cli', 'diagrams-as-code', 'flowchart', 'sequence-diagram', 'software-architecture',
+    'svg', 'workflow', 'automation', 'ai-agents',
+  ],
   bin: { braki: 'braki.js' },
   files: ['braki.js'],
   engines: { node: '>=18' },
   optionalDependencies: Object.fromEntries(names.map((platform) => [`${SCOPE}/${platform}`, common.version])),
 });
-
-// npm shows the README without the repository around it, so its links need to be whole.
-const at = field('repository').replace('https://github.com/', '');
-const readme = readFileSync(join(root, 'README.md'), 'utf8')
-  .replace(/src="(examples\/[^"]+)"/g, `src="https://raw.githubusercontent.com/${at}/v${common.version}/$1"`)
-  .replace(/\]\(((?:docs|examples|src)\b[^)]*|[A-Z]+(?:\.md)?)\)/g, `](https://github.com/${at}/blob/v${common.version}/$1)`);
-writeFileSync(join(main, 'README.md'), readme);
