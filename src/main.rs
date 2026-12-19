@@ -15,7 +15,7 @@ const USAGE: &str = "braki - diagrams from brackets
   braki <file.braki>           draw it to <file>.svg
   braki <file.braki> -o x.html draw it to a named .svg or .html file
   braki check <file.braki>     report mistakes without writing anything
-  braki edit [folder]          connect this folder's .braki files to the editor at braki.dev
+  braki edit [folder]          connect this folder's .braki files to the editor at braki.dev (not online yet)
   braki review <patch>         open a change graph from a patch, e.g. git diff | braki review -
   braki architecture [folder]  investigate the architecture with a read-only agent
       --context <file>         include notes on external systems in the investigation

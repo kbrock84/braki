@@ -3,7 +3,7 @@
 // optional dependency. package.json lists one package per platform.
 const { spawnSync } = require('node:child_process');
 
-const name = `braki-${process.platform}-${process.arch}`;
+const name = `@braki/${process.platform}-${process.arch}`;
 const file = process.platform === 'win32' ? 'braki.exe' : 'braki';
 
 let binary;
@@ -16,6 +16,9 @@ try {
   );
   process.exit(2);
 }
+
+// Ctrl+C reaches braki too. Wait for it to stop its steps and finish.
+process.on('SIGINT', () => {});
 
 const { status, error } = spawnSync(binary, process.argv.slice(2), { stdio: 'inherit' });
 if (error) console.error(`braki: ${error.message}`);
