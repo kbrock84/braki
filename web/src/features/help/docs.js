@@ -32,7 +32,7 @@ A **layers tab** above a block marks a sub-diagram. The number counts blocks dir
 Drag the header, border or empty part of a frame to move it with its contents. Choose **−** or **Collapse all** to return to the compact layout. Braki remembers your manual spacing for each combination of expanded groups. Opening A then B restores the same positions as opening B then A. **Auto layout** resets positions, line bends and pinned endpoints in the current view. It favors nearby sides with clear paths and fewer crossings. Your other layouts keep their positions and pins. Busy blocks grow to make room for incoming and outgoing arrows.
 
 ## Draw a path
-Click the + at the edge of a block to choose the next block. Drag it onto another block to connect, or drop it on empty space for a connected block at that location. Select a wire and drag either endpoint to a block edge. To connect the whole service, drop on its frame border or header. The outline and name show whether the target is a frame or a block. Expand groups before reconnecting a wire. The inspector also has side, color, stroke, routing and arrow controls for simple connections.
+Click the + at the edge of a block to choose the next block. Drag it onto another block to connect, or drop it on empty space for a connected block at that location. Select a wire and drag either endpoint to a block edge. In a diagram, drop on a service border or header to connect the whole service. In a runnable workflow, choose a step inside the group. Dropping + on empty space inside a frame opens the block picker. Expand groups before reconnecting a wire. The inspector also has side, color, stroke, routing and arrow controls for simple connections.
 
 ## Follow a story
 Choose **Trace**, name a feature and pick a color. Select each wire and choose **Add to trace**. Creating a connected block with + also extends the active trace. A wire can belong to several stories. Click the trace chip to return to the whole drawing.
@@ -130,7 +130,7 @@ Automatic lines use the source block’s task type or architecture role. Picking
 
 Automatic routing leaves space for other connections and arrowheads. Straight and curved lines detour when a card blocks the path. To pin a connection, select it and drag either endpoint to a block edge. Choose Auto in the From or To control to release that end.
 
-Drag any horizontal or vertical part of a line to move it sideways without reconnecting either end. Drag a straight line to make a detour, then adjust each segment. Dragging a curve or diagonal turns it into an elbow path. Click the line to see grips or choose **Reset path** to restore automatic routing for just that line. A dashed red preview means the path is blocked. Press **Esc** to cancel or use **Undo** after dropping. Each expansion remembers its own paths.
+Drag any horizontal or vertical part of a line to move it sideways without reconnecting either end. Drag a straight line to make a detour, then adjust each segment. Dragging a curve or diagonal turns it into an elbow path. Click the line to see grips or choose **Reset path** to restore automatic routing for just that line. The preview follows your drag through open space in a group header. If a block is in the way, Braki tries a detour or the nearest clear position. Other automatic lines reroute around the saved path. Press **Esc** to cancel or use **Undo** after dropping. Each expansion remembers its own paths.
 
 A small arc at a crossing means the lines pass over one another without connecting. Toggle **Line jumps** in **Appearance**. The setting also applies to exported canvas SVGs.
 
@@ -149,7 +149,9 @@ Export **Canvas SVG** to share the current theme, shapes and positions. Export *
   'Sub-diagrams': `A sub-diagram can keep ten related steps under one card. Double-click the card, use the sidebar tree, or choose Open in its inspector. Use the breadcrumb to come back.
 
 ## Steps in one workflow
-A Sub-diagram block creates a named ¦group¦ with Start and End inside it. Join your new steps between those two blocks and remove the direct Start → End wire. Outside the group, a new connection goes to the first or from the last block. Code can target any named step inside.
+A Sub-diagram block creates a named ¦group¦ with Start and End inside it. Join your new steps between those two blocks and remove the direct Start → End wire. A new connection to a collapsed group goes to the first block inside. A connection from it starts at the last block. Expand the group to choose another step.
+
+When a group is collapsed, **Ok ×4** means four matching connections lead to steps inside it when the source succeeds. Select the line to see each pair of steps. Expand the group to move the lines separately.
 
 ~~~braki
 prepare = group[Prepare] {

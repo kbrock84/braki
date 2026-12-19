@@ -151,6 +151,17 @@ export function reachable(model,id,incoming=false) {
   return [...found]
 }
 
+// Frames are painted parent first. A drop belongs to the innermost
+// editable frame under the pointer, even when the source is elsewhere.
+export function dropPoint(graph,p){
+  for(let i=graph.frames.length-1;i>=0;i--){
+    const {id,preview}=graph.frames[i],r=graph.points[id]
+    if(preview||p.x<r.x||p.x>r.x+r.w||p.y<r.y||p.y>r.y+r.h)continue
+    return {x:p.x-r.x-graph.inset.x,y:p.y-r.y-r.insetY,group:id}
+  }
+  return p
+}
+
 // A frame border is a real target. At low zoom the usual card hit area
 // can extend past that border, so resolve exact hits before proximity.
 export function connectionTarget(graph,p,scale,direct){
@@ -167,11 +178,17 @@ export function connectionTarget(graph,p,scale,direct){
     if(d<=0)return id
     if(d<=gap&&d<nearest){target=id;nearest=d}
   }
+  // A runnable workflow can only connect steps. Empty space inside a
+  // frame is a common place to release the + handle to add a new step.
+  if(graph.workflow)return target
   // Frames are painted parent first. Prefer the innermost visible border.
   for(let i=graph.frames.length-1;i>=0;i--){
     const {id}=graph.frames[i]
     const d=distance(id)
-    if(d<=0)return id
+    if(d<=0){
+      if(graph.frames[i].preview||p.y<=points[id].y+36||d>=-Math.min(gap,12))return id
+      return target
+    }
     if(d<=gap&&d<=nearest){target=id;nearest=d}
   }
   return target
@@ -304,7 +321,8 @@ export function scene(model,scope,text,options={}) {
   const hints=options.hints||(custom?Object.fromEntries(Object.entries(saved)
     .filter(([,p])=>Number.isSafeInteger(p?.x)&&Number.isSafeInteger(p?.y))):separate?{}:positions(text))
   // Leave space to route across the top and outside a package's files.
-  const inset=data.map?{x:52,y:92}:{x:22,y:50}
+  const workflow=model.hasSteps
+  const inset=data.map?{x:52,y:92}:{x:workflow?26:22,y:50}
   const local=Object.create(null),points=Object.create(null),parents=new Map(),frames=[],nodes=[]
   const keys=edgeKeys(model)
   const byId=new Map(model.nodes.map(n=>[n.id,n]))
@@ -314,6 +332,8 @@ export function scene(model,scope,text,options={}) {
   // Keep a collapsed child's tab below its frame title and collapse control.
   function frameTop(graph){
     const tabs=graph.nodes.some(n=>canExpand(n)&&!opened.has(n.id))
+    // Leave room below the frame title for incoming horizontal runs.
+    if(workflow&&flow==='Down')return graph.nodes.length>2||tabs?116:88
     return tabs?Math.max(80,inset.y):inset.y
   }
   function collect(group){
@@ -413,8 +433,13 @@ export function scene(model,scope,text,options={}) {
     if(record(docks))look={...look,start:docks[key]?.start,end:docks[key]?.end}
     const bend=data.bends?.[portKey]?.[key]
     const info={...edge,a,b,index,key,look,bend,hit,muted:!!options.trace&&!hit,trace:hit?options.trace.color:null}
-    if(data.architecture||data.map&&(a!==edge.from||b!==edge.to)){
-      const pair=a+'>'+b
+    if(data.architecture||a!==edge.from||b!==edge.to){
+      // Fold only equivalent branches. Preserve distinct outcomes, labels
+      // and line styles, even when they now share two visible endpoints.
+      const pair=data.architecture||data.map?a+'>'+b:JSON.stringify([
+        a,b,edge.outcome,edge.label,edge.dashed,edge.arrow,edge.back,
+        look.color,look.route,look.pattern,look.tip,look.start,look.end,bend
+      ])
       if(bundles.has(pair)){
         const bundle=bundles.get(pair)
         bundle.indices??=[bundle.index]
@@ -429,7 +454,7 @@ export function scene(model,scope,text,options={}) {
     edges.push(info)
   })
   const toggles=new Set([...frames,...nodes].filter(canExpand).map(n=>n.id))
-  const result={nodes,edges,frames,points,local,parents,byId,scope,data,inset,expandable,toggles,layoutKey,portKey,layout,direction:flow}
+  const result={nodes,edges,workflow,frames,points,local,parents,byId,scope,data,inset,expandable,toggles,layoutKey,portKey,layout,direction:flow}
   Object.assign(result,preferSides(result))
   // A second placement pass uses visible port counts. Reuse the projected
   // edges and views and leave the saved coordinates untouched.

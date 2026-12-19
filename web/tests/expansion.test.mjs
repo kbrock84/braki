@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { compiler, expression, position, replace, samples } from '../src/diagram/model.js'
-import { annotate, connectionTarget, scene, setExpansion, saveLayout, studio } from '../src/diagram/studio.js'
+import { annotate, connectionTarget, dropPoint, scene, setBend, setExpansion, saveLayout, studio } from '../src/diagram/studio.js'
 import { artworkFile, linkedPreview, miniWindow, block, size, tabPosition, wires } from '../src/canvas/drawing.js'
 import { crossings, lanes, slots } from '../src/canvas/routing.js'
 import { themes } from '../src/canvas/art/themes.js'
@@ -340,4 +340,42 @@ test('blocked curves, straight lines and pinned elbows detour on the canvas and 
   const plan=lanes(g,g.points)
   const pinned=plan(g.edges[0],225,41,730,1,1,0,0,-1)
   assert.ok(pinned.pairs.some(([,y])=>y<0))
+})
+
+test('parallel workflow steps use the middle of a frame and fold by outcome',()=>{
+  const ids=['lint','types','unit','smoke']
+  const src=[
+    'diagram[Checks](down)',
+    'build = run("Build", "echo build")',
+    'checks = group[Checks] {',
+    ...ids.map(id=>`  ${id} = run("${id}", "echo ${id}")`),
+    '}',
+    'finish = run("Finish", "echo finish")',
+    ...ids.map(id=>`{build:ok} > {${id}} > {finish}`),
+  ].join('\n')+'\n'
+  const model=parse(src)
+  const closed=scene(model,null,src,{trace:{edges:['build>smoke'],color:'#00eebb'}})
+  assert.deepEqual(closed.edges.map(e=>e.indices.length),[4,4])
+  assert.ok(closed.edges[0].hit)
+  assert.match(wires(closed,closed.points,'Down'),/ok ×4/i)
+  const docked=annotate(src,d=>{d.wires['build>unit']={start:['left',.5]}})
+  assert.equal(scene(model,null,docked).edges.length,3)
+  const moved=annotate(src,d=>setBend(d,closed.portKey,'build>unit',[[0,0],[0,40]]))
+  assert.equal(scene(model,null,moved).edges.length,3)
+  const split=src.replace('build:ok','build:failed')
+  const different=scene(parse(split),null,split)
+  assert.equal(different.edges.length,3)
+
+  const g=scene(model,null,src,{open:new Set(['checks'])})
+  const paths=new Map(),frame=g.points.checks
+  wires(g,g.points,g.direction,paths)
+  assert.equal(paths.size,8)
+  for(const {start,end,pairs} of paths.values()){
+    assert.equal(start[3],1)
+    assert.equal(end[3],-1)
+    assert.ok(pairs.every(([x])=>x>frame.x&&x<frame.x+frame.w))
+  }
+  const drop={x:frame.x+frame.w/2,y:frame.y+51}
+  assert.equal(connectionTarget(g,drop,1),undefined)
+  assert.deepEqual(dropPoint(g,drop),{group:'checks',x:frame.w/2-g.inset.x,y:51-frame.insetY})
 })

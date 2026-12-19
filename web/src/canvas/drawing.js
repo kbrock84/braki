@@ -224,7 +224,11 @@ export function wire(edge,points,graph,direction,routing){
       path=`M${x} ${y}L${ax} ${ay}`+(i?`V${cy}H${bx}`:`H${cx}V${by}`)+`L${bx} ${by}L${u} ${v}`
     }
   }
-  const label = edge.indices?.length>1?edge.indices.length+(graph.data?.architecture?' links':' imports'):trim([edge.outcome,edge.label].filter(Boolean).join(' · '),22)
+  const count=edge.indices?.length
+  const caption=trim([edge.outcome,edge.label].filter(Boolean).join(' · '),22)
+  const label=count>1
+    ? graph.data?.architecture?count+' links':graph.data?.map?count+' imports':(caption?caption+' ':'')+'×'+count
+    : caption
   let width = Math.max(label.length*7+20,42)
   const labelBox=label&&{cx,cy,width}
   if(routing?.paths&&edge.key&&!graph.columns?.length){
@@ -232,7 +236,7 @@ export function wire(edge,points,graph,direction,routing){
   }
   function paint(){
     if(labelBox)({cx,cy,width}=labelBox)
-    const tag = /^(yes|ok|true)$/i.test(label) ? 'yes' : /^(no|failed|false)$/i.test(label) ? 'no' : 'label'
+    const tag = /^(yes|ok|true)$/i.test(caption) ? 'yes' : /^(no|failed|false)$/i.test(caption) ? 'no' : 'label'
     const subdued=labelBox?.detail||graph.data?.architecture&&graph.frames?.length&&!edge.hit
     const tagText = label ? `<g ${subdued?'class="detail" ':''}transform="translate(${cx} ${cy})">
       <rect x="${-width/2}" y="-12" width="${width}" height="24" rx="7" fill="var(--${tag})" stroke="var(--${tag}Line)"/>
@@ -272,7 +276,8 @@ export function wires(graph,points,direction,paths=new Map()) {
   // Honor explicit bends first and give short links the direct path.
   // Later wires can then take longer, less contested corridors.
   const length=e=>{
-    if(e.bend)return -1
+    if(e.bend)return -2
+    if(graph.parallel?.has(e))return -1
     const a=points[e.a],b=points[e.b]
     return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)
   }
