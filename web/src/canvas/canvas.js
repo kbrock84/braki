@@ -2,8 +2,8 @@ import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.
 import { $, $$, esc, toast, button, icon } from '../ui/ui.js'
 import { pixels } from './art/art.js'
 import { named, revealOffset } from '../diagram/model.js'
-import { slots, lanes, crossings } from './routing.js'
-import { nearestSegment, slide, turns, usable } from './bends.js'
+import { slots, lanes, crossings, frameObstacles } from './routing.js'
+import { nearestSegment, turns } from './bends.js'
 import { scene, extent, connectionTarget, nearestAnchor, studio } from '../diagram/studio.js'
 import { impact } from '../features/review/codebase.js'
 import { taskColor } from './art/color.js'
@@ -187,7 +187,7 @@ export function canvas(actions) {
       </button>`
     }
     $('#frames').innerHTML=graph.frames.map(n=>`<div class="frame" data-id="${esc(n.id)}" style="${style(n)}">
-      <div class="frameHeader">${toggle(n,true)}
+      <div class="frameHeader" style="--title-width:${frameObstacles(n,points[n.id])[0].w}px">${toggle(n,true)}
         <button class="grip" title="Drag to move · Double-click to open"><span>${esc(n.text)}</span> <small>${n.count}</small></button>
         ${n.file?`<small>Linked</small>`:`<button data-inside="${esc(n.id)}" title="Add inside ${esc(n.text)}">${icon('plus',15)}</button>`}
         <button data-open="${esc(n.id)}" title="Open sub-diagram">${icon('open',15)}</button>
@@ -288,9 +288,9 @@ export function canvas(actions) {
     }
     if(!b.el)return
     const snap=v=>Math.round(v/scale)
-    const pairs=slide(b.pairs,b.segment,snap(dx),snap(dy),points[edge.a],points[edge.b])
+    const proposal=b.plan.drag(b,snap(dx),snap(dy))
+    const pairs=proposal||b.result||b.pairs
     b.changed=pairs!==b.pairs
-    b.valid=usable(pairs,start,end)&&!b.plan.blocked(edge,pairs,true)
     b.result=pairs
     const routing={slots:new Map([[edge,offsets]]),manual:pairs,
       jumps:document.documentElement.dataset.jumps!=='off'?crossings():null}
@@ -298,7 +298,6 @@ export function canvas(actions) {
     old.insertAdjacentHTML('afterend',wire(edge,points,graph,direction,routing))
     b.el=old.nextElementSibling
     b.el.classList.add('selected')
-    b.el.classList.toggle('blocked',!b.valid)
     old.remove()
   }
   function restoreLine(g){
@@ -319,6 +318,7 @@ export function canvas(actions) {
     const edge=e.target.closest('[data-edge]')?.dataset.edge
     const linking=e.target.closest('.port') || tool==='link'
     const pan=space || tool==='hand' || e.button===1
+    if(linking&&!pan&&graph.workflow&&el?.classList.contains('frame'))return toast('Choose a step inside the group.')
     touches.set(e.pointerId,start)
     board.setPointerCapture(e.pointerId)
     if (touches.size===2) {
@@ -455,7 +455,6 @@ export function canvas(actions) {
       restoreLine(g)
       const b=g.bend
       if(!b.changed)return
-      if(!b.valid)return toast('Keep the line clear of blocks and their ports.')
       autoFit=false
       return actions.moveLine(b.edge,b.result)
     }

@@ -3,6 +3,7 @@
 import { readFile } from 'node:fs/promises'
 import { compiler } from '../src/diagram/model.js'
 import { annotate, scene, studio } from '../src/diagram/studio.js'
+import { frameObstacles } from '../src/canvas/routing.js'
 import { size, wires } from '../src/canvas/drawing.js'
 import { fileView, fileNode, fileSize } from '../src/canvas/file-map.js'
 import { buildMap, impact } from '../src/features/review/codebase.js'
@@ -91,7 +92,7 @@ export function metrics({g,paths,layout,render}){
   const runs=[],labels=[]
   let same=0,near=0,cross=0,blocked=0,covered=0,bends=0,pixels=0,ports=0
   const boxes=[...g.nodes.map(n=>({id:n.id,...g.points[n.id]})),
-    ...g.frames.map(n=>({id:n.id,...g.points[n.id],h:32}))]
+    ...g.frames.flatMap(n=>frameObstacles(n,g.points[n.id]).map(box=>({id:n.id,...box})))]
   const hits=(s,r)=>s.flat?s.at>r.y&&s.at<r.y+r.h&&s.hi>r.x&&s.lo<r.x+r.w:
     s.at>r.x&&s.at<r.x+r.w&&s.hi>r.y&&s.lo<r.y+r.h
   const docks=new Map()

@@ -341,3 +341,35 @@ test('blocked curves, straight lines and pinned elbows detour on the canvas and 
   const pinned=plan(g.edges[0],225,41,730,1,1,0,0,-1)
   assert.ok(pinned.pairs.some(([,y])=>y<0))
 })
+
+test('parallel workflow steps use the middle of a frame and fold by outcome',()=>{
+  const ids=['lint','types','unit','smoke']
+  const src=[
+    'diagram[Checks](down)',
+    'build = run("Build", "echo build")',
+    'checks = group[Checks] {',
+    ...ids.map(id=>`  ${id} = run("${id}", "echo ${id}")`),
+    '}',
+    'finish = run("Finish", "echo finish")',
+    ...ids.map(id=>`{build:ok} > {${id}} > {finish}`),
+  ].join('\n')+'\n'
+  const model=parse(src)
+  const closed=scene(model,null,src,{trace:{edges:['build>smoke'],color:'#00eebb'}})
+  assert.deepEqual(closed.edges.map(e=>e.indices.length),[4,4])
+  assert.ok(closed.edges[0].hit)
+  assert.match(wires(closed,closed.points,'Down'),/ok ×4/i)
+  const split=src.replace('build:ok','build:failed')
+  const different=scene(parse(split),null,split)
+  assert.equal(different.edges.length,3)
+
+  const g=scene(model,null,src,{open:new Set(['checks'])})
+  const paths=new Map(),frame=g.points.checks
+  wires(g,g.points,g.direction,paths)
+  assert.equal(paths.size,8)
+  for(const {start,end,pairs} of paths.values()){
+    assert.equal(start[3],1)
+    assert.equal(end[3],-1)
+    assert.ok(pairs.every(([x])=>x>frame.x&&x<frame.x+frame.w))
+  }
+  assert.equal(connectionTarget(g,{x:frame.x+frame.w/2,y:frame.y+51},1),undefined)
+})

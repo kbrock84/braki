@@ -328,7 +328,7 @@ function selectEdge(index,individual=false) {
   }
   if(shown?.indices&&!individual){
     edge=null
-    if(board.graph.data.architecture)connections(board.graph,model,shown.indices,i=>selectEdge(i,true))
+    if(board.graph.data.architecture||!board.graph.data.map)connections(board.graph,model,shown.indices,i=>selectEdge(i,true))
     else bundle(board.graph,model,shown.indices)
     return pathControl()
   }
@@ -709,6 +709,7 @@ function redock(index,end,target,at){
   const from=end==='start'?target:e.from,to=end==='end'?target:e.to
   const key=edgeKeys(model)[index],next=from+'>'+to
   const rewire=from!==e.from||to!==e.to
+  if(rewire&&model.hasSteps&&byId(model,target)?.kind==='group')return toast('Expand the group and choose a step inside it.')
   if(rewire&&(!e.source.simple||!named(byId(model,target))||from===to))return toast('Choose another named block on a simple connection.')
   if(rewire&&model.edges.some((other,i)=>i!==index&&((other.from===from&&other.to===to)||(other.from===e.from&&other.to===e.to))))
     return toast('Edit parallel connections in Code.')
