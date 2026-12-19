@@ -16,15 +16,7 @@
   <header></header>
   <main>
     <aside id="sidebar"></aside>
-    <section id="code" hidden>
-      <div class="sectionHead"><h2 id="filename"></h2>
-        <button hidden data-action="nameSystems" title="Replace sys1, sys2 and other numbered IDs with names from block labels">Name blocks</button>
-        <button data-action="preview" title="Preview Braki SVG">Preview</button>
-        <button data-action="copy" data-icon="copy" title="Copy code" class="icon"></button>
-      </div>
-      <div id="editor"><pre id="lines" aria-hidden="true"></pre><div id="syntax"><pre aria-hidden="true" id="highlight"></pre><textarea id="source" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off" aria-label="Braki source"></textarea></div></div>
-      <div id="issues"></div>
-    </section>
+    <section id="code" aria-label="Diagram code" hidden></section>
     <section id="board" aria-label="Workflow canvas" tabindex="0">
       <div id="grid" aria-hidden="true"></div>
       <div id="world">

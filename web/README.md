@@ -35,18 +35,29 @@ of that behavior. Keep one editor, one save path and one undo history.
 | `src/storage/` | Browser drafts, CLI requests, save conflicts and line endings |
 | `tests/`, `bench/` | Behavioral tests and repeatable layout measurements |
 
-## Migration order
+## How an edit travels
 
-1. Build with Vite. Move modules by responsibility in a separate change.
-2. Extract typed editing operations. Keep source text authoritative so
-   canvas and keyboard edits share undo, redo and save behavior.
-3. Move one surface at a time into Svelte 5, starting with navigation,
-   the block picker and source editing. Use typed props and callbacks.
-   Pass only the data the control displays. Keep transient state such as
-   a search query in that control.
-4. Migrate the inspector and dialogs, then remove the remaining global
-   click dispatcher. Keep layout, routing and file operations independent
-   of Svelte. Measure large diagrams before moving work off the UI thread.
+The header, workspace, block picker and source pane use Svelte 5. Their
+`mount*.svelte.ts` files connect typed props and callbacks to the existing
+editor. Keep transient state such as a search query in the control.
+
+For example, choosing a block calls `addBlock` with the intended placement.
+The editor validates the proposed source through WebAssembly before applying
+it. Typing also changes the source but allows incomplete syntax. Both paths
+use [the same history](src/diagram/history.ts) and save logic. The editor
+passes the new compiler result to the canvas and updates the relevant UI
+state. Components never save a second copy of the document.
+
+## Next slices
+
+1. Move the inspector into typed forms. Keep validation and pending disk
+   changes together so applying an old form cannot overwrite an agent edit.
+2. Move the remaining menus and dialogs by task. Replace each delegated
+   action with a direct callback and remove the global click dispatcher
+   when its last caller moves.
+3. Consolidate the component mounts into one shell. Keep layout, routing
+   and file operations independent of Svelte. Measure large diagrams before
+   moving work off the UI thread.
 
 ## Reviewing a slice
 
