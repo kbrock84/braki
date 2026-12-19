@@ -49,7 +49,8 @@ Braki is one small program. The language and library may change during the beta.
 Once the beta is published, install the prebuilt CLI from npm:
 
 ```sh
-npm install -g braki@beta
+npm install -g "@braki/cli@beta"
+braki --version
 ```
 
 Or install the published crate with Cargo:

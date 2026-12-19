@@ -90,7 +90,7 @@ jobs:
       # Packed here, because uploading loose files loses the executable bit.
       - run: |
           mkdir tarballs
-          for package in npm/dist/@braki/* npm/dist/braki; do
+          for package in npm/dist/@braki/*; do
             npm pack "./$package" --pack-destination tarballs
           done
       - name: Install the packages and run them
@@ -99,7 +99,7 @@ jobs:
           tarballs="$GITHUB_WORKSPACE/tarballs"
           cd "$(mktemp -d)"
           npm init -y > /dev/null
-          npm install "$tarballs/braki-linux-x64-$version.tgz" "$tarballs/braki-$version.tgz"
+          npm install "$tarballs/braki-linux-x64-$version.tgz" "$tarballs/braki-cli-$version.tgz"
           test "$(./node_modules/.bin/braki --version)" = "braki $version"
           echo '[a] > [b]' | ./node_modules/.bin/braki - -o - | grep '<svg' > /dev/null
       - uses: actions/upload-artifact@v4
@@ -129,7 +129,7 @@ jobs:
         with:
           name: npm
           path: tarballs
-      # The platform packages go first, so that braki never points at one that doesn't exist.
+      # Publish @braki/cli last so every platform it depends on is available.
       # Anything an earlier attempt already published is skipped.
       - name: Publish to npm with OIDC
         run: |
@@ -138,17 +138,13 @@ jobs:
             *-*) tag=${version#*-}; tag=${tag%%.*} ;;
             *) tag=latest ;;
           esac
-          publish() {
-            if [ "$(npm view "$1@$version" version 2> /dev/null)" = "$version" ]; then
-              echo "$1 $version is already there"
+          for package in win32-x64 win32-arm64 darwin-x64 darwin-arm64 linux-x64 linux-arm64 cli; do
+            if [ "$(npm view "@braki/$package@$version" version 2> /dev/null)" = "$version" ]; then
+              echo "@braki/$package $version is already there"
             else
-              npm publish "./tarballs/$2-$version.tgz" --access public --tag "$tag" --provenance
+              npm publish "./tarballs/braki-$package-$version.tgz" --access public --tag "$tag" --provenance
             fi
-          }
-          for platform in win32-x64 win32-arm64 darwin-x64 darwin-arm64 linux-x64 linux-arm64; do
-            publish "@braki/$platform" "braki-$platform"
           done
-          publish braki braki
       # The package job has built this already, so no dependency's code runs beside the token.
       - name: Publish to crates.io
         run: |

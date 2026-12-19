@@ -1,5 +1,5 @@
 // Lays out the npm packages in npm/dist: one per platform holding its binary,
-// and `braki` itself, which depends on all of them.
+// and the `@braki/cli` launcher, which installs the `braki` command.
 //
 //   node npm/build.mjs             just this machine, from target/release
 //   node npm/build.mjs <folder>    every platform, from <folder>/<rust target>/
@@ -88,7 +88,7 @@ for (const platform of names) {
   // Uploading build artifacts loses the executable bit.
   chmodSync(join(folder, binary), 0o755);
 }
-const main = writePackage('braki', [[join(root, 'npm', 'braki.js'), 'braki.js'], license], {
+const main = writePackage(`${SCOPE}/cli`, [[join(root, 'npm', 'braki.js'), 'braki.js'], license], {
   bin: { braki: 'braki.js' },
   files: ['braki.js'],
   engines: { node: '>=18' },

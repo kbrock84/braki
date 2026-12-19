@@ -88,12 +88,12 @@ For local checks, follow the [frontend setup and structure plan](web/README.md).
 
 In GitHub, configure the `release` environment with a required reviewer and a **tag** rule for `v*`. Its only release secret is `CARGO_REGISTRY_TOKEN`. The Rust crate includes the `braki` binary and library. The npm job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub OIDC. Prereleases like `0.1.0-beta.1` use npm's `beta` tag and stable releases use `latest`.
 
-On npm each platform is its own small package, such as `@braki/linux-x64`, with the licenses of everything built into it. `braki` pulls in the one that fits. If publishing stops halfway, run the failed job again: it skips what's already out. A published version can never be replaced, so a fix needs a new one.
+On npm each platform is its own small package, such as `@braki/linux-x64`, with the licenses of everything built into it. `@braki/cli` installs the `braki` command and pulls in the package for the current machine. If publishing stops halfway, rerun the failed job to skip versions already published. A published version can never be replaced, so a fix needs a new one.
 
 ### First npm release
 
 1. With npm 11.15+ and two-factor authentication enabled, download the rehearsal's seven tarballs with `gh run download RUN_ID -n npm -D tarballs`. Check the commit and version. A local `node npm/build.mjs` build only includes the host platform.
-2. For each tarball, run `npm stage publish ./tarballs/FILE.tgz --access public --tag beta`. For new names, [staging](https://docs.npmjs.com/staged-publishing/) creates public placeholders. Review and approve the six platform packages on npm before approving `braki`. Tag that same commit for the crates.io release.
+2. For each tarball, run `npm stage publish ./tarballs/FILE.tgz --access public --tag beta`. For new names, [staging](https://docs.npmjs.com/staged-publishing/) creates public placeholders. Review and approve the six platform packages on npm before approving `@braki/cli`. Tag that same commit for the crates.io release.
 3. Before the next npm release, configure each of the seven packages with `npm trust github PACKAGE --repo kbrock84/braki --file release.yml --env release --allow-publish`. Schedule this within two days of the first OIDC publish, when npm binds the configuration to the repository.
 
 To try the packages locally, run `cargo build --release`, then `node npm/build.mjs`.
