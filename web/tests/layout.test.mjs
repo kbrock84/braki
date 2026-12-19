@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cases, draw, metrics } from '../bench/layout.mjs'
 import { saveLayout, annotate, setBend, setExpansion } from '../src/diagram/studio.js'
+import { editableDocks, setLayoutOptions } from '../src/diagram/layout.js'
 import { lanes } from '../src/canvas/routing.js'
 import { slide } from '../src/canvas/bends.js'
 
@@ -143,4 +144,36 @@ test('a graph edit retains a manual route across Overview and All links',()=>{
   const reopened=draw(changed)
   assert.deepEqual(reopened.paths.get(edge.index).pairs,detour)
   assert.deepEqual(reopened.g.data.diff,g.data.diff)
+})
+
+test('switching layout and direction restores manual edits independently',()=>{
+  const src='diagram[Flow](right)\na = [A]\nb = [B]\n{a} > {b}\n// @position a -150 90\n'
+  const choose=(text,method,direction)=>annotate(text,d=>setLayoutOptions(d,null,{method,direction}))
+  const original=annotate(src,d=>{d.wires['a>b']={start:['left',.2],color:'#0044dd'}})
+  const down=choose(original,'auto','Down')
+  const {g,model}=draw(down)
+  assert.ok(g.points.b.y>g.points.a.y)
+  assert.equal(g.edges[0].look.start,undefined)
+  assert.equal(g.edges[0].look.color,'#0044dd')
+  const moved=saveLayout(down,model.nodes,g,{...g.local,a:{x:180,y:0}})
+  const pinned=annotate(moved,d=>{editableDocks(d,g.portKey)['a>b']={end:['top',.8]}})
+  const base=choose(pinned,'auto','source')
+  assert.deepEqual(draw(base).g.local.a,{x:-150,y:90})
+  assert.deepEqual(draw(base).g.edges[0].look.start,['left',.2])
+  const again=draw(choose(base,'auto','Down')).g
+  assert.equal(again.local.a.x,180)
+  assert.deepEqual(again.edges[0].look.end,['top',.8])
+})
+
+test('long chains can wrap, follow dependencies or retain source order in a grid',()=>{
+  const ids=['f','e','d','c','b','a']
+  const src=['diagram[Chain](right)',...ids.map(id=>id+' = ['+id+']'),
+    '{a} > {b} > {c} > {d} > {e} > {f}'].join('\n')+'\n'
+  const layout=method=>draw(annotate(src,d=>setLayoutOptions(d,null,{method,direction:'source'}))).g
+  const cols=g=>new Set(Object.values(g.local).map(p=>p.x)).size
+  assert.equal(cols(layout('layered')),6)
+  assert.ok(cols(layout('compact'))<6)
+  const {local}=layout('grid')
+  assert.ok(local.f.x<local.a.x)
+  assert.ok(local.f.y<local.e.y)
 })

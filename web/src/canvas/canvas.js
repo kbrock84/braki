@@ -158,9 +158,9 @@ export function canvas(actions) {
     fileView(graph,model,{...mapView,trace})
     board.classList.toggle('mapping',!!data.map)
     board.classList.toggle('reading',!!graph.columns?.length)
-    $('[data-action=arrange]').hidden=!!graph.columns?.length
+    $('#layout').hidden=!!graph.columns?.length
     points=graph.points
-    direction=model.direction
+    direction=graph.direction
     const style=n=>{
       const p=points[n.id]
       return 'left:'+p.x+'px;top:'+p.y+'px;width:'+p.w+'px;height:'+p.h+'px;--tone:'+taskColor(n,data)
@@ -253,6 +253,7 @@ export function canvas(actions) {
     return target
   }
   board.onwheel=e=>{
+    if(e.target.closest('[popover]'))return
     e.preventDefault()
     zoom(scale*Math.exp(-e.deltaY*0.0016),screen(e))
   }

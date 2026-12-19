@@ -1,3 +1,4 @@
+import { layoutOptions, layoutView } from './layout.js'
 import { arrange } from '../canvas/arrange.js'
 import { view, position, positions, W, H } from './model.js'
 import { anchor, sides, portSpace, preferSides } from '../canvas/routing.js'
@@ -21,6 +22,7 @@ export function studio(text) {
   const strings=a=>Array.isArray(a)?a.filter(v=>typeof v==='string'):[]
   if(data.architecture&&(!data.architecture.nodes||typeof data.architecture.nodes!=='object'||Array.isArray(data.architecture.nodes)))
     delete data.architecture
+  if(!record(data.layoutOptions))delete data.layoutOptions
   if(!record(data.layouts))delete data.layouts
   if(record(data.nested)){
     for(const [key,value] of Object.entries(data.nested))data.nested[key]=strings(value)
@@ -81,7 +83,10 @@ export function removeHints(text,model,deleted,ids=[]) {
     if(architecture?.links)architecture.links=Object.fromEntries(Object.entries(architecture.links)
       .filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
     data.open=data.open.filter(id=>!ids.includes(id))
-    for(const id of ids)delete data.nested?.[JSON.stringify([id])]
+    for(const id of ids){
+      delete data.nested?.[JSON.stringify([id])]
+      delete data.layoutOptions?.[JSON.stringify([id])]
+    }
     for(const [key,list] of Object.entries(data.nested||{}))data.nested[key]=list.filter(id=>!ids.includes(id))
     for(const settings of [data.docks,data.bends])for(const [view,entries] of Object.entries(settings||{})){
       settings[view]=Object.fromEntries(Object.entries(entries).filter(([k])=>keys.has(k)).map(([k,v])=>[keys.get(k),v]))
@@ -290,13 +295,14 @@ export function scene(model,scope,text,options={}) {
     views.set(id,inner)
     for(const n of inner.nodes)if(nested.has(n.id)&&canExpand(n))opened.add(n.id)
   }
-  const portKey=JSON.stringify([scope,...[...opened].sort()])
-  const docks=data.docks?.[portKey]
-  const layoutKey=opened.size?portKey:null
+  const layout=layoutOptions(data,scope)
+  const flow=layout.direction==='source'?model.direction:layout.direction
+  const {portKey,layoutKey,separate}=layoutView(scope,opened,layout)
+  const docks=data.docks?.[portKey]??(separate?{}:undefined)
   const saved=layoutKey&&data.layouts?.[layoutKey]
   const custom=!options.hints&&record(saved)
   const hints=options.hints||(custom?Object.fromEntries(Object.entries(saved)
-    .filter(([,p])=>Number.isSafeInteger(p?.x)&&Number.isSafeInteger(p?.y))):positions(text))
+    .filter(([,p])=>Number.isSafeInteger(p?.x)&&Number.isSafeInteger(p?.y))):separate?{}:positions(text))
   // Leave space to route across the top and outside a package's files.
   const inset=data.map?{x:52,y:92}:{x:22,y:50}
   const local=Object.create(null),points=Object.create(null),parents=new Map(),frames=[],nodes=[]
@@ -344,9 +350,10 @@ export function scene(model,scope,text,options={}) {
     // Stack the internals of a system vertically so opening several adjacent
     // systems does not multiply the width of the overview by their depth.
     const compact=group!==scope&&!!data.architecture
-    const direction=compact&&['Left','Right'].includes(model.direction)?'Down':model.direction
+    const direction=compact&&['Left','Right'].includes(flow)?'Down':flow
     const initial=arrange(graph,sizes,direction,{
-      isMap:!!data.map,architecture:!!data.architecture,compact,expanded:opened.size>0
+      isMap:!!data.map,architecture:!!data.architecture,compact,expanded:opened.size>0,
+      method:group===scope?layout.method:'auto'
     })
     // Within an expanded frame, reserve empty space left by an intentional drag.
     if(group!==scope&&graph.nodes.length){
@@ -422,12 +429,12 @@ export function scene(model,scope,text,options={}) {
     edges.push(info)
   })
   const toggles=new Set([...frames,...nodes].filter(canExpand).map(n=>n.id))
-  const result={nodes,edges,frames,points,local,parents,byId,scope,data,inset,expandable,toggles,layoutKey,portKey}
+  const result={nodes,edges,frames,points,local,parents,byId,scope,data,inset,expandable,toggles,layoutKey,portKey,layout,direction:flow}
   Object.assign(result,preferSides(result))
   // A second placement pass uses visible port counts. Reuse the projected
   // edges and views and leave the saved coordinates untouched.
   if(!data.map||options.allLinks){
-    room=portSpace(result,model.direction)
+    room=portSpace(result,flow)
     if(room.size){
       nodes.length=frames.length=0
       place(collect(scope),{x:0,y:0})

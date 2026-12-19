@@ -4,6 +4,7 @@ import { add, append, byId, compiler, connection, ident, label, named, position,
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
+import { mountLayout } from './features/layout/mountLayout.svelte.ts'
 import { mountHeader } from './features/header/mountHeader.svelte.ts'
 import { mountSidebar } from './features/workspace/mountSidebar.svelte.ts'
 import { blockTypes, roleFor } from './features/blocks/catalog.ts'
@@ -15,6 +16,7 @@ import { themes, themeName, isShape, isDark } from './canvas/art/themes.js'
 import { restyle, isColor, taskColor } from './canvas/art/color.js'
 
 import { size } from './canvas/drawing.js'
+import { editableDocks, setLayoutOptions } from './diagram/layout.js'
 import { studio, setBend, setExpansion, saveLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './diagram/studio.js'
 import { importMap, findNode, guide, relations, bundle } from './features/review/review.js'
 import { mountCode } from './features/code/mountCode.svelte.ts'
@@ -25,6 +27,10 @@ import { codebaseDialog, evidence, summary, connections } from './features/archi
 import { impactCount } from './features/review/codebase.js'
 
 decorate()
+const layoutControl = mountLayout($('#layout'), choice => {
+  if (!file || !model.valid) return
+  editStudio(data => setLayoutOptions(data, scope, choice), true)
+})
 const header = mountHeader($('header'), runAction, style)
 const dialog=$('#modal'), sidebar=$('#sidebar'), inspector=$('#inspector')
 const { state: codeState, pane: codePane } = mountCode($('#code'), {
@@ -712,7 +718,7 @@ function redock(index,end,target,at){
       if(rewire)remap(d,key,next)
       else setBend(d,board.graph.portKey,key,null)
       const k=rewire?next:key
-      const docks=d.docks?.[board.graph.portKey]||d.wires
+      const docks=editableDocks(d,board.graph.portKey)||d.wires
       docks[k]={...docks[k],[end]:at}
     })
   }))selectEdge(index)
@@ -729,6 +735,7 @@ function mapMode(all){
 }
 function context(){
   const g=board.graph,active=traceOf(g.data)
+  Object.assign(layoutControl,g.layout)
   const count=[...g.impact.affected.values()].filter(info=>!info.depth).length
   const potential=g.impact.affected.size-count
   const filter=count&&!scope?button('filterChanges','layers',g.focused?'Full map':'Impact only','bar'):''
@@ -889,7 +896,7 @@ window.addEventListener('click',e=>{
 })
 dialog.addEventListener('click',e=>{if (e.target===dialog && !dialog.matches(':hover')) dialog.close()})
 window.addEventListener('keydown',e=>{
-  if (!file || dialog.open || document.querySelector('#appearance:popover-open')) return
+  if (!file || dialog.open || document.querySelector('[popover]:popover-open')) return
   const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey
   if (key==='escape') {
     if(board.cancelLine())return
