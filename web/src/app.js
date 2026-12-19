@@ -57,16 +57,10 @@ const sourceMap=f=>Object.fromEntries((f.disk?disk:browser.files).map(d=>[d.name
 const inspect=text=>compile(file.name,text,{...sourceMap(file),[file.name]:text},isDark())
 function remember(key,value) {try {localStorage.setItem(key,value)} catch {}}
 function recall(key) {try {return localStorage.getItem(key)} catch {}}
-const systemMode=matchMedia('(prefers-color-scheme:dark)')
-// Earlier versions remembered a second preference for the technical themes.
-let preference=recall('theme')||recall('technical-mode')
 function theme(dark,save=true) {
   document.documentElement.dataset.theme=dark?'dark':'light'
   header.dark = dark
-  if (save) {
-    preference=document.documentElement.dataset.theme
-    remember('theme',preference)
-  }
+  if (save) remember('theme',document.documentElement.dataset.theme)
   // The live canvas uses CSS colors. Only the standalone Braki SVG needs
   // recompiling, so a mode change leaves selection, edits and zoom intact.
   if (file && model) {
@@ -83,8 +77,9 @@ document.documentElement.dataset.studioMode = savedDensity ?? (themeName() === '
 if (savedDensity == null) remember('studioMode', document.documentElement.dataset.studioMode)
 document.documentElement.dataset.jumps=recall('jumps')==='off'?'off':'on'
 document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
-theme(preference?preference==='dark':systemMode.matches,false)
-systemMode.addEventListener('change',event=>{if (!preference) theme(event.matches,false)})
+// Earlier versions remembered a second preference for the technical themes.
+const savedMode = recall('theme') || recall('technical-mode')
+theme(savedMode !== 'light', false)
 function canvasPreference(key, value) {
   document.documentElement.dataset[key] = value
   remember(key, value)
