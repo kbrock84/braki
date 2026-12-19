@@ -4,7 +4,7 @@ import { colorOf, taskColor, typeColor } from './color.js'
 import { glass, clips } from './glass.js'
 
 export const themes = {
-  studio:['Studio',['#f6f8fc','#415ddc'],['#10141e','#87a4ff']],
+  studio:['Cobalt',['#f6f8fc','#415ddc'],['#10141e','#87a4ff']],
   modern:['Modern',['#f8f9fc','#6052df'],['#131520','#9888ff']],
   blueprint:['Blueprint',['#edf5ff','#1459aa'],['#143a73','#9cdeff']],
   terminal:['Terminal',['#eff7ed','#086337'],['#040d09','#5ef394']],
@@ -12,6 +12,7 @@ export const themes = {
   glass:['Neon glass',['#edf5f7','#00696f'],['#080911','#78fff6']],
   pixel:['Pixel art',['#f8f8f3','#d34e19'],['#191a1e','#ff8450']]
 }
+export const studioMode = () => globalThis.document?.documentElement.dataset.studioMode === 'on'
 export const isDark = () => globalThis.document?.documentElement.dataset.theme==='dark'
 export const themeName = () => globalThis.document?.documentElement.dataset.style || 'modern'
 export const technical = () => ['blueprint','terminal','neon','glass'].includes(themeName())
@@ -48,14 +49,19 @@ export function layers(body,content,box){
   return `<g transform="scale(${box.w/w} ${box.h/h})">${body}</g>
     <g transform="translate(${(box.w-w)/2} ${(box.h-h)/2})">${content}</g>`
 }
-export function technicalCard(n,art,box) {
-  const ink=taskColor(n),style=themeName()
+export function technicalFrame(ink) {
+  const style=themeName()
   const neon=style==='neon'||style==='glass', terminal=style==='terminal'
   const border=neon?'M17 1H209Q224 1 224 16V65Q224 80 209 80H17Q2 80 2 65V16Q2 1 17 1Z':
     terminal?'M1 1H224V80H1Z':'M1 1H211L225 15V81H1Z'
   const corners=style==='blueprint'?tube('M-2 9V-2H9M215 83h12V72M206 1v17h19',ink,1.5):''
   const outline=style==='glass'?glass(border,ink,4.8,true)+clips():tube(border,ink,neon?1.5:1.2)
-  return layers(`<path d="${border}" fill="var(--card)"/>${outline}${corners}`,`
+  return `<path d="${border}" fill="var(--card)"/>${outline}${corners}`
+}
+export function technicalCard(n,art,box) {
+  const ink=taskColor(n),style=themeName()
+  const neon=style==='neon'||style==='glass', terminal=style==='terminal'
+  return layers(technicalFrame(ink),`
     <g transform="translate(10 17)">${art}</g>
     <text x="64" y="37" fill="var(--ink)" font-family="${neon?'Segoe UI, sans-serif':'Consolas, monospace'}" font-weight="600" font-size="${n.text.length>15?14:16}">${truncate(n.text,18)}</text>
     <text x="64" y="58" font-size="13" font-family="Consolas, monospace" fill="${colorOf(n)?'var(--sub)':ink}">${terminal?'&gt; ':''}${truncate(subtitle(n),17)}${terminal?' _':''}</text>`,box)
@@ -67,7 +73,7 @@ export const shapes = {
   hexagon:'Hexagon',octagon:'Octagon',triangle:'Triangle',window:'Window',bubble:'Speech bubble'
 }
 export const isShape = w=>Object.hasOwn(shapes,w)
-export const shaped = n => themeName()==='studio' && ['db','queue'].includes(n.kind) || n.source.looks.some(visual(isShape)) ||
+export const shaped = n => studioMode() && ['db','queue'].includes(n.kind) || n.source.looks.some(visual(isShape)) ||
   globalThis.document?.documentElement.dataset.geometry==='flow' && !['text','note'].includes(n.kind)
 
 export function shape(n) {

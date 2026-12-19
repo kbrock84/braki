@@ -1,11 +1,14 @@
 import { mount } from 'svelte'
 import Header from './Header.svelte'
 
-type Action = 'sidebar' | 'file' | 'storage' | 'canvas' | 'code' | 'appearance'
+type Action = 'sidebar' | 'file' | 'storage' | 'canvas' | 'code'
+  | 'cards' | 'flow' | 'jumps' | 'studio' | 'light' | 'dark'
   | 'theme' | 'docs' | 'export' | 'run'
 export type HeaderAction = (action: Action, anchor: HTMLButtonElement) => void
 
-export function mountHeader(target: HTMLElement, onaction: HeaderAction) {
+export type SetStyle = (key: string, preview?: boolean) => void
+
+export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle: SetStyle) {
   const state = $state({
     title: '',
     filename: '',
@@ -18,7 +21,7 @@ export function mountHeader(target: HTMLElement, onaction: HeaderAction) {
     disk: false,
     inMemory: false,
   })
-  mount(Header, { target, props: { state, onaction } })
+  mount(Header, { target, props: { state, onaction, onstyle } })
   return state
 }
 

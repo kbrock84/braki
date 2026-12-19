@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { add, byId, compiler, expression, layout, position, positions, revealOffset, samples, view } from '../src/diagram/model.js'
 import { colorOf, colorPanel, isColor, restyle } from '../src/canvas/art/color.js'
 import { isDark, isShape, shape, shapes, themes } from '../src/canvas/art/themes.js'
-import { artworkFile } from '../src/canvas/drawing.js'
+import { artworkFile, size } from '../src/canvas/drawing.js'
 import { draft, save } from '../src/storage/storage.js'
 
 const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
@@ -100,6 +100,23 @@ test('the native SVG follows color mode without affecting the editable diagram',
   assert.deepEqual(dark.nodes,light.nodes)
   assert.deepEqual(dark.edges,light.edges)
   assert.equal(dark.runnable,light.runnable)
+})
+
+test('Studio mode compacts cards independently of the palette and keeps flowchart geometry', () => {
+  const node = parse('[Request]').nodes[0]
+  try {
+    for (const style of Object.keys(themes)) {
+      const dataset = { style, geometry: 'cards', studioMode: 'off' }
+      globalThis.document = { documentElement: { dataset } }
+      const normal = size(node)
+      dataset.studioMode = 'on'
+      assert.ok(size(node).h < normal.h, style)
+      dataset.geometry = 'flow'
+      assert.deepEqual(size(node), normal)
+    }
+  } finally {
+    delete globalThis.document
+  }
 })
 
 test('all themes export cards and flowcharts in both modes with custom colors intact', () => {
