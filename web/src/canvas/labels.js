@@ -16,7 +16,7 @@ export function placeLabels(graph,points,paths){
       segments.push({path,i,x:Math.min(x,u),y:Math.min(y,v),w:Math.abs(x-u),h:Math.abs(y-v)})
     }
   }
-  function candidates(path,width){
+  function candidates(path,width,tight=false){
     const {pairs}=path
     if(!pairs)return []
     const choices=[]
@@ -24,12 +24,16 @@ export function placeLabels(graph,points,paths){
       const [x,y]=pairs[i-1],[u,v]=pairs[i]
       const len=Math.abs(x-u)+Math.abs(y-v)
       const space=(y===v?width:24)/2
-      const min=space+12,max=len-space-16
+      // On a short segment, try a smaller margin at the elbow before
+      // falling back to the midpoint. Still leave room for arrowheads.
+      const min=space+(tight&&i>1?4:12)
+      const max=len-space-(tight&&i<pairs.length-1?4:16)
       if(min>max)continue
+      const pad=tight?2:5
       for(const ratio of [.5,0,1,.25,.75,.125,.875,.375,.625]){
         const t=(min+(max-min)*ratio)/len
         const cx=x+(u-x)*t,cy=y+(v-y)*t
-        const hit=r=>r.x<cx+width/2+5&&r.x+r.w>cx-width/2-5&&r.y<cy+17&&r.y+r.h>cy-17
+        const hit=r=>r.x<cx+width/2+pad&&r.x+r.w>cx-width/2-pad&&r.y<cy+12+pad&&r.y+r.h>cy-12-pad
         if(boxes.some(hit))continue
         if(segments.some(r=>(r.path!==path||r.i!==i)&&hit(r)))continue
         choices.push({cx,cy,width,score:Math.abs(.5-t)*50-Math.min(360,len)/10})
@@ -45,6 +49,7 @@ export function placeLabels(graph,points,paths){
   for(const {path,options} of order.sort((a,b)=>a.options.length-b.options.length)){
     const box=path.labelBox,count=path.edge.indices?.length
     let choice=options.find(fits)
+    if(!choice&&graph.data?.architecture)choice=candidates(path,box.width,true).find(fits)
     if(!choice&&count>1){
       const short='×'+count
       choice=candidates(path,short.length*8+14).find(fits)

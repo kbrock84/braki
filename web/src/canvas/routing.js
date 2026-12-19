@@ -342,7 +342,15 @@ export function lanes(graph,points){
     // Search the irregular gaps in staggered rows and pinned routes. The
     // large-map search uses just box boundaries, independent of link count.
     if(best>=obstruction||!big&&best>length+700){
-      const start=[x+i*21,y+j*21],end=[u+k*21,v+l*21]
+      // A diamond or cylinder can dock well inside its bounding box.
+      // Begin the search outside the padded obstacle, keeping the real port.
+      function exit(id,x,y,dx,dy){
+        const r=points[id]
+        if(!r)return [x+dx*21,y+dy*21]
+        if(dx)return [dx>0?r.x+r.w+20:r.x-20,y]
+        return [x,dy>0?r.y+r.h+20:r.y-20]
+      }
+      const start=exit(edge.a,x,y,i,j),end=exit(edge.b,u,v,k,l)
       const search=grid=>around(start,end,boxes,searchStep,grid)
       const path=(!big&&search(extra))||search([[],[]])
       if(path)consider(turns([[x,y],...path,[u,v]]))

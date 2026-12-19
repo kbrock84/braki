@@ -305,6 +305,11 @@ export function scene(model,scope,text,options={}) {
   const children=new Map()
   for(const node of model.nodes)if(node.group)children.set(node.group,(children.get(node.group)||0)+1)
   let room
+  // Keep a collapsed child's tab below its frame title and collapse control.
+  function frameTop(graph){
+    const tabs=graph.nodes.some(n=>canExpand(n)&&!opened.has(n.id))
+    return tabs?Math.max(80,inset.y):inset.y
+  }
   function collect(group){
     if(!views.has(group))views.set(group,view(model,group))
     const graph=views.get(group)
@@ -320,10 +325,7 @@ export function scene(model,scope,text,options={}) {
         const content=collect(n.id)
         sub.set(n.id,content)
         const bounds=extent(content.boxes)
-        // A collapsed child has a tab above its top border. Keep that
-        // area separate from this frame's title and collapse control.
-        const tabs=content.graph.nodes.some(child=>canExpand(child)&&!opened.has(child.id))
-        const insetY=tabs?Math.max(80,inset.y):inset.y
+        const insetY=frameTop(content.graph)
         sizes[n.id]={w:Math.max(245,bounds.x+bounds.w+2*inset.x),h:Math.max(128,bounds.y+bounds.h+insetY+inset.x+2),insetY}
       }else if(expanded&&n.file){
         const preview=options.embed(n)
@@ -343,12 +345,17 @@ export function scene(model,scope,text,options={}) {
     // systems does not multiply the width of the overview by their depth.
     const compact=group!==scope&&!!data.architecture
     const direction=compact&&['Left','Right'].includes(model.direction)?'Down':model.direction
-    const initial=arrange(graph,sizes,direction,!!data.map,!!data.architecture&&!opened.size,compact)
+    const initial=arrange(graph,sizes,direction,{
+      isMap:!!data.map,architecture:!!data.architecture,compact,expanded:opened.size>0
+    })
     // Within an expanded frame, reserve empty space left by an intentional drag.
     if(group!==scope&&graph.nodes.length){
       const x=Math.min(...Object.values(initial).map(p=>p.x))
       const y=Math.min(...Object.values(initial).map(p=>p.y))
-      for(const p of Object.values(initial)){p.x-=x;p.y-=y}
+      // Leave a routing lane below the frame header. Put it in the
+      // automatic positions so existing user coordinates keep their origin.
+      const lane=compact?96-frameTop(graph):0
+      for(const p of Object.values(initial)){p.x-=x;p.y+=lane-y}
     }
     const boxes=Object.create(null)
     for(const n of graph.nodes){
