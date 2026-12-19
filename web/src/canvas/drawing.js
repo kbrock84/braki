@@ -7,7 +7,7 @@ import { impactCount, impactDistance } from '../features/review/codebase.js'
 import { sprite, pixels } from './art/art.js'
 import { artwork, subtitle, W, H } from '../diagram/model.js'
 import { esc } from '../ui/ui.js'
-import { layers, flowCard, insets, technical, technicalCard, themeName, shaped, shape, isShape } from './art/themes.js'
+import { layers, flowCard, insets, technical, technicalCard, technicalFrame, studioMode, themeName, shaped, shape, isShape } from './art/themes.js'
 import { accentOf, taskColor } from './art/color.js'
 import { anchor, hex, scene, studio } from '../diagram/studio.js'
 import { glass } from './art/glass.js'
@@ -43,7 +43,7 @@ function system(node,data){
 }
 export function size(node,data,inside=false){
   if(system(node,data))return inside?compactCard:{w:W,h:H}
-  if(themeName()!=='studio'||shaped(node)||['note','text'].includes(node.kind))return {w:W,h:H}
+  if(!studioMode()||shaped(node)||['note','text'].includes(node.kind))return {w:W,h:H}
   return node.kind==='group'?{w:208,h:60}:{w:178,h:44}
 }
 
@@ -102,13 +102,17 @@ export function block(node,graph) {
     const lines = name.match(/.{1,25}(?:\s|$)|.{1,25}/g) || []
     return layers(body,lines.slice(0,3).map((s,i)=>text(14,26+i*18,14,500,'var(--ink)',s)).join(''),box)
   }
-  if(themeName()==='studio'){
+  if(studioMode()){
     const {w,h}=size(node)
     const group=node.kind==='group'
-    return layers(`<rect x="1" y="1" rx="7" width="${w-2}" height="${h-2}" fill="var(--card)" stroke="${accent||'var(--line)'}"/>
-      <rect x="2" y="2" rx="6" width="${w-4}" height="${h-4}" fill="${tone}" fill-opacity="${accent ? .12 : group ? .065 : 0}"/>`,`
-      <g transform="translate(10 ${h/2-11})">${sprite(type,22)}</g>
-      ${text(39,26,13,600,'var(--ink)',trim(name,group?18:19))}
+    const mono=['terminal','blueprint','pixel'].includes(themeName())
+    const frame=technical()
+      ? `<g transform="scale(${w/W} ${h/H})">${technicalFrame(tone)}</g>`
+      : `<rect x="1" y="1" rx="7" width="${w-2}" height="${h-2}" fill="var(--card)" stroke="${accent||'var(--line)'}"/>
+         <rect x="2" y="2" rx="6" width="${w-4}" height="${h-4}" fill="${tone}" fill-opacity="${accent ? .12 : group ? .065 : 0}"/>`
+    return layers(frame,`
+      <g transform="translate(10 ${h/2-11})">${sprite(type,22,tone)}</g>
+      ${text(39,26,13,600,'var(--ink)',trim(name,mono?16:group?18:19),mono)}
       ${group?text(39,43,11,400,'var(--sub)',(node.count??0)+' items · Open ↗'):''}`,box)
   }
   if (technical()) return technicalCard(node,sprite(type,48,tone),box)

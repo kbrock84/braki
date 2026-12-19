@@ -22,7 +22,7 @@ Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, sc
 
 Auto layout clears manual positions at the current level. The editor keeps positions as ¦// @position¦ comments. Braki's own SVG renderer lays out from the language, including rows, columns and grids. Use Export → Canvas SVG for the illustrated view, or Braki SVG for that renderer's precise placement, sequence diagrams and shapes.`,
   'Services and traces': `## Sketch an architecture
-In Appearance choose Studio for compact cards. Select **Service**, give it a name and use its + button to add blocks. You can also drag a block from the library into a frame. A service is a native Braki group. The service boundary has no execution cost.
+In Appearance turn on **Studio mode** for compact cards. Select **Service**, give it a name and use its + button to add blocks. You can also drag a block from the library into a frame. A service is a native Braki group. The service boundary has no execution cost.
 
 ## See inside a service
 A **layers tab** above a block marks a sub-diagram. The number counts blocks directly inside the group. Click the tab to expand it in place, or select the group and choose **Expand in view**. Use the up chevron in its header to collapse it. **Expand all** opens one level. Click a nested tab to reveal just that branch. Double-click a group to work inside it and use the breadcrumb to return.
@@ -121,7 +121,7 @@ Open **Review** to jump to a changed file, inspect added and removed line counts
   'Shapes and color': `## Change the whole canvas
 Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
 
-Pick Studio, Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. Each theme works with both layouts. Hover over a theme to preview it. Light and Dark change the whole editor, including the canvas, controls and exported Canvas SVG. The editor follows your system setting until you choose a mode. Your choice stays in effect when you switch themes or reopen the editor. Flowchart shapes keep their icons across themes. Named colors adapt to the palette and light or dark mode. Custom hex colors stay exact.
+Pick Cobalt, Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. **Studio mode** gives you smaller controls, a single-column block list and compact cards in any theme. Switch it off for a roomier workspace. Flowchart symbols keep their shape and size. Hover over a theme to preview it. Light and Dark change the whole editor, including the canvas, controls and exported Canvas SVG. The editor follows your system setting until you choose a mode. Your choice stays in effect when you switch themes or reopen the editor. Flowchart shapes keep their icons across themes. Named colors adapt to the palette and light or dark mode. Custom hex colors stay exact.
 
 ## Follow a connection
 Automatic lines use the source block’s task type or architecture role. Picking a color for that block changes its automatic outgoing lines too. Select a connection to set a specific line color or switch back to **Auto**. Traces temporarily highlight the path in the story color. Change graphs highlight change impact.

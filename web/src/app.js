@@ -25,7 +25,7 @@ import { codebaseDialog, evidence, summary, connections } from './features/archi
 import { impactCount } from './features/review/codebase.js'
 
 decorate()
-const header = mountHeader($('header'), runAction)
+const header = mountHeader($('header'), runAction, style)
 const dialog=$('#modal'), sidebar=$('#sidebar'), inspector=$('#inspector')
 const { state: codeState, pane: codePane } = mountCode($('#code'), {
   onaction: runAction,
@@ -75,45 +75,27 @@ function theme(dark,save=true) {
     if(board.graph.frames.some(n=>n.preview))board.draw(model,scope,file.source)
   }
 }
-document.documentElement.dataset.style=Object.hasOwn(themes,recall('style'))?recall('style'):'studio'
+const savedStyle = recall('style')
+document.documentElement.dataset.style = Object.hasOwn(themes, savedStyle) ? savedStyle : 'studio'
+// Before Studio was a toggle, only the original blue palette used the compact layout.
+const savedDensity = recall('studioMode')
+document.documentElement.dataset.studioMode = savedDensity ?? (themeName() === 'studio' ? 'on' : 'off')
+if (savedDensity == null) remember('studioMode', document.documentElement.dataset.studioMode)
 document.documentElement.dataset.jumps=recall('jumps')==='off'?'off':'on'
 document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
 theme(preference?preference==='dark':systemMode.matches,false)
 systemMode.addEventListener('change',event=>{if (!preference) theme(event.matches,false)})
-function geometry(kind) {
-  document.documentElement.dataset.geometry=kind
-  remember('geometry',kind)
-  if(model.valid) board.draw(model,scope,file.source)
+function canvasPreference(key, value) {
+  document.documentElement.dataset[key] = value
+  remember(key, value)
+  if (model.valid) board.draw(model, scope, file.source)
 }
 function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
   navigation.blocks.style = value
-  if(model.valid) board.draw(model,scope,file.source)
+  if(model?.valid) board.draw(model,scope,file.source)
 }
-function appearance(el) {
-  const current=themeName()
-  const items=Object.entries(themes).map(([key,[name,light,dark]])=>{
-    const [bg,fg]=isDark()?dark:light
-    return `<button data-style-choice="${key}" class="${key===current?'chosen':''}">
-     <svg width="27" height="21" viewBox="0 0 27 21"><rect x=".5" y=".5" width="26" height="20" rx="5" fill="${bg}" stroke="var(--border)"/>
-     <path d="M5 7h8v7h9" fill="none" stroke="${fg}" stroke-width="1.5"/><g fill="${fg}"><circle cx="6" cy="7" r="3"/><circle cx="21" cy="14" r="3"/></g></svg>
-     ${name} ${key===current?icon('check',15):''}</button>`
-  }).join('')
-  const flow=document.documentElement.dataset.geometry==='flow'
-  menu(el, '<small>Shapes</small>'+button('cards','box','Cards',flow?'':'chosen')+
-    button('flow','flow','Flowchart',flow?'chosen':'')+
-    button('jumps','connect','Line jumps',document.documentElement.dataset.jumps==='off'?'':'chosen')+
-    '<small>Theme</small>'+items+
-    '<small>Color mode</small>'+button('light','sun','Light',isDark()?'':'chosen')+
-    button('dark','moon','Dark',isDark()?'chosen':''))
-  for (const option of $$('#menu button')) option.setAttribute('aria-pressed',option.classList.contains('chosen'))
-  for (const choice of $$('[data-style-choice]')) {
-    choice.onpointerenter=e=>{if(e.pointerType==='mouse') style(choice.dataset.styleChoice,true)}
-    choice.onpointerleave=()=>{if (!$('#menu').hidden) style(current,true)}
-  }
-}
-
 function status() {
   if (!file) return
   header.saveError = file.error
@@ -846,13 +828,12 @@ const actions={
   codebase:()=>codebaseDialog(openArchitecture),folders:()=>openMap(false),
   summary:()=>summary(board.graph,showTrace),
   changes:()=>openMap(true),guide:()=>guide(board.graph),find:()=>findNode(board.graph),
-  jumps:()=>{
-    const value=document.documentElement.dataset.jumps==='off'?'on':'off'
-    document.documentElement.dataset.jumps=value
-    remember('jumps',value)
-    if(model.valid)board.draw(model,scope,file.source)
-  },
-  appearance,cards:()=>geometry('cards'),flow:()=>geometry('flow'),light:()=>theme(false),dark:()=>theme(true),
+  jumps: () => canvasPreference('jumps', document.documentElement.dataset.jumps === 'off' ? 'on' : 'off'),
+  studio: () => canvasPreference('studioMode', document.documentElement.dataset.studioMode === 'on' ? 'off' : 'on'),
+  cards: () => canvasPreference('geometry', 'cards'),
+  flow: () => canvasPreference('geometry', 'flow'),
+  light: () => theme(false),
+  dark: () => theme(true),
   sidebar:()=>sidebar.hidden=!sidebar.hidden,
   canvas:()=>toggleCode(false),code:()=>toggleCode(true),
   theme:()=>theme(!isDark()),
@@ -907,20 +888,18 @@ window.addEventListener('click',e=>{
   else if (d.toggle)toggleFrame(d.toggle)
   else if(d.inside)browse({group:d.inside})
   else if(d.jump)jump(d.jump)
-  else if(d.styleChoice) style(d.styleChoice)
   else if (d.open) openNode(d.open)
   else if (d.tool) {deselect();board.setTool(d.tool)}
   else if (d.action) runAction(d.action, el)
 })
 dialog.addEventListener('click',e=>{if (e.target===dialog && !dialog.matches(':hover')) dialog.close()})
 window.addEventListener('keydown',e=>{
-  if (!file || dialog.open) return
+  if (!file || dialog.open || document.querySelector('#appearance:popover-open')) return
   const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey
   if (key==='escape') {
     if(board.cancelLine())return
     if (!$('#menu').hidden) {
       $('#menu').hidden=true
-      style(recall('style')||'studio',true)
     }
     else if (small() && !sidebar.hidden && !code) sidebar.hidden=true
     else if(board.graph.pivot)mapMode(false)

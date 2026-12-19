@@ -1,10 +1,11 @@
 <script lang="ts">
   import IconButton from '../../ui/IconButton.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import Appearance from './Appearance.svelte'
   import Wordmark from './Wordmark.svelte'
-  import type { HeaderAction, HeaderState } from './mountHeader.svelte.ts'
+  import type { HeaderAction, HeaderState, SetStyle } from './mountHeader.svelte.ts'
 
-  let { state, onaction }: { state: HeaderState, onaction: HeaderAction } = $props()
+  let { state, onaction, onstyle }: { state: HeaderState, onaction: HeaderAction, onstyle: SetStyle } = $props()
 
   const saveLabel = $derived.by(() => {
     if (state.saveError) return 'Save failed'
@@ -35,7 +36,7 @@
     onpress={el => onaction('code', el)} />
 </div>
 <div class="actions">
-  <IconButton icon="layers" title="Appearance" onpress={el => onaction('appearance', el)} />
+  <Appearance dark={state.dark} {onaction} {onstyle} />
   <IconButton class="mode" icon={state.dark ? 'sun' : 'moon'}
     title={state.dark ? 'Switch to light mode' : 'Switch to dark mode'}
     onpress={el => onaction('theme', el)} />

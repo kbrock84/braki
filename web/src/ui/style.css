@@ -314,7 +314,6 @@ tr:first-child {background:var(--soft);font-weight:600}
 :root:not([data-style=pixel]) .wire text {font:600 13px 'Segoe UI',sans-serif;text-transform:capitalize}
 @media(max-width:1160px) {#saved {display:none}}
 @media(min-width:681px) and (max-width:770px) {.wordmark {width:64px}}
-[data-style-choice] svg:last-child {margin-left:auto}
 :root:is([data-style=terminal],[data-style=neon],[data-style=blueprint],[data-style=glass])[data-theme] {
   --soft:color-mix(in srgb, var(--highlight) 8%, var(--bg));
   --chosen:color-mix(in srgb, var(--highlight) 15%, var(--bg));
