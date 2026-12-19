@@ -77,11 +77,25 @@ println!("{}", result.output.unwrap());
 
 ## Edit visually
 
-Open the editor and choose a sample or start a blank diagram. Connect blocks on the canvas, double-click a group to work inside it, and switch to **Code** to edit the same Braki source. **Docs** includes a walkthrough and the language reference.
+Open [braki.dev](https://braki.dev/) and choose a sample or start a blank diagram. Connect blocks on the canvas, double-click a group to work inside it, and switch to **Code** to edit the same Braki source. **Docs** includes a walkthrough and the language reference.
 
-Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable copy. To edit the same files as an agent, run `braki edit path/to/folder`. It opens the editor at `https://braki.dev` with a private connection to the folder. That site isn't online yet, so for now [run the editor locally](#run-the-site-locally). Keep the link private and stop the server with Ctrl+C.
+Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable copy.
 
-The connected editor can read and write regular `.braki` files in that folder. Choose **Save copy to CLI** to put a browser draft there. External changes refresh automatically. If a save conflicts with another edit, keep a copy before reloading. **Run** sends the saved workflow to a separate live page where you review and approve it. Code templates stay disabled in the editor.
+Run `braki edit` from your project to open a connected tab on [braki.dev](https://braki.dev/). Keep the terminal open while editing. Press Ctrl+C to disconnect.
+
+| Command | What the editor lists |
+| --- | --- |
+| `braki edit` | Diagrams directly in the current folder, `.braki/` and `diagrams/` |
+| `braki edit .` | Only the current folder |
+| `braki edit diagrams` | Only the named folder |
+| `braki edit --discover` | Diagrams throughout the project |
+| `braki edit docs --discover` | Diagrams throughout the named subtree |
+
+Project mode groups files by folder. **New diagram** suggests `.braki/` and lets you pick another listed folder or a browser draft. The first save there creates `.braki/`. Existing files stay in place. Workflows run from the connected root. Embed files in the same folder or below it with relative links such as `open("./components/store.braki")`.
+
+Discovery skips linked directories, hidden directories other than `.braki/`, and common dependency and output folders. It does not consult `.gitignore`. Use it only in a tree you want to share with the editor. To connect an existing tab, add `--no-open` and paste the private link into **Connect CLI**. Keep the link secret. You can also [run the editor locally](#run-the-site-locally).
+
+The connected editor can read and write regular `.braki` files in the connected folders. Choose **Save copy to CLI** to put a browser draft there. External changes refresh automatically. If a save conflicts with another edit, keep a copy before reloading. **Run** sends the saved workflow to a separate live page where you review and approve it. Code templates stay disabled in the editor.
 
 ### Explore architecture and changes
 

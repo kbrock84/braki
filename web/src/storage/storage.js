@@ -38,6 +38,8 @@ export function receiveDisk(file,row,editing=false) {
 
 export const fileName = text => (text.toLowerCase().replace(/\.braki$/,'').replace(/[^a-z0-9_-]+/g,'-')
   .replace(/^-+|-+$/g,'').slice(0,100) || 'diagram') + '.braki'
+export const directory = name => name.slice(0, name.lastIndexOf('/') + 1)
+
 export function unique(name, files) {
   let result = name
   for (let i=2; files.some(f=>f.name.toLowerCase()===result.toLowerCase()); i++) result=name.replace(/\.braki$/, `-${i}.braki`)
@@ -99,7 +101,7 @@ export function bridge(link) {
   return {
     architecture:()=>post('architecture',{}),
     patch:async ()=>(await post('diff',{})).patch,
-    list: files => post('files',{known:Object.fromEntries(files.map(f=>[f.name,f.version]))}),
+    list: (files,refresh=false) => post('files',{refresh,known:Object.fromEntries(files.map(f=>[f.name,f.version]))}),
     write: async (name,source,version) => (await post('save',{name,source,version})).version,
     run: (name,version) => post('run',{name,version})
   }
