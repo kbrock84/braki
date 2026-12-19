@@ -15,7 +15,9 @@ const USAGE: &str = "braki - diagrams from brackets
   braki <file.braki>           draw it to <file>.svg
   braki <file.braki> -o x.html draw it to a named .svg or .html file
   braki check <file.braki>     report mistakes without writing anything
-  braki edit [folder]          connect this folder's .braki files to the editor at braki.dev (not online yet)
+  braki edit                   open braki.dev for this folder, .braki/ and diagrams/
+  braki edit <folder>          connect just that folder (use . for this folder only)
+      --discover              include diagrams recursively under the chosen folder
   braki review <patch>         open a change graph from a patch, e.g. git diff | braki review -
   braki architecture [folder]  investigate the architecture with a read-only agent
       --context <file>         include notes on external systems in the investigation
@@ -77,6 +79,7 @@ struct Arguments {
     dark: bool,
     root: Option<PathBuf>,
     context: Option<PathBuf>,
+    discover: bool,
     allow_code: bool,
     agent: Option<Agent>,
     settings: Settings,
@@ -113,6 +116,7 @@ fn read_arguments() -> Result<Arguments, lexopt::Error> {
                 arguments.settings.live = true;
                 arguments.settings.from_editor = true;
             }
+            Long("discover") => arguments.discover = true,
             Long("no-open") => arguments.settings.open = false,
             Long("plan") => arguments.settings.show_only = true,
             Long("yes") => arguments.settings.yes = true,
@@ -153,6 +157,9 @@ fn run() -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     let words: Vec<&str> = arguments.words.iter().map(String::as_str).collect();
+    if arguments.discover && words.first() != Some(&"edit") {
+        return Err("--discover is only for braki edit".into());
+    }
     if arguments.context.is_some() && words.first() != Some(&"architecture") {
         return Err("--context is only for braki architecture".into());
     }
@@ -165,8 +172,9 @@ fn run() -> Result<ExitCode, String> {
             print(GUIDE)?;
             return Ok(ExitCode::SUCCESS);
         }
-        ["edit"] => return running::editor::serve(Path::new("."), arguments.settings.open),
-        ["edit", folder] => return running::editor::serve(Path::new(folder), arguments.settings.open),
+        ["edit"] | ["edit", _] => {
+            return running::editor::serve(words.get(1).map(Path::new), arguments.settings.open, arguments.discover);
+        }
         ["review"] => return Err("supply a patch file or pipe a diff with git diff | braki review -".into()),
         ["review", input] => return running::editor::review(input, arguments.settings.open),
         ["architecture"] | ["architecture", _] => {

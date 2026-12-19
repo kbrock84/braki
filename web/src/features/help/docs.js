@@ -7,6 +7,10 @@ export const shortcuts = [
   ['Ctrl Z','Undo'],['Ctrl Shift Z','Redo'],['Ctrl S','Save now'],['Esc','Cancel or go up a level'],['?','Keyboard shortcuts']
 ]
 export const keys = () => shortcuts.map(([key,name])=>`<div class="key"><span>${name}</span><kbd>${key}</kbd></div>`).join('')
+// A local preview can only pair with a CLI started for that exact origin.
+const origin = globalThis.location?.origin
+export const previewOrigin = /^http:\/\/127\.0\.0\.1:\d+$/.test(origin) ? origin : ''
+
 const articles = {
   'First diagram': `Start with **+** beside Diagrams. Name the drawing and choose a blank canvas or an editable example. The name in the header opens the diagram menu.
 
@@ -167,14 +171,29 @@ Use the title menu to embed a second drawing in the same workspace. That writes 
 Braki saves edits to IndexedDB in this browser profile. No sign-in or cloud upload is involved. Private windows and clearing site data can erase drafts. Export a .braki file to keep a portable copy. Import opens an independent draft. Files with the same name get a numbered copy.
 
 ## Work on disk
-Build the CLI with Rust 1.88 or later in the Braki repository using ¦cargo install --path .¦. Change to your project folder and run:
+Open a terminal in your project folder. ${previewOrigin ? 'For this local preview, set ¦BRAKI_EDITOR_ORIGIN¦ to ¦' + previewOrigin + '¦ in that terminal first. ' : ''}Run this command to open a connected tab.
 
 ~~~sh
-braki edit --no-open
+braki edit
 ~~~
 
-Choose Connect CLI and paste the private link. With --no-open the terminal prints a separate link for each live run. Allow local network access if the browser asks. Use ¦braki edit¦ to open the editor and live runs automatically. A connected tab can read and save regular .braki files in that directory and request runs. Use a dedicated directory. Keep the link secret. Ctrl+C in the terminal revokes access.
+Leave the terminal open. It keeps the folder connected until you press **Ctrl+C**. Use another terminal for other commands. Allow local network access if the browser asks. A connected tab can read and save .braki files in the connected folders and request runs. Workflows start in the folder you connected.
 
+## Choose your folders
+¦braki edit¦ lists diagrams directly in the project root, ¦.braki/¦ and ¦diagrams/¦. Expand a folder in the sidebar to see its files. **New diagram** defaults to ¦.braki/¦, created on first save. Use **Save in** to choose a different location. Existing files stay where they are.
+
+Use ¦braki edit .¦ for just the current folder or ¦braki edit diagrams¦ for just that folder.
+
+Use ¦braki edit --discover¦ to scan subfolders too. To limit the scan, use ¦braki edit docs --discover¦. This skips linked folders, hidden folders except ¦.braki/¦ and common dependency and build folders. It includes diagrams ignored by Git. Choose **Rescan** to pick up new folders immediately. Relative links can embed drawings in the same folder or a subfolder.
+
+To stay in this tab, run ¦braki edit --no-open¦ and paste the private link into **Connect CLI**. Keep the link secret. The terminal prints a separate link for each live run with this option.
+
+## Check your CLI
+Run ¦braki --help¦ and look for ¦edit¦. If you see “can't read edit”, an older CLI may be treating the command as a filename. In PowerShell, use ¦Get-Command braki -All¦ to see installed copies. To run an executable in the current folder, use ¦.\\braki.exe edit¦.
+
+To build from source, run ¦cargo install --locked --path .¦ in the Braki repository with Rust 1.88 or later. Then return to your diagrams folder.
+
+## Move a browser draft
 Browser drafts and the connected folder appear separately. To move a draft, select it, click the title and choose Save copy to CLI. The original stays in this browser. Open a file in the CLI folder to save edits directly there. Names use letters, numbers, spaces, hyphens, underscores and dots. Files are limited to 512 KiB. Use the CLI directly for custom HTML, images and code templates.
 
 ## Hand off to an agent
