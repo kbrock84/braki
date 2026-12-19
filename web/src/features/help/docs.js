@@ -20,7 +20,9 @@ const articles = {
 ## Sketch first
 Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, scripts and questions do work. Drag a block from the library to put it exactly where you want. Double-click empty space for the library at that point. Drag the background to pan, scroll to zoom and press F to fit.
 
-Auto layout clears manual positions at the current level. The editor keeps positions as ¦// @position¦ comments. Braki's own SVG renderer lays out from the language, including rows, columns and grids. Use Export → Canvas SVG for the illustrated view, or Braki SVG for that renderer's precise placement, sequence diagrams and shapes.`,
+Use the arrow beside **Auto layout** to choose a layout for this graph. **Auto** adapts to workflows, architecture diagrams and file maps. **Layered** follows dependency levels without wrapping. **Compact** wraps long chains into shorter rows or columns. **Grid** follows source order. Use **Source** to follow the diagram’s direction or choose an arrow to override it on the canvas.
+
+Each combination remembers its own positions, pins and bends. Switch back to **Auto** and **Source** to see your original layout. Open a sub-diagram to change its own layout independently. On a dense file map choose **All links** first. Press the main layout button to reset the current view. The editor saves these settings in ¦// @studio¦ and keeps the original collapsed positions in ¦// @position¦ comments. Braki's own SVG renderer lays out from the language, including rows, columns and grids. Use Export → Canvas SVG for the illustrated view, or Braki SVG for that renderer's precise placement, sequence diagrams and shapes.`,
   'Services and traces': `## Sketch an architecture
 In Appearance turn on **Studio mode** for compact cards. Select **Service**, give it a name and use its + button to add blocks. You can also drag a block from the library into a frame. A service is a native Braki group. The service boundary has no execution cost.
 
