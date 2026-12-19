@@ -108,7 +108,7 @@ function cluster(bands,links){
   })
 }
 
-function layers(nodes,edges,isMap,architecture){
+function layers(nodes,edges,isMap,architecture,method){
   const rank=new Map(),out=new Map(),degree=new Map(nodes.map(n=>[n.id,0]))
   const links=[]
   for(const edge of edges){
@@ -119,6 +119,12 @@ function layers(nodes,edges,isMap,architecture){
     out.get(a).add(b)
     links.push(edge)
     degree.set(b,degree.get(b)+1)
+  }
+  if(method==='grid'){
+    const count=Math.ceil(Math.sqrt(nodes.length))
+    const bands=[]
+    for(let i=0;i<nodes.length;i+=count)bands.push(nodes.slice(i,i+count).map(n=>n.id))
+    return {bands,links}
   }
   const ready=nodes.map(n=>n.id).filter(id=>!degree.get(id))
   const pending=new Set(degree.keys())
@@ -161,9 +167,9 @@ function layers(nodes,edges,isMap,architecture){
   }
   const byRank=new Map()
   const ordered=nodes.map(n=>n.id).sort((a,b)=>(rank.get(a)||0)-(rank.get(b)||0))
-  const rows=Math.max(3,Math.ceil(Math.sqrt(nodes.length*1.7)))
+  const rows=method==='compact'?Math.ceil(Math.sqrt(nodes.length)):Math.max(3,Math.ceil(Math.sqrt(nodes.length*1.7)))
   const depth=rank.get(ordered.at(-1))||0
-  const fold=isMap&&(!links.length||nodes.length>16||depth>=rows)
+  const fold=method==='compact'||method==='auto'&&isMap&&(!links.length||nodes.length>16||depth>=rows)
   ordered.forEach((id,i)=>{
     const r=fold?Math.floor(i/rows):rank.get(id)||0
     if(!byRank.has(r))byRank.set(r,[])
@@ -201,17 +207,18 @@ function channels(bands,links){
   })
 }
 
-export function arrange({nodes,edges},sizes,direction,{isMap,architecture,compact,expanded}) {
+export function arrange({nodes,edges},sizes,direction,{isMap,architecture,compact,expanded,method}) {
   const horizontal=['Left','Right'].includes(direction)
   const reverse=['Up','Left'].includes(direction)
   const main=horizontal?'w':'h',cross=horizontal?'h':'w'
-  const {bands,links}=layers(nodes,edges,isMap,architecture)
+  // Layered retains the original producer-first ordering for feedback.
+  const {bands,links}=layers(nodes,edges,isMap,architecture&&method!=='layered',method)
   const widths=channels(bands,links)
   const packages=isMap&&nodes.some(n=>n.kind==='group'&&sizes[n.id].w>400)
   const lanes=packages?Math.min(640,Math.ceil(edges.length/Math.max(1,nodes.length))*28):0
   const result=Object.create(null)
   const crowded=nodes.some(n=>sizes[n.id].natural)
-  const grid=isMap&&nodes.length>5&&links.length
+  const grid=method==='grid'||method==='compact'||isMap&&nodes.length>5&&links.length
   // Use a shared baseline for each row of a package, even if a single
   // high-degree file is taller. This leaves through lanes across columns.
   const rows=[]
@@ -237,7 +244,7 @@ export function arrange({nodes,edges},sizes,direction,{isMap,architecture,compac
     // labels and side exits when several rows feed the next one.
     const channel=horizontal?widths[i]:widths[i]*1.35
     const minimum=horizontal?clearance:crowded?108:compact?74:88
-    start+=depth+Math.max(lanes,grid?180:0,Math.ceil(channel),minimum)
+    start+=depth+Math.max(lanes,grid&&isMap?180:0,Math.ceil(channel),minimum)
   }
   return result
 }

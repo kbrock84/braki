@@ -101,6 +101,7 @@ export function nameSystems(text,model){
     d.architecture.nodes=rekey(d.architecture.nodes,id)
     if(d.architecture.links)d.architecture.links=rekey(d.architecture.links,edge)
     d.open=d.open.map(id)
+    if(d.layoutOptions)d.layoutOptions=rekey(d.layoutOptions,view)
     if(d.nested)d.nested=rekey(d.nested,view,ids=>ids.map(id))
     if(d.layouts)d.layouts=rekey(d.layouts,view,entries=>rekey(entries,id))
     d.wires=rekey(d.wires,edge)

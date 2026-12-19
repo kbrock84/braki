@@ -1,4 +1,5 @@
 import { roleOf, roles } from '../architecture/architecture.js'
+import { editableDocks } from '../../diagram/layout.js'
 import { annotate, anchor, hex, sides, wireStyle, setBend } from '../../diagram/studio.js'
 import { $, button, close, esc, icon } from '../../ui/ui.js'
 import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
@@ -119,7 +120,7 @@ export function inspectEdge(edge,model,commit,key,look={},automatic,portKey) {
       const style=wireStyle(data,look)
       if(style.route!==look.route||['start','end'].some(k=>style[k]?.[0]!==look[k]?.[0]))
         setBend(d,portKey,key,null)
-      const docks=d.docks?.[portKey]
+      const docks=editableDocks(d,portKey)
       if(docks){
         docks[key]={start:style.start,end:style.end}
         for(const side of ['start','end']){

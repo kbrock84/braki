@@ -83,7 +83,7 @@ export function draw(source,options={all:true}){
   g.impact=impact(model,data)
   fileView(g,model,options)
   const built=performance.now()
-  wires(g,g.points,model.direction,paths)
+  wires(g,g.points,g.direction,paths)
   return {g,model,paths,layout:Math.round(built-start),render:Math.round(performance.now()-built)}
 }
 

@@ -301,7 +301,7 @@ export function linkedPreview(file,css){
   const bounds=mapBounds(inner,inner.points)
   const scale=Math.min(1,490/(bounds.w+128),310/(bounds.h+100))
   const w=Math.max(260,Math.ceil((bounds.w+128)*scale)),h=Math.ceil((bounds.h+100)*scale)+48
-  const svg=artworkFile(inner,inner.points,model.direction,css)
+  const svg=artworkFile(inner,inner.points,inner.direction,css)
   const content=`<image x="6" y="42" width="${w-12}" height="${h-48}" href="data:image/svg+xml,${encodeURIComponent(svg)}"/>`
   return {w,h,count:inner.nodes.length,content}
 }
