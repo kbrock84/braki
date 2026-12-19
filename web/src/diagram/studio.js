@@ -151,6 +151,17 @@ export function reachable(model,id,incoming=false) {
   return [...found]
 }
 
+// Frames are painted parent first. A drop belongs to the innermost
+// editable frame under the pointer, even when the source is elsewhere.
+export function dropPoint(graph,p){
+  for(let i=graph.frames.length-1;i>=0;i--){
+    const {id,preview}=graph.frames[i],r=graph.points[id]
+    if(preview||p.x<r.x||p.x>r.x+r.w||p.y<r.y||p.y>r.y+r.h)continue
+    return {x:p.x-r.x-graph.inset.x,y:p.y-r.y-r.insetY,group:id}
+  }
+  return p
+}
+
 // A frame border is a real target. At low zoom the usual card hit area
 // can extend past that border, so resolve exact hits before proximity.
 export function connectionTarget(graph,p,scale,direct){
@@ -426,7 +437,8 @@ export function scene(model,scope,text,options={}) {
       // Fold only equivalent branches. Preserve distinct outcomes, labels
       // and line styles, even when they now share two visible endpoints.
       const pair=data.architecture||data.map?a+'>'+b:JSON.stringify([
-        a,b,edge.outcome,edge.label,edge.dashed,edge.arrow,edge.back,look.color,look.route,look.pattern,look.tip
+        a,b,edge.outcome,edge.label,edge.dashed,edge.arrow,edge.back,
+        look.color,look.route,look.pattern,look.tip,look.start,look.end,bend
       ])
       if(bundles.has(pair)){
         const bundle=bundles.get(pair)

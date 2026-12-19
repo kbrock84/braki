@@ -4,7 +4,7 @@ import { pixels } from './art/art.js'
 import { named, revealOffset } from '../diagram/model.js'
 import { slots, lanes, crossings, frameObstacles } from './routing.js'
 import { nearestSegment, turns } from './bends.js'
-import { scene, extent, connectionTarget, nearestAnchor, studio } from '../diagram/studio.js'
+import { scene, extent, dropPoint, connectionTarget, nearestAnchor, studio } from '../diagram/studio.js'
 import { impact } from '../features/review/codebase.js'
 import { taskColor } from './art/color.js'
 import { size, tabPosition, linkedPreview, reviewBadge, artworkFile, block, minimap, miniWindow, wire, wires } from './drawing.js'
@@ -215,16 +215,10 @@ export function canvas(actions) {
     else transform()
   }
   const atId = el => el?.closest('.card,.frame')?.dataset.id
-  function dropPoint(p,el){
-    const frame=el?.closest('.frame')
-    if(!frame||graph.byId.get(frame.dataset.id)?.file)return p
-    const id=frame.dataset.id,r=points[id]
-    return {x:p.x-r.x-graph.inset.x,y:p.y-r.y-r.insetY,group:id}
-  }
   function quick(id,at){
+    if(at)return actions.browse({...dropPoint(graph,at),from:id})
     const r=points[id],pos=graph.local[id]
-    const p=at||point(r.x+r.w+180,r.y+r.h/2)
-    actions.browse({x:p.x-r.x+pos.x,y:p.y-r.y+pos.y,group:graph.parents.get(id),from:id})
+    actions.browse({x:pos.x+r.w+180,y:pos.y+r.h/2,group:graph.parents.get(id),from:id})
   }
   const dockLabel=$('#dockLabel')
   function dockTarget(e){
@@ -514,7 +508,7 @@ export function canvas(actions) {
   board.ondrop=e=>{
     e.preventDefault()
     const kind=e.dataTransfer.getData('application/braki')
-    if (kind) actions.add(kind,dropPoint(inside(screen(e)),e.target))
+    if (kind) actions.add(kind,dropPoint(graph,inside(screen(e))))
   }
   window.addEventListener('keydown',e=>{
     if (e.code==='Space' && e.target.matches('body,#board')) {e.preventDefault();space=true}

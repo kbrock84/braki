@@ -366,15 +366,16 @@ function remove() {
     commit(text=>removeHints(position(removeRanges(text,ranges),model.nodes.filter(m=>!removed.includes(m))),model,deleted,ids))
   }
 }
+function connectionEnd(id,output) {
+  const n=byId(model,id)
+  if (n.kind!=='group'||board.graph.frames.some(frame=>frame.id===id)) return n
+  const {nodes}=view(model,id)
+  const next=output?nodes.at(-1):nodes[0]
+  return next && connectionEnd(next.id,output)
+}
 function connect(a,b) {
-  function end(id,output) {
-    const n=byId(model,id)
-    if (n.kind!=='group'||board.graph.frames.some(frame=>frame.id===id)) return n
-    const {nodes}=view(model,id)
-    const next=output?nodes.at(-1):nodes[0]
-    return next && end(next.id,output)
-  }
-  const from=end(a,true), to=end(b,false)
+  const from=connectionEnd(a,true), to=connectionEnd(b,false)
+  if(model.hasSteps&&(from?.kind==='group'||to?.kind==='group'))return toast('Choose a step inside the group.')
   if (!named(from)||!named(to)) return toast('Name both blocks in Code first.')
   if (model.edges.some(e=>e.from===from.id&&e.to===to.id)) return toast('These blocks are already connected.')
   const choices=['yes','no']
@@ -402,8 +403,8 @@ function addBlock(kind,point) {
   })
   if(point?.from){
     const target=kind==='group'?view(inspect(next),result.id).nodes[0]?.id:result.id
-    const parent=byId(model,point.from)
-    const from=parent.kind==='group'?view(model,parent.id).nodes.at(-1)?.id:point.from
+    const parent=connectionEnd(point.from,true)
+    const from=parent?.id
     if(!named(byId(model,from))||!target)return toast('Connect from a named block first.')
     const outcome=byId(model,from)?.kind==='ask'?['yes','no'].find(o=>!model.edges.some(e=>e.from===from&&e.outcome===o)):''
     next=append(next,model,null,connection(from,target,outcome))
@@ -700,7 +701,12 @@ function moveLine(shown,pairs){
   const g=board.graph
   if(!g.edges.includes(shown)||!shown.key)return
   const active=$('#wires .selected')?.dataset.edge===String(shown.index)
-  editStudio(data=>setBend(data,g.portKey,shown.key,pairs))
+  // Moving or resetting a folded wire applies to every branch it represents.
+  const keys=shown.indices&&!g.data.map&&!g.data.architecture?edgeKeys(model):null
+  editStudio(data=>{
+    if(keys)for(const i of shown.indices)setBend(data,g.portKey,keys[i],pairs)
+    else setBend(data,g.portKey,shown.key,pairs)
+  })
   if(active&&!file.pending)selectEdge(shown.index)
 }
 function redock(index,end,target,at){
