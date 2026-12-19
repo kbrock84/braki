@@ -3,8 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
-    "dev": "node build.mjs --serve",
-    "test": "node build.mjs && node --test tests/*.test.mjs"
+    "build": "node build.mjs && vite build",
+    "dev": "node build.mjs && vite",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "npm run check && npm run build && node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "6.2.4",
+    "svelte": "5.61.1",
+    "svelte-check": "4.8.1",
+    "typescript": "6.0.3",
+    "vite": "7.3.8"
   }
 }

@@ -1,11 +1,11 @@
 // Deterministic synthetic workloads for the same renderer as the editor.
 // Run after npm --prefix web test: node web/bench/layout.mjs [case...]
 import { readFile } from 'node:fs/promises'
-import { compiler } from '../site/model.js'
-import { annotate, scene, studio } from '../site/studio.js'
-import { size, wires } from '../site/drawing.js'
-import { fileView, fileNode, fileSize } from '../site/file-map.js'
-import { buildMap, impact } from '../site/codebase.js'
+import { compiler } from '../src/diagram/model.js'
+import { annotate, scene, studio } from '../src/diagram/studio.js'
+import { size, wires } from '../src/canvas/drawing.js'
+import { fileView, fileNode, fileSize } from '../src/canvas/file-map.js'
+import { buildMap, impact } from '../src/features/review/codebase.js'
 import { pathToFileURL } from 'node:url'
 
 const inspect=await compiler(await readFile(new URL('../dist/braki.wasm',import.meta.url)))

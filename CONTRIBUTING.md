@@ -80,7 +80,7 @@ The tests on GitHub fail if a license isn't one of those. Icons and other art ha
 
 The editor site isn't online yet, and the README and `braki --help` say so. Before removing those notes, deploy `web/dist` to [braki.dev](https://braki.dev) over HTTPS. Check that the public editor loads, pairs with a local CLI in a disposable folder and asks for approval on each run. The CLI opens that origin by default.
 
-For local checks, run `rustup target add wasm32-unknown-unknown`, then `npm --prefix web test` and `npm --prefix web run dev`. In a second terminal set `BRAKI_EDITOR_ORIGIN` to `http://127.0.0.1:4173` and run `cargo run -- edit path/to/folder`. Build the deployable site with `npm --prefix web run build`.
+For local checks, follow the [frontend setup and structure plan](web/README.md). In a second terminal set `BRAKI_EDITOR_ORIGIN` to `http://127.0.0.1:4173` and run `cargo run -- edit path/to/folder`. Build the deployable site with `npm --prefix web run build`.
 
 1. Set the version in `Cargo.toml` and in the README's install command. Run `cargo check` so that `Cargo.lock` follows, and merge that into `main`.
 2. Rehearse with `gh workflow run release.yml --ref main`. It builds Windows, macOS and Linux, for x64 and ARM, then installs the finished npm package and runs it. Nothing is published.

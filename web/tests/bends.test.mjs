@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { compiler } from '../site/model.js'
-import { annotate, scene, saveLayout, setBend, studio, remap, removeHints } from '../site/studio.js'
-import { artworkFile, wires } from '../site/drawing.js'
-import { turns, slide, nearestSegment, rebase, usable } from '../site/bends.js'
-import { lanes } from '../site/routing.js'
+import { compiler } from '../src/diagram/model.js'
+import { annotate, scene, saveLayout, setBend, studio, remap, removeHints } from '../src/diagram/studio.js'
+import { artworkFile, wires } from '../src/canvas/drawing.js'
+import { turns, slide, nearestSegment, rebase, usable } from '../src/canvas/bends.js'
+import { lanes } from '../src/canvas/routing.js'
 
 const straight=[[0,0],[120,0]]
 const bent=[[0,0],[22,0],[22,70],[98,70],[98,0],[120,0]]

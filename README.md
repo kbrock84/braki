@@ -99,10 +99,11 @@ The review and architecture commands each offer one snapshot through a private, 
 
 ### Run the site locally
 
-With Node 22 or newer and Rust installed, run these commands from the repository root.
+With Node 22.12+ and Rust installed, run these commands from the repository root.
 
 ```sh
 rustup target add wasm32-unknown-unknown
+npm --prefix web ci
 npm --prefix web run dev
 ```
 
