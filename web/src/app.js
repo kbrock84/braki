@@ -148,7 +148,8 @@ function entry(f) {
 function tree() {
   navigation.scope = scope
   navigation.disk = disk.map(entry)
-  navigation.local = browser.files.map(entry).sort((a,b)=>Number(b.name===starter)-Number(a.name===starter))
+  navigation.local = browser.files.map(entry)
+    .sort((a,b)=>Number(b.name===starter)-Number(a.name===starter))
   header.title = fileTitle(file)
   header.filename = file.name
   document.title=fileTitle(file)+' · braki'
