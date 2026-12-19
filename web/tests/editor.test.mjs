@@ -26,6 +26,14 @@ test('the editor and review examples use the real Braki parser and planner', asy
   assert.equal(inspect('broken.braki','diagram[').valid, false)
 })
 
+test('the starter workflow can run from a single saved draft',async()=>{
+  const source=await readFile(new URL('../src/diagram/software-factory.braki',import.meta.url),'utf8')
+  const factory=parse(source)
+  assert.ok(factory.runnable,JSON.stringify(factory.issues))
+  assert.equal(factory.edges.filter(e=>e.to==='verdict').length,4)
+  assert.deepEqual(factory.edges.filter(e=>e.from==='slo').map(e=>e.to).sort(),['promote','rollback'])
+})
+
 test('collapsed groups show boundary wires and hide their internal steps', () => {
   const m = parse(release)
   assert.ok(m.runnable)

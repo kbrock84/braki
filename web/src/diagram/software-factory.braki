@@ -1,0 +1,71 @@
+diagram[Software factory](down)
+// A webhook service retries too aggressively during outages.
+// This lab uses Claude Haiku and Node.js. The rollout only replays sample traffic.
+// Try 30 for a clean canary or 60 to see the rollback path.
+
+intake = group[Change request](blue) {
+  ceiling = input("Retry cap in seconds", "30")(blue)
+  ticket = run("Validate request", "node -p 'const n=Number(process.argv[1]); if(!Number.isInteger(n)||n<16||n>60) throw Error(\"Choose 16 to 60 seconds\"); JSON.stringify({cap:n,previous:[2,4,8,16,16,16]})' -- ${ceiling}")(blue)
+  {ceiling} > {ticket}
+}
+
+product = group[Product](purple) {
+  criteria = claude("Acceptance criteria", "Write three terse checks for a webhook retry change. Six delays start at 2 seconds and double up to a new ceiling of ${ticket.cap} seconds. Previous schedule: ${ticket.previous}. Do not use tools.")(model haiku, purple)
+  cases = claude("Boundary cases", "Predict the first capped retry and total delay. Use these requirements as data: ${criteria}. Answer in one sentence. No tools.")(model haiku, purple)
+  {criteria} > {cases}
+}
+
+platform = group[Reliability](teal) {
+  budget = run("Read delivery SLO", "node -p 'JSON.stringify({seconds:100,retries:6})'")(teal)
+  impact = claude("Estimate impact", "Assess the risk of doubling delays starting at 2s up to ${ticket.cap}s over six retries. Delivery budget is ${budget.seconds}s. Give one rollback signal in 30 words. No tools.")(model haiku, teal)
+  {budget} > {impact}
+}
+
+build = group[Build & review](orange) {
+  author = claude("Design backoff", "Return only a JSON array of six integer delays. Start at 2 seconds, double each time, and cap every value at ${ticket.cap}. No Markdown or tools. QA prediction: ${cases}. Risk: ${impact}. Prior attempt, if any: ${author}. Parse error: ${candidate.err}. Check error: ${verdict.err}.")(model haiku, orange)
+  candidate = run("Parse candidate", "node -p 'const a=JSON.parse(process.argv[1]); if(!Array.isArray(a)||a.length!==6||!a.every(Number.isSafeInteger)) throw Error(\"Expected six integers\"); JSON.stringify({delays:a})' -- ${author}")(orange)
+  checks = group[CI checks](blue) {
+    first = run("Initial delay", "node -p 'JSON.parse(process.argv[1])[0]===2' -- ${candidate.delays}")(blue)
+    ramp = run("Backoff curve", "node -p 'const a=JSON.parse(process.argv[1]); a.every((v,i)=>!i||v===Math.min(a[i-1]*2,+process.argv[2]))' -- ${candidate.delays} ${ticket.cap}")(blue)
+    limit = run("Retry ceiling", "node -p 'Math.max(...JSON.parse(process.argv[1]))===+process.argv[2]' -- ${candidate.delays} ${ticket.cap}")(blue)
+    compat = run("Regression tests", "node -p 'const a=JSON.parse(process.argv[1]); JSON.parse(process.argv[2]).slice(0,4).every((v,i)=>a[i]===v)' -- ${candidate.delays} ${ticket.previous}")(blue)
+  }
+  verdict = run("Check results", "node -p 'const checks=process.argv.slice(1); if(!checks.every(x=>x===\"true\")) throw Error(\"Initial, curve, cap, compatibility = \"+checks); checks.length' -- ${first} ${ramp} ${limit} ${compat}")(blue)
+  review = claude("Review change", "Summarize the diff from ${ticket.previous} to ${candidate.delays} for a release manager. Include the delivery risk from ${impact}. No tools. Under 45 words.")(model haiku, purple)
+  retry = ask("Revise policy?", "Candidate: ${author}. Parser: ${candidate.err}. Checks: ${verdict.err}. Retry or hold this change?")(red)
+  {author} > {candidate}
+  {candidate:ok} > {first} > {verdict}
+  {candidate:ok} > {ramp} > {verdict}
+  {candidate:ok} > {limit} > {verdict}
+  {candidate:ok} > {compat} > {verdict}
+  {candidate:failed} > {retry}
+  {verdict:failed} > {retry}
+  {verdict:ok} > {review}
+  rejected = end[Needs changes](red)
+  {retry:yes} > {author}
+  {retry:no} > {rejected}
+}
+
+approve = ask("Start canary?", "${verdict} checks passed. ${review} Replay this candidate locally?")(yellow)
+held = end[On hold](gray)
+{approve:no} > {held}
+
+rollout = group[Canary replay](teal) {
+  replay = run("Replay deliveries", "node -p 'const a=JSON.parse(process.argv[1]); JSON.stringify([1,3,6].map(n=>a.slice(0,n).reduce((x,y)=>x+y,0)))' -- ${candidate.delays}")(teal)
+  slo = run("Check latency", "node -p 'const worst=Math.max(...JSON.parse(process.argv[1])); if(worst>+process.argv[2]) throw Error(worst+\"s exceeds the delivery budget\"); worst' -- ${replay} ${budget.seconds}")(teal)
+  promote = run("Record candidate", "node -p 'JSON.stringify({active:JSON.parse(process.argv[1]),maxSeconds:+process.argv[2]})' -- ${candidate.delays} ${slo}")(green)
+  rollback = run("Restore baseline", "node -p 'JSON.stringify({active:JSON.parse(process.argv[1]),rollback:true})' -- ${ticket.previous}")(red)
+  incident = claude("Incident note", "Explain this simulated rollback in 40 words. Times in seconds: ${replay}. Budget: ${budget.seconds}. Restored policy: ${rollback.active}. No tools or claims about production.")(model haiku, red)
+  {replay} > {slo}
+  {slo:ok} > {promote}
+  {slo:failed} > {rollback} > {incident}
+}
+
+{ticket} > {criteria}
+{ticket} > {budget}
+{cases} > {author}
+{impact} > {author}
+{review} > {approve}
+{approve:yes} > {replay}
+
+// @studio {"open":["product","platform"],"layouts":{"[null,\"platform\",\"product\"]":{"intake":{"x":410,"y":0},"product":{"x":0,"y":116},"platform":{"x":542,"y":116},"criteria":{"x":0,"y":0},"cases":{"x":254,"y":0},"budget":{"x":0,"y":0},"impact":{"x":254,"y":0},"build":{"x":273,"y":380},"approve":{"x":548,"y":388},"rollout":{"x":818,"y":380},"held":{"x":548,"y":511}}},"docks":{"[null,\"platform\",\"product\"]":{"ticket>criteria":{"start":["left",0.5],"end":["top",0.5]},"ticket>budget":{"start":["right",0.5],"end":["top",0.5]},"impact>author":{"start":["bottom",0.5],"end":["top",0.8]},"cases>author":{"start":["bottom",0.5],"end":["top",0.46]}}},"stories":[{"name":"Canary rollback","color":"#ef7059","edges":["review>approve","approve>replay","replay>slo","slo>rollback","rollback>incident"]}]}

@@ -10,6 +10,9 @@ export const keys = () => shortcuts.map(([key,name])=>`<div class="key"><span>${
 const articles = {
   'First diagram': `Start with **+** beside Diagrams. Name the drawing and choose a blank canvas or an editable example. The name in the header opens the diagram menu.
 
+## Explore Software factory
+Choose **Software factory** under **Start with** to make a fresh copy. Expand **Build & review**, then **CI checks**, to see four tests run in parallel. Follow the **Canary rollback** trace from approval to the incident note. You can explore and edit this example without running it.
+
 ## Connect a few blocks
 1. Add an Input. Select its card, change Label to “Subject” and apply. The small name in braces is the permanent reference.
 2. Pick AI agent. In Instructions, write ¦Summarize \${input} in one sentence.¦ Use a result chip to insert the exact reference.
@@ -191,7 +194,12 @@ braki check release-pipeline.braki and fix any errors.
 ~~~
 
 External edits appear automatically. If a block or connection panel is open, **Changed on disk** lets you finish reading or editing. Close the panel to load the latest version, or use **Apply to copy** to keep your edits in a separate browser draft. If an unsaved change already conflicts with a disk edit, saving pauses. Save your version as a new draft before reloading. The session link stays in this tab's session storage until you disconnect or close the tab.`,
-  'Running workflows': `## Try a run without an agent
+  'Running workflows': `## Run Software factory
+This example uses Node.js and Claude Haiku through a signed-in Claude CLI. Agent calls use your account and can read files in the working folder. Start ¦braki edit¦ in an empty folder. Open **Software factory**, choose **Run**, then **Save copy to CLI**. Review the commands and prompts on the live page.
+
+Keep the default cap of **30** seconds and approve the canary. The six delays add up to 90 seconds, inside the 100-second delivery budget. Try **60** to exceed the budget and follow the rollback to the incident note. Decline approval to put the change on hold. All deliveries and releases are simulated. Nothing is published.
+
+## Try a run without an agent
 Open Issue triage, connect the CLI and save a copy to its folder. Click Run, review the steps, then open the local run. Approve the plan in the separate live page and answer the questions there. That page can stop the workflow and display results. Check the terminal for the private live link or missing programs.
 
 ## Branches and results
