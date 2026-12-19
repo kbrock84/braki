@@ -1,4 +1,3 @@
-import { samples } from '../diagram/model.js'
 import { editSource } from '../diagram/history.ts'
 
 // Textareas expose only LF offsets. Keep the parser, selections, undo and
@@ -44,7 +43,7 @@ export function unique(name, files) {
   return result
 }
 
-export async function openDrafts() {
+export async function openDrafts(samples) {
   return new Promise((resolve,reject)=>{
     const request = indexedDB.open('braki',1)
     request.onupgradeneeded = () => {

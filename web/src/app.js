@@ -1,6 +1,7 @@
 import { $, $$, decorate, icon, button, esc, menu, modal, toast, download, inspectorDelay } from './ui/ui.js'
 import { add, append, byId, compiler, connection, ident, label, named, position, quoted, removeRanges,
-  replace, samples, title, view } from './diagram/model.js'
+  replace, samples as examples, title, view } from './diagram/model.js'
+import factory from './diagram/software-factory.braki?raw'
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
@@ -25,6 +26,12 @@ import { readPatch } from './features/review/patch.js'
 import { architecture, flowScope, legacyName, nameSystems } from './features/architecture/architecture.js'
 import { codebaseDialog, evidence, summary, connections } from './features/architecture/architecture-ui.js'
 import { impactCount } from './features/review/codebase.js'
+
+const starter='software-factory.braki'
+const samples={[starter]:factory,...examples}
+// Renaming a copy and moving or expanding groups do not change what runs.
+const workflowBody=source=>source.replace(/^diagram\[[^\n]*?\]\(down\)\r?\n/,'')
+  .replace(/^\/\/ @(studio|position) .*$/gm,'').trim()
 
 decorate()
 const layoutControl = mountLayout($('#layout'), choice => {
@@ -141,7 +148,7 @@ function entry(f) {
 function tree() {
   navigation.scope = scope
   navigation.disk = disk.map(entry)
-  navigation.local = browser.files.map(entry)
+  navigation.local = browser.files.map(entry).sort((a,b)=>Number(b.name===starter)-Number(a.name===starter))
   header.title = fileTitle(file)
   header.filename = file.name
   document.title=fileTitle(file)+' · braki'
@@ -594,6 +601,7 @@ function run() {
     ${n.source.work?`<code>${esc(n.source.work)}</code>`:''}</div></div>`).join('')
   modal('Run '+fileTitle(file),`<p>${file.disk?`The CLI will open a separate live page for approval in ${esc(folder)}.`:
     'Run from a local folder with the Braki CLI. Your browser draft stays here.'}</p>
+    ${workflowBody(file.source)===workflowBody(factory)?'<p>This example uses Node.js and Claude Haiku. Run in an empty folder. Claude receives the example data and can read local files. The canary replays sample traffic locally. Try a cap of 30 seconds to pass or 60 to roll back.</p>':''}
     <div class="plan">${plan}</div><small>Review the complete plan in the live page before starting. Scripts run with your permissions.</small>
     <footer>${button('runDocs','book','Run guide')}
     ${!cli?button('connect','terminal','Connect CLI','primary'):file.disk?button('launch','play','Open live run','primary'):button('saveRun','copy','Save copy to CLI','primary')}</footer>`)
@@ -947,12 +955,12 @@ async function init() {
   types = blockTypes(builtins)
   navigation.blocks.kinds = types
   navigation.blocks.style = themeName()
-  try {browser=await openDrafts()} catch {
+  try {browser=await openDrafts(samples)} catch {
     browser={files:Object.entries(samples).map(([name,text])=>draft(name,text)),offline:true,write:async()=>{throw Error('Browser storage unavailable. Download your draft.')}}
   }
   sidebar.hidden=small()
   if (!browser.files.length) create('untitled.braki','diagram[Untitled]\n')
-  else setFile(browser.files.find(f=>f.name===(recall('diagram')||'release-pipeline.braki')) || browser.files[0])
+  else setFile(browser.files.find(f=>f.name===(recall('diagram')||starter)) || browser.files[0])
   let previous
   try {previous=sessionStorage.getItem('cli')}catch{}
   if(report){
