@@ -60,8 +60,8 @@ export function connections(graph,model,indices,select){
   const panel=$('#inspector')
   panel.hidden=false
   panel.innerHTML=`<div class="heading"><h2>${indices.length} connections</h2>${close}</div>`+indices.map(i=>{
-    const {from,to,label}=model.edges[i]
-    return `<button class="systemRow" data-connection="${i}"><span><b>${esc(label||'Connection')}</b>
+    const {from,to,label,outcome}=model.edges[i]
+    return `<button class="systemRow" data-connection="${i}"><span><b>${esc([outcome,label].filter(Boolean).join(' · ')||'Connection')}</b>
       <small>${esc(graph.byId.get(from)?.text)} → ${esc(graph.byId.get(to)?.text)}</small></span>${icon('right',16)}</button>`
   }).join('')
   for(const b of panel.querySelectorAll('[data-connection]'))b.onclick=()=>select(+b.dataset.connection)

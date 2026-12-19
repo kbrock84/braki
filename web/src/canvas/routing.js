@@ -19,18 +19,66 @@ export function sidesFor(edge,graph,points,direction){
   return pair
 }
 
+// A row of sibling steps sharing an external source or destination is a
+// fork or a join. Turn the outer branches sooner on the way in and later
+// on the way out. Each branch remains independently draggable and traceable.
+function parallelTurns(graph,plan){
+  const result=new Map()
+  if(!graph.workflow)return result
+  const vertical=['Up','Down'].includes(graph.direction)
+  const sign=['Down','Right'].includes(graph.direction)?1:-1
+  const axis=vertical?'y':'x',size=vertical?'h':'w'
+  const center=r=>vertical?r.x+r.w/2:r.y+r.h/2
+  const point=(along,cross)=>vertical?[cross,along]:[along,cross]
+  const pair=vertical?['bottom','top']:['right','left']
+  if(sign<0)pair.reverse()
+  for(const join of [false,true]){
+    const rows=new Map(),toward=join?sign:-sign
+    for(const e of graph.edges){
+      const id=join?e.a:e.b,hub=join?e.b:e.a
+      const parent=graph.parents.get(id)
+      if(parent===graph.scope||parent===graph.parents.get(hub))continue
+      if(anchor(e.look.start)&&e.look.start[0]!==pair[0]||anchor(e.look.end)&&e.look.end[0]!==pair[1])continue
+      const card=graph.points[id],root=graph.points[hub]
+      const face=card[axis]+(toward>0?card[size]:0)
+      const port=root[axis]+(toward<0?root[size]:0)
+      if(toward*(port-face)<64)continue
+      const key=JSON.stringify([hub,parent,face])
+      if(!rows.has(key))rows.set(key,[])
+      rows.get(key).push({e,face,port,delta:center(card)-center(root),root,card})
+    }
+    for(const row of rows.values()){
+      if(row.length<2)continue
+      let left=0,right=0
+      for(const {e,face,port,delta,root,card} of row.sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta))){
+        const lane=delta<0?left++:right++
+        const offset=face+toward*(30+lane*22)
+        if((port-offset)*toward<22)continue
+        const path=[point(port,center(root)),point(offset,center(root)),point(offset,center(card)),point(face,center(card))]
+        if(!plan.blocked(e,path))result.set(e,{pair,offset})
+      }
+    }
+  }
+  return result
+}
+
 // Select the shortest clear pair of facing sides before distributing ports.
 // Reserve direct local links first so a long crossing carries a real cost.
 export function preferSides(graph){
   const ports=new Map(),exits=new Map()
   if(graph.edges.length>150)return {ports,exits}
   const points=graph.points,plan=lanes(graph,points),runs=[]
+  const parallel=parallelTurns(graph,plan)
   const length=e=>{
     const a=points[e.a],b=points[e.b]
     return Math.abs(a.x+a.w/2-b.x-b.w/2)+Math.abs(a.y+a.h/2-b.y-b.h/2)
   }
   for(const e of graph.edges.slice().sort((a,b)=>length(a)-length(b))){
     if(e.a===e.b)continue
+    if(parallel.has(e)){
+      ports.set(e,parallel.get(e).pair)
+      continue
+    }
     const a=points[e.a],b=points[e.b]
     const dx=b.x+b.w/2-a.x-a.w/2,dy=b.y+b.h/2-a.y-a.h/2
     const side=(r,other,pin)=>{
@@ -77,7 +125,7 @@ export function preferSides(graph){
       runs.push(...chosen.segments)
     }
   }
-  return {ports,exits}
+  return {ports,exits,parallel}
 }
 
 const crosses=(s,t)=>s.flat!==t.flat&&s.lo<t.at&&s.hi>t.at&&t.lo<s.at&&t.hi>s.at
@@ -135,7 +183,8 @@ export function slots(graph,points,direction){
   const result=new Map(graph.edges.map(e=>[e,[0,0]]))
   for(const list of endpoints(graph,points,direction)){
     const {id,across}=list[0],r=points[id],span=across?r.h:r.w
-    const step=Math.min(across?22:38,(graph.data?.map?span-22:span*.69)/Math.max(1,list.length-1))
+    const spacing=across?22:graph.workflow&&list.some(p=>p.e.outcome)?64:38
+    const step=Math.min(spacing,(graph.data?.map?span-22:span*.69)/Math.max(1,list.length-1))
     const free=list.map((_,i)=>(i-(list.length-1)/2)*step)
     // Reserve the nearest free port for each explicitly placed endpoint.
     for(const {manual} of list)if(manual!==null){
@@ -153,12 +202,24 @@ export function slots(graph,points,direction){
   return result
 }
 
+// Wide frames have a title on the left and action buttons on the right.
+// The gap between them is usable for both automatic and hand-drawn lines.
+export function frameObstacles(frame,box){
+  if(frame.preview)return [box]
+  const header={...box,h:36}
+  if(!frame.text)return [header]
+  const title=80+frame.text.length*9
+  if(box.w<title+112)return [header]
+  return [{...header,w:title},{...header,x:box.x+box.w-68,w:68}]
+}
+
 // Index obstacles and occupied lanes by the perpendicular coordinate. A
 // horizontal segment only needs to check objects in its own row, for example.
 const obstruction=1e8
 export function lanes(graph,points){
   const extra=[new Set(),new Set()]
   const previous=[],fans=new Map()
+  const crossingCost=graph.workflow?220:85
   // Only keep local runs on the smaller diagrams where we also price
   // crossings. Both incoming and outgoing edges share the same gutter.
   function remember(id,runs){
@@ -183,7 +244,9 @@ export function lanes(graph,points){
   for(const n of graph.nodes)obstacle(n.id,points[n.id])
   for(const n of graph.frames||[]){
     const r=points[n.id]
-    obstacle(n.id,n.preview?r:{...r,h:32})
+    const [title,tools]=frameObstacles(n,r)
+    obstacle(n.id,title)
+    if(tools)obstacle(Symbol(),tools)
   }
   // Search visits many small intervals. Obstacles are indexed before wires,
   // so the first collision tells us whether the step is blocked or busy.
@@ -254,7 +317,7 @@ export function lanes(graph,points){
     function consider(pairs,offset,initial=false){
       let score=cost(pairs,edge,initial?hits:null)+(pairs.length-4)*22
       if(previous.length&&score<best){
-        for(const run of straightRuns(pairs))for(const other of previous)if(crosses(run,other))score+=85
+        for(const run of straightRuns(pairs))for(const other of previous)if(crosses(run,other))score+=other.crossingCost
       }
       if(score<best){chosen={pairs,offset,score};best=score}
     }
@@ -264,12 +327,26 @@ export function lanes(graph,points){
     const length=Math.abs(span)+Math.abs(d-b)
     const opposed=i===-k&&j===-l&&span>0
     const same=i===k&&j===l
-    if(opposed)elbow(mid,true)
-    else if(same){
+    if(opposed){
+      const turn=graph.parallel?.get(edge)
+      if(turn&&!probe)elbow(turn.offset,true)
+      if(best>length+.01)elbow(mid,true)
+    }else if(same){
       const bound=sign>0?Math.max(a,c):Math.min(a,c)
-      for(let extra=22;extra<=(probe?64:248);extra+=18){
+      // A vertical return with an outcome needs room for its label.
+      const labelled=graph.workflow&&i&&edge.outcome
+      const limit=probe&&!graph.workflow?64:248
+      for(let extra=labelled?48:22;extra<=limit;extra+=labelled?40:18){
         elbow(bound+sign*extra)
         if(best<=length+2*extra)break
+      }
+      // For wide parallel groups, also try a clear return just outside
+      // the group before accepting several jumps through the branches.
+      if(graph.workflow&&!probe&&best>length+2*limit){
+        for(const t of tracks[i?0:1]){
+          const distance=(t-bound)*sign
+          if(distance>limit&&length+2*distance<best)elbow(t)
+        }
       }
     }else if(i*k+j*l===0&&i*(u-x)+j*(v-y)>16&&k*(x-u)+l*(y-v)>16){
       consider([[x,y],i?[u,y]:[x,v],[u,v]])
@@ -424,6 +501,8 @@ export function lanes(graph,points){
     cost(pairs,edge,null,true)
     if(graph.edges?.length<=100){
       const runs=straightRuns(pairs)
+      // A crossing through the middle of a fork also obscures branch labels.
+      for(const run of runs)run.crossingCost=graph.parallel?.has(edge)?250:crossingCost
       previous.push(...runs)
       remember(edge.a,runs.slice(0,2))
       remember(edge.b,runs.slice(-2))
@@ -444,6 +523,44 @@ export function lanes(graph,points){
       }
     }
     return false
+  }
+  // Keep the dragged segment and both ports. If a connecting leg now
+  // crosses a card, repair just that leg instead of discarding the drag.
+  route.drag=({edge,pairs,segment,start,end},dx,dy)=>{
+    const shift=(x,y)=>slide(pairs,segment,x,y,points[edge.a],points[edge.b])
+    const clear=path=>usable(path,start,end)&&!route.blocked(edge,path,true)
+    const path=shift(dx,dy)
+    if(path===pairs||clear(path))return path
+    if(!big&&usable(path,start,end)){
+      const fixed=[path[0]]
+      for(let n=1;n<path.length;n++){
+        const a=path[n-1],b=path[n]
+        if(n>1&&n<path.length-1&&route.blocked({},[a,b])){
+          // Leave the requested line as late as possible and rejoin it
+          // promptly. A minimum-bend detour can undo the entire drag.
+          const axis=a[0]===b[0]?0:1
+          function follow(p,q){
+            const off=p[axis]===q[axis]&&p[axis]!==a[axis]
+            return searchStep(p,q)+(off?0.75*Math.abs(q[1-axis]-p[1-axis]):0)
+          }
+          const detour=around(a,b,boxes,follow,[[],[]])
+          if(!detour)break
+          fixed.push(...detour.slice(1))
+        }else fixed.push(b)
+      }
+      const result=turns(fixed)
+      if(fixed.at(-1)===path.at(-1)&&clear(result))return result
+    }
+    // A corner may itself be inside a card. Preview the closest usable
+    // lane at its boundary so pointer-up commits exactly what was shown.
+    const axis=pairs[segment][0]===pairs[segment+1][0]?0:1
+    const origin=pairs[segment][axis],at=origin+(axis?dy:dx)
+    const candidates=[...tracks[axis]].filter(t=>Math.abs(t-at)<Math.abs(at-origin))
+      .sort((p,q)=>Math.abs(p-at)-Math.abs(q-at))
+    for(const t of candidates.slice(0,16)){
+      const adjusted=shift(t-origin,t-origin)
+      if(clear(adjusted))return adjusted
+    }
   }
   return route
 }

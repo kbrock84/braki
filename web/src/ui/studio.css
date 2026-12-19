@@ -86,7 +86,8 @@
 #expansion {display:flex;gap:5px}
 #expansion:empty {display:none}
 .linkedPreview {position:absolute;inset:0;pointer-events:none}
-.frameHeader .grip {min-width:0}
+.frameHeader .grip {min-width:0;max-width:calc(var(--title-width) - 58px)}
+.frameHeader [data-inside] {margin-left:auto}
 .frameHeader .grip span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @container (max-width:810px) {
   .topleft button.bar {font-size:0;gap:0;padding:0 8px}
@@ -143,7 +144,7 @@
 .frameHeader button,.toggle {height:24px;width:24px;padding:0;color:var(--sub);border-radius:5px}
 .frameHeader .grip {
   flex:1;justify-content:start;cursor:grab;color:var(--ink);
-  font-size:min(20px,calc(13px * var(--fold-scale,1)));font-weight:600;
+  font-size:min(17px,calc(13px * var(--fold-scale,1)));font-weight:600;
 }
 .grip small {font:11px var(--mono)}
 .frameHeader button:hover {color:var(--highlight);background:var(--chosen)}
@@ -181,7 +182,6 @@
 #handles rect {fill:var(--card);stroke:var(--accent);stroke-width:2;pointer-events:all}
 #handles rect:hover {fill:var(--accent)}
 #board.bending #handles rect {display:none}
-#board.bending .wire.blocked .stroke {stroke:var(--error);stroke-opacity:1;stroke-dasharray:5 4}
 .wire:is(:hover,.selected) {opacity:1}
 #wires.following .wire:not(.incident,.selected),
 #wires.crowded:has(.wire:hover) .wire:not(:hover,.selected) {opacity:.12}

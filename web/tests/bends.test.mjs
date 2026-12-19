@@ -70,3 +70,32 @@ test('manual detours round trip in source and SVG, and reset independently by ex
   assert.equal(studio(annotate(text,d=>remap(d,key,'a>c'))).bends,undefined)
   assert.equal(studio(removeHints(text,model,new Set([0]))).bends,undefined)
 })
+
+test('dragging a return through the open part of a header keeps the drop and clears intervening cards',()=>{
+  const edge={a:'check',b:'retry'}
+  const graph={nodes:[{id:'check'},{id:'review'},{id:'retry'}],frames:[{id:'fix',text:'Corrections'}],edges:[edge]}
+  const boxes={
+    check:{x:144,y:0,w:178,h:44},
+    review:{x:144,y:154,w:178,h:44},
+    fix:{x:0,y:307,w:462,h:260},
+    retry:{x:144,y:358,w:178,h:44},
+  }
+  const line={edge,start:[197,43,0,1],end:[195,359,0,-1],segment:2,
+    pairs:[[197,43],[197,64],[-17,64],[-17,282],[195,282],[195,359]]}
+  const plan=lanes(graph,boxes)
+  const path=plan.drag(line,108,0)
+  assert.deepEqual(path,[[197,43],[197,64],[91,64],[91,282],[195,282],[195,359]])
+  const around=plan.drag(line,210,0)
+  assert.ok(usable(around,line.start,line.end))
+  assert.ok(!plan.blocked(edge,around,true))
+  assert.notDeepEqual(around,line.pairs)
+
+  // When the last turn is below the title, only the span at the title
+  // should detour. The rest of the run stays under the pointer.
+  const lower={...line,end:[195,423,0,-1],
+    pairs:[[197,43],[197,64],[-20,64],[-20,379],[195,379],[195,423]]}
+  const inside=lanes(graph,{...boxes,retry:{...boxes.retry,y:422}})
+  const shifted=inside.drag(lower,100,0)
+  assert.ok(shifted.some(([x,y])=>x===80&&y===64))
+  assert.ok(!inside.blocked(edge,shifted,true))
+})
