@@ -712,7 +712,7 @@ function moveLayout(points){
 function expandInView(ids,expanded){
   if(!ids.length||!model.valid)return
   focusFile=null
-  editStudio(d=>setExpansion(d,ids,expanded,board.graph),true)
+  board.keepView(ids, () => editStudio(d=>setExpansion(d,ids,expanded,board.graph)))
 }
 function toggleFrame(id){
   const g=board.graph

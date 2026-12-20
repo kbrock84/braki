@@ -67,6 +67,26 @@ export function canvas(actions) {
     x=at.x-p.x*scale; y=at.y-p.y*scale
     transform()
   }
+  // Anchor a single toggle, or the section nearest the viewport center
+  // when a whole level changes. Layout can move a frame as well as resize it.
+  function keepView(ids, edit) {
+    const mid=inside(center())
+    let anchor, nearest=Infinity
+    for (const id of ids) {
+      const p=points[id]
+      if (!p) continue
+      const distance=Math.hypot(mid.x-p.x-p.w/2,mid.y-p.y-p.h/2)
+      if (distance<nearest) {anchor=id;nearest=distance}
+    }
+    const before=points[anchor]
+    edit()
+    const after=points[anchor]
+    if (!before || !after || before===after) return
+    autoFit=false
+    x+=(before.x-after.x)*scale
+    y+=(before.y-after.y)*scale
+    transform()
+  }
   const paths=new Map()
   function grips(index){
     const {pairs,labelBox}=paths.get(+index)||{}
@@ -541,7 +561,7 @@ export function canvas(actions) {
     reveal(board.querySelector('.card.selected')?.dataset.id)
   }).observe(board)
   return {
-    draw,fit,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
+    draw,fit,keepView,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
     get graph(){return graph},get points(){return points},
   }
