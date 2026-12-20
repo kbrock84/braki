@@ -959,15 +959,17 @@ window.addEventListener('click',e=>{
 })
 dialog.addEventListener('click',e=>{if (e.target===dialog && !dialog.matches(':hover')) dialog.close()})
 window.addEventListener('keydown',e=>{
-  if (!file || dialog.open || document.querySelector('[popover]:popover-open')) return
+  if (!file) return
   const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey
+  const blocked=dialog.open || document.querySelector('[popover]:popover-open')
   if (mod && !e.altKey && !e.shiftKey && !e.isComposing && (key==='k' || key==='p')) {
     e.preventDefault()
+    if (blocked) return
     $('#menu').hidden=true
     if (!e.repeat) palette.open(key==='k'?'diagrams':'actions')
     return
   }
-  if (palette.isOpen()) return
+  if (blocked || palette.isOpen()) return
   if (key==='escape') {
     if(board.cancelLine())return
     if (!$('#menu').hidden) {
