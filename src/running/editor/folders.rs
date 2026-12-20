@@ -15,6 +15,7 @@ pub(super) struct Discovery {
     folders: BTreeSet<String>,
     pub save_folder: String,
     pub limited: bool,
+    pub recursive: bool,
 }
 
 // Use the actual directory spelling only if the preset resolves here.
@@ -54,7 +55,7 @@ impl Discovery {
         let save_folder = preset(root, ".braki").unwrap_or_else(|| ".braki".into());
         let diagrams = preset(root, "diagrams").unwrap_or_else(|| "diagrams".into());
         let folders = BTreeSet::from([save_folder.clone(), diagrams]);
-        let mut index = Self { folders, save_folder, limited: false };
+        let mut index = Self { folders, save_folder, limited: false, recursive };
         if recursive {
             index.walk(root);
         }

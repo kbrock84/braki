@@ -1,16 +1,19 @@
 <script lang="ts">
+  import { SvelteMap } from 'svelte/reactivity'
   import DiagramList from './DiagramList.svelte'
   import type { DiagramItem } from './mountSidebar.svelte.ts'
   import { directory } from '../../storage/storage.js'
 
-  let { items, scope, onopen, onmenu }: {
+  let { items, scope, recursive, onopen, onmenu }: {
     items: DiagramItem[]
+    recursive: boolean
     scope: string | null
     onopen: (id: string) => void
     onmenu: (el: HTMLButtonElement) => void
   } = $props()
 
   let filter = $state('')
+  const expanded = new SvelteMap<string, boolean>()
   const groups = $derived.by(() => {
     const query = filter.trim().toLowerCase()
     const folders = new Map<string, DiagramItem[]>()
@@ -28,7 +31,10 @@
   <input aria-label="Filter project diagrams" placeholder="Filter diagrams or paths" type="search" bind:value={filter} />
 {/if}
 {#each groups as [dir, files] (dir)}
-  <details open>
+  <details
+    open={!!filter.trim() || (expanded.get(dir) ?? (!recursive || !dir))}
+    ontoggle={e => { if (!filter.trim()) expanded.set(dir, e.currentTarget.open) }}
+  >
     <summary title={dir || 'Project root'}>
       <span>{dir || 'Project root'}</span>
       <span>{files.length}</span>
