@@ -1,6 +1,7 @@
 import { $, esc, modal } from '../../ui/ui.js'
 
 export const shortcuts = [
+  ['Ctrl K','Search loaded diagrams'],['Ctrl P','Search editor actions'],
   ['V','Select and move'],['B','Browse every block'],['C','Connect two blocks'],['H / Space','Pan the canvas'],
   ['T / N','Place text or a note'],['F','Fit the whole diagram'],['+ / −','Zoom in or out'],
   ['/','Search blocks'],['Enter','Open the selected sub-diagram'],['Delete','Remove selection'],
@@ -13,6 +14,11 @@ export const previewOrigin = /^http:\/\/127\.0\.0\.1:\d+$/.test(origin) ? origin
 
 const articles = {
   'First diagram': `Start with **+** beside Diagrams. Name the drawing and choose a blank canvas or an editable example. The name in the header opens the diagram menu.
+
+## Find diagrams and actions
+Press **Ctrl K** to search loaded browser drafts and connected CLI diagrams by title, file name or path. Press **Ctrl P** for editor actions. On a Mac, use **Command** instead of **Ctrl**. You can also open either list from the diagram name in the header.
+
+Use the arrow keys to move, **Enter** to select and **Esc** to close. To print, search actions for **Print page**.
 
 ## Explore Software factory
 Choose **Software factory** under **Start with** to make a fresh copy. Expand **Build & review**, then **CI checks**, to see four tests run in parallel. Follow the **Canary rollback** trace from approval to the incident note. You can explore and edit this example without running it.
