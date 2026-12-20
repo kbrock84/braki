@@ -28,11 +28,17 @@ fn standalone_svg_preserves_the_diagram_but_drops_active_links() {
 #[test]
 fn preview_limits_include_branch_products_inside_groups() {
     let side = vec!["[Item]"; 33].join(", ");
-    let source = format!("group[Orders] {{ {side} > {side} }}");
-    for args in [&["-", "--safe"][..], &["check", "-", "--safe"]] {
-        let result = pipe(args, &source);
-        assert!(!result.status.success() && result.stdout.is_empty());
-        assert!(String::from_utf8(result.stderr).unwrap().contains("too large to preview"));
+    for source in [
+        format!("group[Orders] {{ {side} > {side} }}"),
+        format!("a = row {{ {side} }}\nb = row {{ {side} }}\n{{a}} > {{b}}"),
+        format!("row {{ row {{ {side} }} }} > row {{ {side} }}"),
+        format!("row {{ {side} }} > row {{ {} }}\n[A] > [B] > [C]", vec!["[Item]"; 31].join(", ")),
+    ] {
+        for args in [&["-", "--safe"][..], &["check", "-", "--safe"]] {
+            let result = pipe(args, &source);
+            assert!(!result.status.success() && result.stdout.is_empty());
+            assert!(String::from_utf8(result.stderr).unwrap().contains("too large to preview"));
+        }
     }
 }
 

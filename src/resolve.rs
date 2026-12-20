@@ -210,15 +210,11 @@ pub fn resolve(
         r.collect(&statements, source, true);
     }
     let statements = parse(&entry, r.reporter);
+    let mut arrows = PREVIEW_ARROWS;
     if vocabulary.preview
-        && let Some(span) = preview_limit(&statements, &mut 512, &mut 1024)
+        && let Some(span) = preview_limit(&statements, &mut 512, &mut arrows)
     {
-        r.reporter.error(
-            &entry,
-            span,
-            "diagram too large to preview",
-            Some("use at most 512 nodes and groups and 1024 arrows before merging duplicates".into()),
-        );
+        r.preview_error(span);
         return r.diagram;
     }
     r.collect(&statements, &entry, false);
@@ -234,7 +230,9 @@ pub fn resolve(
     r.diagram
 }
 
-// Count the product of each pair of stops before allocating any of its edges.
+const PREVIEW_ARROWS: usize = 1024;
+
+// Bound the initial allocation as well as the later expansion in spread_edges.
 // Nested groups draw from the same budget as the outer diagram.
 fn preview_limit(list: &[Statement], nodes: &mut usize, arrows: &mut usize) -> Option<Span> {
     for s in list {
@@ -823,10 +821,27 @@ impl Resolver<'_> {
         }
     }
 
+    fn preview_error(&mut self, span: Span) {
+        self.reporter.error(
+            &self.entry,
+            span,
+            "diagram too large to preview",
+            Some(format!("use at most 512 nodes and groups and {PREVIEW_ARROWS} arrows including expanded rows")),
+        );
+    }
+
     /// Rows, columns and grids can't be seen, so an arrow to one goes to everything in it.
     fn spread_edges(&mut self) {
+        let mut remaining = PREVIEW_ARROWS;
         for edge in std::mem::take(&mut self.diagram.edges) {
             let (from, to) = (self.drawn_in(&edge.from), self.drawn_in(&edge.to));
+            if self.vocabulary.preview {
+                let Some(left) = remaining.checked_sub(from.len().saturating_mul(to.len())) else {
+                    self.preview_error(Span { start: edge.start, end: edge.start + 1 });
+                    return;
+                };
+                remaining = left;
+            }
             let spread = from != [edge.from.as_str()] || to != [edge.to.as_str()];
             let pairs: Vec<(String, String)> =
                 from.iter().flat_map(|a| to.iter().map(|b| (a.to_string(), b.to_string()))).collect();
