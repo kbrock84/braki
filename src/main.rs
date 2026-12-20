@@ -31,6 +31,7 @@ Use - as the file to read from stdin, and -o - to write to stdout.
   -o, --output <file>   where to write; the extension picks SVG or HTML
   -f, --format <format> svg or html, when the extension doesn't say
       --theme <theme>   light or dark, unless the diagram chooses
+      --safe            check or render a standalone SVG without file imports or active links
       --root <folder>   folder that open() and use() may read from (default: the diagram's own)
       --allow-code      let open() run .tsx and .jsx templates, using your Node.js
 
@@ -81,6 +82,7 @@ struct Arguments {
     context: Option<PathBuf>,
     discover: bool,
     allow_code: bool,
+    safe: bool,
     agent: Option<Agent>,
     settings: Settings,
     help: bool,
@@ -111,6 +113,7 @@ fn read_arguments() -> Result<Arguments, lexopt::Error> {
             Long("root") => arguments.root = Some(parser.value()?.into()),
             Long("context") => arguments.context = Some(parser.value()?.into()),
             Long("allow-code") => arguments.allow_code = true,
+            Long("safe") => arguments.safe = true,
             Long("live") => arguments.settings.live = true,
             Long("from-editor") => {
                 arguments.settings.live = true;
@@ -157,6 +160,18 @@ fn run() -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     let words: Vec<&str> = arguments.words.iter().map(String::as_str).collect();
+    if arguments.safe {
+        if matches!(words.first(), Some(&("run" | "edit" | "review" | "architecture" | "guide"))) {
+            return Err("--safe is only for drawing and checking diagrams".into());
+        }
+        if arguments.allow_code
+            || arguments.root.is_some()
+            || arguments.format == Some(Format::Html)
+            || arguments.output.as_ref().is_some_and(|o| o.to_lowercase().ends_with(".html"))
+        {
+            return Err("--safe only supports standalone SVG without --root or --allow-code".into());
+        }
+    }
     if arguments.discover && words.first() != Some(&"edit") {
         return Err("--discover is only for braki edit".into());
     }
@@ -212,13 +227,11 @@ fn run() -> Result<ExitCode, String> {
     let folder = path.parent().unwrap_or(&here);
     let root = arguments.root.as_ref().map_or(folder.to_path_buf(), |root| here.join(root));
     let files = FileOpener::new(root, arguments.allow_code);
-    let mut options = Options {
-        format,
-        name: path.to_string_lossy().into_owned(),
-        dark: arguments.dark,
-        open: Box::new(|path, from| files.open(path, from)),
-        ..Options::default()
-    };
+    let mut options =
+        Options { format, name: path.to_string_lossy().into_owned(), dark: arguments.dark, ..Options::default() };
+    if !arguments.safe {
+        options.open = Box::new(|path, from| files.open(path, from));
+    }
     if running {
         let agent = arguments.agent.unwrap_or_else(|| running::usual_agent(&here));
         let planned = plan(&source, &options, agent);
@@ -240,7 +253,8 @@ fn run() -> Result<ExitCode, String> {
         }
         return running::start(&plan, &path, &here, arguments.settings, pictures);
     }
-    let mut result = render(&source, &options);
+    let mut result =
+        if arguments.safe { braki::preview(&source, &options.name, options.dark) } else { render(&source, &options) };
     if checking {
         let planned = plan(&source, &options, Agent::Claude);
         let known: Vec<String> = result.diagnostics.iter().map(Diagnostic::to_string).collect();

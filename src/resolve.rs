@@ -93,6 +93,7 @@ pub struct Diagram {
 
 #[derive(Default)]
 pub struct Vocabulary {
+    pub disable_links: bool,
     pub shapes: IndexSet<String>,
     pub icons: IndexSet<String>,
     pub layouts: IndexSet<String>,
@@ -846,7 +847,9 @@ impl Resolver<'_> {
         for word in words {
             let w = word.value.as_str();
             if let Some(basic) = basic_look(w) {
-                look.add(basic);
+                if !self.vocabulary.disable_links || basic.href.is_none() {
+                    look.add(basic);
+                }
             } else if let Some(color) = self.vocabulary.colors.get(w) {
                 look.color = Some(*color);
             } else if self.vocabulary.shapes.contains(w) && !on_edge {

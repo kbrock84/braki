@@ -68,6 +68,12 @@ braki check examples/checkout.braki        # only report mistakes
 braki guide                                # print the guide, e.g. for a prompt
 ```
 
+For editors and Markdown previews, pipe one standalone diagram to `braki - --safe -o -`.
+It writes SVG to stdout and diagnostics to stderr. Use `braki check - --safe` for diagnostics alone.
+Both commands reject `open()` and `use()`. Preview images omit clickable links.
+The flag also works with a named diagram. It cannot be combined with HTML, `--allow-code`,
+`--root` or workflow execution. It does not limit memory or CPU use.
+
 It's a Rust library too:
 
 ```rust
