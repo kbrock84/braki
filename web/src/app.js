@@ -6,6 +6,8 @@ import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
 import { mountLayout } from './features/layout/mountLayout.svelte.ts'
+import { mountPalette } from './features/palette/mountPalette.svelte.ts'
+import { commands } from './features/palette/commands.ts'
 import { mountHeader } from './features/header/mountHeader.svelte.ts'
 import { mountSidebar } from './features/workspace/mountSidebar.svelte.ts'
 import { blockTypes, roleFor } from './features/blocks/catalog.ts'
@@ -654,7 +656,8 @@ async function launch() {
   else modal('Review in the live page','<p>Your CLI is running with --no-open. Follow the private live link in your terminal to approve this run.</p>')
 }
 function fileMenu(el) {
-  menu(el,button('rename','edit','Rename diagram')+button('duplicate','copy','Duplicate')+
+  menu(el,button('diagrams','search','Search diagrams')+button('commands','terminal','All actions')+
+    button('rename','edit','Rename diagram')+button('duplicate','copy','Duplicate')+
     button('embed','layers','Embed diagram')+button('storage','saved','Storage details')+
     (cli&&!file.disk?button('toDisk','terminal','Save copy to CLI'):'')+
     (!file.disk?button('delete','trash','Delete draft','danger'):''))
@@ -867,7 +870,17 @@ function traceEdge(){
   })
 }
 
+const palette = mountPalette(navigation, () => commands({
+  code, disk: file.disk, connected: !!cli, valid: model.valid, dark: isDark(),
+  rescan: navigation.discover && !navigation.scanning,
+  undo: !!file.undo.length, redo: !!file.redo.length, nested: !!scope, issues: !!model.issues.length,
+  expand: !!$('#expansion [data-action=expandAll]'), collapse: !!$('#expansion [data-action=collapseAll]'),
+}, runAction))
+
 const actions={
+  diagrams:()=>palette.open('diagrams'),commands:()=>palette.open('actions'),
+  layoutOptions:()=>$('[popovertarget="layout-options"]').click(),
+  appearance:()=>$('[popovertarget=appearance]').click(),print:()=>window.print(),
   nameSystems:()=>{
     try{
       if(commit(text=>nameSystems(text,model)))toast('Replaced numbered names · Undo with Ctrl Z')
@@ -950,8 +963,17 @@ window.addEventListener('click',e=>{
 })
 dialog.addEventListener('click',e=>{if (e.target===dialog && !dialog.matches(':hover')) dialog.close()})
 window.addEventListener('keydown',e=>{
-  if (!file || dialog.open || document.querySelector('[popover]:popover-open')) return
+  if (!file) return
   const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey
+  const blocked=dialog.open || document.querySelector('[popover]:popover-open')
+  if (mod && !e.altKey && !e.shiftKey && !e.isComposing && (key==='k' || key==='p')) {
+    e.preventDefault()
+    if (blocked) return
+    $('#menu').hidden=true
+    if (!e.repeat) palette.open(key==='k'?'diagrams':'actions')
+    return
+  }
+  if (blocked || palette.isOpen()) return
   if (key==='escape') {
     if(board.cancelLine())return
     if (!$('#menu').hidden) {
