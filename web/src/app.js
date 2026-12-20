@@ -710,16 +710,19 @@ function moveLayout(points){
   catch(error){render();toast(error.message,6000);return false}
   return true
 }
-function expandInView(ids,expanded){
+function expandInView(expanded,id=null){
+  const ids=id===null?board.graph.expandable:[id]
   if(!ids.length||!model.valid)return
   focusFile=null
-  editStudio(d=>setExpansion(d,ids,expanded,board.graph),true)
+  const edit=d=>setExpansion(d,ids,expanded,board.graph)
+  if(id===null && board.autoFit)return editStudio(edit,true)
+  board.keepView(ids, () => editStudio(edit))
 }
 function toggleFrame(id){
   const g=board.graph
   if(!g.toggles.has(id))return
   const focused=document.activeElement?.dataset.toggle===id
-  expandInView([id],!g.frames.some(n=>n.id===id))
+  expandInView(!g.frames.some(n=>n.id===id),id)
   if(focused)$$('#world [data-toggle]').find(b=>b.dataset.toggle===id)?.focus({preventScroll:true})
 }
 function service(){
@@ -871,8 +874,8 @@ const actions={
     }catch(error){toast(error.message,6000)}
   },
   expandHere:()=>toggleFrame(selected.id),
-  expandAll:()=>expandInView(board.graph.expandable,true),
-  collapseAll:()=>expandInView(board.graph.expandable,false),
+  expandAll:()=>expandInView(true),
+  collapseAll:()=>expandInView(false),
   overview:()=>mapMode(false),allLinks:()=>mapMode(true),
   filterChanges:()=>{focusChanges=!focusChanges;deselect();render(true)},
   service,trace:traces,traceEdge,clearTrace:()=>showTrace(null),

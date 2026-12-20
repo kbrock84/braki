@@ -67,6 +67,39 @@ export function canvas(actions) {
     x=at.x-p.x*scale; y=at.y-p.y*scale
     transform()
   }
+  // Anchor a single toggle, or the section nearest the viewport center
+  // when a whole level changes. Layout can move a frame as well as resize it.
+  function keepView(ids, edit) {
+    const mid=inside(center())
+    let anchor, nearest=Infinity, closestCenter=Infinity
+    for (const id of ids) {
+      const p=points[id]
+      if (!p) continue
+      // A large frame can surround the viewport while its center is offscreen.
+      const dx=Math.abs(mid.x-p.x-p.w/2), dy=Math.abs(mid.y-p.y-p.h/2)
+      const distance=Math.hypot(Math.max(0,dx-p.w/2),Math.max(0,dy-p.h/2))
+      const centerDistance=Math.hypot(dx,dy)
+      if (distance<nearest || (distance===nearest && centerDistance<closestCenter)) {
+        anchor=id
+        nearest=distance
+        closestCenter=centerDistance
+      }
+    }
+    const before=points[anchor]
+    edit()
+    const after=points[anchor]
+    if (!before || !after || before===after) return
+    autoFit=false
+    x+=(before.x-after.x)*scale
+    y+=(before.y-after.y)*scale
+    // The frame origin may be offscreen when it shrinks to a card.
+    // Keep its header reachable without centering an oversized frame.
+    const offset=revealOffset(x+after.x*scale,y+after.y*scale,scale,
+      board.clientWidth,board.clientHeight,Math.min(before.w,after.w),Math.min(before.h,after.h))
+    x+=offset.x
+    y+=offset.y
+    transform()
+  }
   const paths=new Map()
   function grips(index){
     const {pairs,labelBox}=paths.get(+index)||{}
@@ -541,8 +574,8 @@ export function canvas(actions) {
     reveal(board.querySelector('.card.selected')?.dataset.id)
   }).observe(board)
   return {
-    draw,fit,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
+    draw,fit,keepView,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
-    get graph(){return graph},get points(){return points},
+    get graph(){return graph},get points(){return points},get autoFit(){return autoFit},
   }
 }
