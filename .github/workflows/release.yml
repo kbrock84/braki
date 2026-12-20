@@ -22,6 +22,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,14 +36,9 @@ jobs:
           cat licenses.txt
           if grep -vE '\b(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Zlib)\b' licenses.txt; then exit 1; fi
           if grep -E 'AND .*(GPL|MPL|EPL|CDDL)|(GPL|MPL|EPL|CDDL)[^ ]* AND' licenses.txt; then exit 1; fi
-      - run: cargo test --locked -- --include-ignored
-      - name: Build and test the diagram editor
-        if: runner.os == 'Linux'
-        run: |
-          rustup target add wasm32-unknown-unknown
-          npm --prefix web ci
-          npm --prefix web test
-      - run: cargo bench --locked
+      - run: cargo build --locked
+      - name: Run the Braki CI workflow
+        run: node .github/ci.mjs
 
   build:
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'

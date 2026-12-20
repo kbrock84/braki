@@ -1,0 +1,15 @@
+diagram[Braki CI](down)
+
+tests    = run("Rust tests", "cargo test --locked -- --include-ignored")
+markdown = run("GitHub tests", "node --test tools/markdown.test.mjs tools/ci.test.mjs")
+previews = run("Check diagrams", "node tools/markdown.mjs --check README.md docs/github.md")
+os       = run("Platform", "node -p process.platform")
+wasm     = run("Install WebAssembly target", "rustup target add wasm32-unknown-unknown")
+install  = run("Editor dependencies", "npm --prefix web ci")
+editor   = run("Build and test editor", "npm --prefix web test")
+bench    = run("Benchmarks", "cargo bench --locked")
+
+{tests} > {os}
+{markdown} > {previews} > {os}
+{os:linux} > {wasm} > {install} > {editor} > {bench}
+{os} -other> {bench}
