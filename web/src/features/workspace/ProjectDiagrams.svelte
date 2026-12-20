@@ -31,11 +31,16 @@
   <input aria-label="Filter project diagrams" placeholder="Filter diagrams or paths" type="search" bind:value={filter} />
 {/if}
 {#each groups as [dir, files] (dir)}
+  {@const current = files.some(file => file.current)}
+  {@const open = expanded.get(dir) ?? (!recursive || !dir || current)}
   <details
-    open={!!filter.trim() || (expanded.get(dir) ?? (!recursive || !dir))}
-    ontoggle={e => { if (!filter.trim()) expanded.set(dir, e.currentTarget.open) }}
+    open={!!filter.trim() || open}
+    ontoggle={e => {
+      // Native toggle also fires when selection or filtering opens a folder.
+      if (!filter.trim() && e.currentTarget.open !== open) expanded.set(dir, e.currentTarget.open)
+    }}
   >
-    <summary title={dir || 'Project root'}>
+    <summary class:current title={dir || 'Project root'}>
       <span>{dir || 'Project root'}</span>
       <span>{files.length}</span>
     </summary>
@@ -52,6 +57,7 @@
     font: 12px var(--mono); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   }
   summary:hover { color: var(--ink) }
+  details:not([open]) summary.current { color: var(--highlight); font-weight: 600 }
   summary span:last-child { float: right; margin-left: 6px }
   details :global(.row) { margin-left: 10px }
 </style>
