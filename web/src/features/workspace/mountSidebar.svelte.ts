@@ -10,7 +10,7 @@ export interface DiagramItem {
   children: { id: string, text: string }[]
 }
 
-type Action = 'new' | 'import' | 'file' | 'codebase' | 'changes' | 'browse' | 'connect'
+type Action = 'new' | 'import' | 'file' | 'codebase' | 'changes' | 'browse' | 'connect' | 'rescan'
 export interface SidebarActions {
   onaction: (action: Action, anchor: HTMLButtonElement) => void
   onopen: (id: string) => void
@@ -26,6 +26,9 @@ export function mountSidebar(target: HTMLElement, actions: SidebarActions) {
     scope: null as string | null,
     folder: '',
     connected: false,
+    discover: false,
+    limited: false,
+    scanning: false,
     online: false,
   })
   mount(Sidebar, { target, props: { state, ...actions } })

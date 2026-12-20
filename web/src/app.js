@@ -11,8 +11,8 @@ import { mountSidebar } from './features/workspace/mountSidebar.svelte.ts'
 import { blockTypes, roleFor } from './features/blocks/catalog.ts'
 import { openPicker } from './features/blocks/openPicker.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
-import { openDrafts, draft, bridge, fileName, unique, save, receiveDisk, serialize } from './storage/storage.js'
-import { docs, keys } from './features/help/docs.js'
+import { openDrafts, draft, bridge, fileName, directory, unique, save, receiveDisk, serialize } from './storage/storage.js'
+import { docs, keys, previewOrigin } from './features/help/docs.js'
 import { themes, themeName, isShape, isDark } from './canvas/art/themes.js'
 import { restyle, isColor, taskColor } from './canvas/art/color.js'
 
@@ -54,7 +54,7 @@ const navigation = mountSidebar(sidebar, {
 const compact=matchMedia('(max-width: 980px)')
 const small=()=>compact.matches
 compact.addEventListener('change',()=>sidebar.hidden=small())
-let types, compile, browser, cli, folder='', disk=[], file, model, scope=null, selected, edge, code=false
+let types, compile, browser, cli, folder='', saveFolder='.braki/', disk=[], file, model, scope=null, selected, edge, code=false
 let allLinks=false,focusFile=null
 let focusChanges=true,trace=null,saveTimer,polling=false,running=false,online=false
 const board=canvas({select,embedded:name=>{
@@ -64,7 +64,8 @@ const board=canvas({select,embedded:name=>{
   refresh:()=>render(),position:points=>moveLayout(points)})
 const files=()=>[...browser.files,...disk]
 const workspace=()=>file.disk ? disk : browser.files
-const fileTitle=f=>f===file&&model?.title || f.source.match(/^\s*diagram\[([^\]\n]+)\]/m)?.[1] || f.name.slice(0,-6)
+const basename = name => name.slice(directory(name).length)
+const fileTitle=f=>f===file&&model?.title || f.source.match(/^\s*diagram\[([^\]\n]+)\]/m)?.[1] || basename(f.name).slice(0,-6)
 const store=f=>f.disk?cli:browser
 const sourceMap=f=>Object.fromEntries((f.disk?disk:browser.files).map(d=>[d.name,d.source]))
 const inspect=text=>compile(file.name,text,{...sourceMap(file),[file.name]:text},isDark())
@@ -148,6 +149,7 @@ function entry(f) {
 function tree() {
   navigation.scope = scope
   navigation.disk = disk.map(entry)
+  if (navigation.discover) navigation.disk.sort((a,b) => a.name.localeCompare(b.name))
   navigation.local = browser.files.map(entry)
     .sort((a,b)=>Number(b.name===starter)-Number(a.name===starter))
   header.title = fileTitle(file)
@@ -441,6 +443,7 @@ function browse(point) {
 }
 
 function create(name,source,onDisk=false) {
+  if (!onDisk) name=basename(name)
   const list=onDisk?disk:browser.files
   const f=draft(unique(name,list),source,null,onDisk)
   list.unshift(f)
@@ -448,13 +451,21 @@ function create(name,source,onDisk=false) {
   touched()
   return f
 }
+function destination(adding) {
+  if (!cli) return ''
+  if (!navigation.discover) return `<label class="check"><input name="disk" type="checkbox" ${file.disk?'checked':''}> Save to ${esc(folder)} with CLI</label>`
+  const selected=adding ? saveFolder : file.disk ? directory(file.name) : null
+  const dirs=new Set([saveFolder, '', ...disk.map(f=>directory(f.name))])
+  const options=[...dirs].map(dir=>`<option value="cli:${esc(dir)}" ${dir===selected?'selected':''}>${esc(folder+'/'+dir)}</option>`)
+  return `<label>Save in<select name="destination"><option value="">Browser drafts</option>${options.join('')}</select></label>`
+}
 function nameDialog(mode) {
   const adding=mode==='new', rename=mode==='rename'
   const initial=adding?'Untitled diagram':fileTitle(file)+(rename?'':' copy')
   modal(adding?'New diagram':rename?'Rename diagram':'Duplicate diagram',
     `<form id="naming"><label>Diagram name<input autofocus name="name" maxlength="100" value="${esc(initial)}" required></label>
       ${adding?`<label>Start with<select name="template"><option value="">Blank canvas</option>${Object.entries(samples).map(([name,source])=>`<option value="${name}">${esc(fileTitle({name,source}))}</option>`).join('')}</select></label>`:''}
-      ${rename?'<small>The file name stays the same so links keep working.</small>':cli?`<label class="check"><input name="disk" type="checkbox" ${file.disk?'checked':''}> Save to ${esc(folder)} with CLI</label>`:''}
+      ${rename?'<small>The file name stays the same so links keep working.</small>':destination(adding)}
       ${adding?`<div class="duo">${button('codebase','folder','Codebase map','border')}${button('changes','flow','Change graph','border')}</div>`:''}
       <footer><button class="primary">${rename?'Rename':'Create diagram'}</button></footer></form>`)
   $('#naming input').select()
@@ -469,17 +480,21 @@ function nameDialog(mode) {
     const source=range?replace(text,range,value):`diagram[${label(name)}]\n\n`+text
     dialog.close()
     if (rename) change(source)
-    else create(fileName(name),adding?source:serialize(file,source),!!data.disk)
+    else {
+      const dir=data.destination?.slice(4) || ''
+      create(dir+fileName(name),adding?source:serialize(file,source),!!(data.disk || data.destination))
+    }
   }
 }
 function embed() {
-  const others=workspace().filter(f=>f!==file)
+  const dir=directory(file.name)
+  const others=workspace().filter(f=>f!==file && f.name.startsWith(dir))
   modal('Embed a diagram','<p>Choose a drawing from this workspace. Its steps stay separate from the active workflow.</p>'+
-    (others.map((f,i)=>button('embed-'+i,'layers',fileTitle(f),'wide border')).join('')||'<p>Create or import another file first.</p>'))
+    (others.map((f,i)=>button('embed-'+i,'layers',file.disk && navigation.discover ? f.name.slice(dir.length) : fileTitle(f),'wide border')).join('')||'<p>Add another diagram here or in a subfolder first.</p>'))
   for (const [i,el] of $$('#modal .wide').entries()) el.onclick=()=>{
     const part=others[i], id=ident(fileTitle(part),model.nodes)
     dialog.close()
-    if (commit(text=>append(text,model,scope,`${id} = open(${quoted('./'+part.name)})[${label(fileTitle(part))}]`))) board.fit()
+    if (commit(text=>append(text,model,scope,`${id} = open(${quoted('./'+part.name.slice(dir.length))})[${label(fileTitle(part))}]`))) board.fit()
   }
 }
 $('#picker').onchange=async e=>{
@@ -504,17 +519,19 @@ function storage() {
 }
 function connectionDialog() {
   if (cli) {
-    modal('Braki CLI',`<p>${online?'Connected to':'Lost connection to'} <strong>${esc(folder)}</strong>. Only .braki files in this folder are shared.</p>
+    modal('Braki CLI',`<p>${online?'Connected to':'Lost connection to'} <strong>${esc(folder)}</strong>. Only .braki files in this folder${navigation.discover?' and discovered subfolders':''} are shared.</p>
     ${!file.disk?button('toDisk','copy','Save copy to CLI','wide border'):''}
     ${button('disconnect','plug','Disconnect this tab','wide border')}
     <small>Stop braki edit in the terminal to revoke the link for every tab.</small>`)
     return
   }
-  modal('Connect CLI',`<p>Work on the same .braki files as your agent and launch workflows on this machine.</p>
-    <p>In your project folder, run</p><pre>braki edit</pre>
-    <p>This opens a connected tab. To stay here, paste its terminal link below.</p>
+  modal('Connect CLI',`<p>Work on local diagrams with your agent and run workflows on this machine.</p>
+    ${previewOrigin ? `<p>For this preview, set <code>BRAKI_EDITOR_ORIGIN</code> to <code>${esc(previewOrigin)}</code> in a new terminal.</p>` : ''}
+    <p>Open a connected tab from your project folder.</p><pre>braki edit</pre>
+    <p>Keep the terminal open. Press Ctrl+C to disconnect.</p>
+    <p>To connect this tab, add <code>--no-open</code> and paste the private link below.</p>
     <form id="pair"><label>Private link from the terminal<input autofocus type="password" name="link" required autocomplete="off" placeholder="Paste the link here"></label>
-    <small>This tab can read and save .braki files in that folder. Runs open separately for approval.</small>
+    <small>By default, the editor shares diagrams in the current folder, .braki/ and diagrams/. Runs require separate approval.</small>
     <div class="formError"></div>
     <footer><button type="button" data-action="storageDocs">Setup guide</button><button class="primary">Connect</button></footer></form>`)
   $('#pair').onsubmit=async e=>{
@@ -527,9 +544,15 @@ function connectionDialog() {
     } catch (err) {e.target.querySelector('.formError').textContent=err.message}
   }
 }
+function projectFolders(data) {
+  saveFolder=(data.saveFolder || '.braki')+'/'
+  navigation.limited=!!data.limited
+}
 async function pair(link,open) {
-  const session=bridge(link), data=await session.list([])
+  const session=bridge(link), data=await session.list([],true)
   cli=session; folder=data.folder; online=true
+  navigation.discover=!!data.discover
+  projectFolders(data)
   disk=data.files.map(f=>draft(f.name,f.source,f.version,true)).sort((a,b)=>a.name.localeCompare(b.name))
   running=data.running
   try {sessionStorage.setItem('cli',link)} catch {}
@@ -537,21 +560,26 @@ async function pair(link,open) {
   else tree()
   toast('Connected to '+folder)
 }
-async function poll() {
+async function poll(rescan=false) {
   if (!cli || polling || document.hidden) return
-  const session=cli, snapshot=disk.map(f=>({...f}))
+  const session=cli, snapshot=disk.map(({name,version})=>({name,version}))
   polling=true
+  navigation.scanning=rescan===true
   try {
-    const data=await session.list(snapshot)
+    const data=await session.list(snapshot,rescan===true)
     if (session!==cli) return
+    projectFolders(data)
     online=true
     if (running&&!data.running) toast(data.result?'Workflow finished':'Run stopped. Check the CLI terminal for details.',6000)
     running=data.running
     let changed=false,refresh=false
+    const known=new Map(snapshot.map(f=>[f.name,f.version]))
+    const current=new Map(disk.map(f=>[f.name,f]))
+    const present=new Set(data.files.map(f=>f.name))
     for (const row of data.files) {
-      const f=disk.find(item=>item.name===row.name)
+      const f=current.get(row.name)
       if (!f) {disk.push(draft(row.name,row.source,row.version,true));changed=true;continue}
-      if (f.writing || f.version!==snapshot.find(s=>s.name===row.name)?.version) continue
+      if (f.writing || f.version!==known.get(row.name)) continue
       const previous=f.pending?.version
       if (receiveDisk(f,row,f===file&&!inspector.hidden)) {
         changed=true
@@ -559,9 +587,13 @@ async function poll() {
       }
       if (f===file && previous!==f.pending?.version) showPending()
     }
-    for (const f of disk) {
-      if (snapshot.some(s=>s.name===f.name && s.version && s.version===f.version) &&
-          !data.files.some(r=>r.name===f.name)) {
+    for (const f of [...disk]) {
+      if (f.version && known.get(f.name)===f.version && !present.has(f.name)) {
+        if (f!==file && !f.writing && f.changes===f.savedChanges) {
+          disk.splice(disk.indexOf(f),1)
+          changed=true
+          continue
+        }
         if (f.pending) {
           f.pending=null
           if (f===file) showPending()
@@ -571,13 +603,14 @@ async function poll() {
     }
     if (refresh || changed&&file.disk&&file.source.includes('open(')) render(true)
     else if (changed) tree()
+    if (rescan===true) toast(data.files.length===1 ? 'Found 1 project diagram' : 'Found '+data.files.length+' project diagrams')
   } catch { if(session===cli) online=false }
-  finally { polling=false;status() }
+  finally { polling=false;navigation.scanning=false;status() }
 }
 async function disconnect() {
   await Promise.all(disk.map(saveNow))
   const unsaved=disk.filter(f=>f.error && f.changes!==f.savedChanges)
-  cli=null; disk=[]; online=running=false
+  cli=null; disk=[]; online=running=false; navigation.discover=false
   try {sessionStorage.removeItem('cli')}catch{}
   if (file.disk) setFile(browser.files[0])
   for (const f of unsaved) create(f.name,serialize(f))
@@ -585,7 +618,7 @@ async function disconnect() {
   if (unsaved.length) toast('Unsaved files kept as browser drafts.')
 }
 async function toDisk() {
-  const f=create(fileName(file.name),serialize(file),true)
+  const f=create((navigation.discover?saveFolder:'')+fileName(file.name),serialize(file),true)
   await saveNow(f)
   if (f.error) return storage()
   toast('Saved '+f.name+' in '+folder)
@@ -631,7 +664,7 @@ function exportMenu(el) {
 }
 function svg(name,content) {
   if(!content || !model.valid) return toast('Resolve diagram errors before exporting.')
-  download(file.name.slice(0,-6)+name+'.svg',content,'image/svg+xml')
+  download(basename(file.name).slice(0,-6)+name+'.svg',content,'image/svg+xml')
 }
 function preview() {
   if (!model.svg) return actions.issues()
@@ -856,6 +889,7 @@ const actions={
   canvas:()=>toggleCode(false),code:()=>toggleCode(true),
   theme:()=>theme(!isDark()),
   file:fileMenu,export:exportMenu,storage,preview,
+  rescan:()=>poll(true),
   import:()=>$('#picker').click(),new:()=>nameDialog('new'),rename:()=>nameDialog('rename'),duplicate:()=>nameDialog('duplicate'),
   embed,delete:()=>modal('Delete browser draft?',`<p>${esc(file.name)} will be removed from this browser.</p><footer>${button('close','','Cancel')}${button('confirmDelete','trash','Delete','danger border')}</footer>`),
   confirmDelete:async()=>{
@@ -866,7 +900,7 @@ const actions={
     else create('untitled.braki','diagram[Untitled]\n')
   },
   recover:()=>create(file.name,serialize(file)),
-  download:()=>download(file.name,serialize(file),'text/plain'),
+  download:()=>download(basename(file.name),serialize(file),'text/plain'),
   svg:()=>svg('',model.svg),art:()=>svg('-canvas',board.image()),
   copy:async()=>{await navigator.clipboard.writeText(file.source);toast('Source copied')},
   undo:()=>historyMove('undo'),redo:()=>historyMove('redo'),
@@ -975,6 +1009,6 @@ async function init() {
   }
   if (location.hash==='#docs') docs()
   setInterval(poll,2000)
-  window.addEventListener('focus',poll)
+  window.addEventListener('focus',()=>poll())
 }
 init().catch(e=>modal('Could not open the editor',`<p>${esc(e.message)}</p><p>Refresh the page to try again.</p>`))

@@ -96,11 +96,18 @@ fn inspect(request: &Value) -> Value {
     let options = Options {
         name: name.to_string(),
         dark: request["dark"] == true,
-        open: Box::new(|path, _| {
-            let file = path.strip_prefix("./").unwrap_or(path);
-            if file.ends_with(".braki") && !file.contains(['/', '\\']) {
-                if let Some(text) = request["files"][file].as_str() {
-                    return Ok(Template::Braki(Source { name: file.to_string(), text: text.to_string() }));
+        open: Box::new(|path, from| {
+            let relative = path.strip_prefix("./").unwrap_or(path);
+            if relative.ends_with(".braki")
+                && !relative.contains('\\')
+                && relative.split('/').all(|part| !matches!(part, "" | "." | ".."))
+            {
+                let file = match from.name.rsplit_once('/') {
+                    Some((folder, _)) => format!("{folder}/{relative}"),
+                    None => relative.to_owned(),
+                };
+                if let Some(text) = request["files"][&file].as_str() {
+                    return Ok(Template::Braki(Source { name: file, text: text.to_string() }));
                 }
                 return Err(format!("add {file} to this workspace first"));
             }
@@ -213,6 +220,16 @@ mod tests {
         assert_eq!(result["nodes"][1]["source"]["work"], "${a}");
         assert_eq!(result["edges"][0]["source"]["simple"], true);
         assert_eq!(result["runnable"], true, "{result}");
+    }
+
+    #[test]
+    fn discovered_diagrams_resolve_links_beside_the_referring_file() {
+        let result = inspect(&json!({
+            "name":"services/shop.braki", "source":"child = open(\"./part.braki\")[Detail]",
+            "files":{"part.braki":"[Wrong]", "services/part.braki":"[Inventory]"}
+        }));
+        assert_eq!(result["nodes"][0]["file"], "services/part.braki");
+        assert!(result["svg"].as_str().unwrap().contains("Inventory"));
     }
 
     #[test]

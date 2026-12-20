@@ -1,4 +1,4 @@
-//! Opt-in connection from the web editor. Edit exposes flat .braki files.
+//! Opt-in connection from the web editor. Recursive discovery requires --discover.
 //! Review grants access to a single patch, without a workspace.
 //! A run gets its own process, origin and secret. The editor never receives
 //! the address that can approve the plan, authorize scripts or answer prompts.
@@ -18,6 +18,9 @@ use sha2::{Digest, Sha256};
 
 use super::server::{Received, is_same, receive};
 
+mod folders;
+use folders::Discovery;
+
 const LIMIT: u64 = 512 * 1024;
 
 fn key() -> Result<String, String> {
@@ -36,6 +39,7 @@ pub(super) fn origin() -> Result<String, String> {
 
 struct Workspace {
     folder: PathBuf,
+    discovery: Option<Discovery>,
     open: bool,
     child: Option<Child>,
     result: Option<bool>,
@@ -86,32 +90,58 @@ impl Workspace {
         }
         if path == "/files" {
             let mut files = Vec::new();
-            for item in fs::read_dir(&self.folder).map_err(|e| e.to_string())?.flatten() {
-                let Some(name) = item.file_name().to_str().map(str::to_owned).filter(|s| allowed(s)) else { continue };
-                if let Ok(Some(text)) = read(&item.path()) {
-                    let hash = version(&text);
-                    let changed = body["known"][&name] != hash;
-                    files.push(json!({ "name":name, "version": hash, "source": changed.then_some(text) }));
+            let root = &self.folder;
+            let discover = self.discovery.is_some();
+            let nested = self.discovery.iter().flat_map(|index| index.folders(root));
+            for (dir, folder) in std::iter::once(("", root.clone())).chain(nested) {
+                let entries = match fs::read_dir(folder) {
+                    Ok(entries) => entries,
+                    Err(e) if dir.is_empty() => return Err(e.to_string()),
+                    Err(_) => continue,
+                };
+                for item in entries.flatten() {
+                    let Ok(base) = item.file_name().into_string() else { continue };
+                    if !allowed(&base) {
+                        continue;
+                    }
+                    if let Ok(Some(text)) = read(&item.path()) {
+                        let name = if dir.is_empty() { base } else { format!("{dir}/{base}") };
+                        let hash = version(&text);
+                        let changed = body["known"][&name] != hash;
+                        files.push(json!({ "name":name, "version": hash, "source": changed.then_some(text) }));
+                    }
                 }
             }
             return Ok(json!({
-                "folder":self.folder.file_name().unwrap_or_default().to_string_lossy(), "files":files,
+                "folder":self.folder.file_name().unwrap_or_default().to_string_lossy(), "files":files, "discover":discover,
+                "saveFolder":self.discovery.as_ref().map(|d| &d.save_folder),
+                "limited":self.discovery.as_ref().is_some_and(|d| d.limited),
                 "running":self.child.is_some(), "result":self.result,
             }));
         }
-        let name = body["name"].as_str().filter(|s| allowed(s)).ok_or("invalid diagram name")?;
-        let file = self.folder.join(name);
+        let name = body["name"].as_str().ok_or("missing diagram name")?;
+        let (dir, base) = name.rsplit_once('/').map_or((None, name), |(dir, base)| (Some(dir), base));
+        if !allowed(base) {
+            return Err("invalid diagram name".into());
+        }
+        let source = body["source"].as_str().filter(|s| s.len() <= LIMIT as usize);
+        let folder = match dir {
+            None => self.folder.clone(),
+            Some(dir) => self.discovery.as_ref().ok_or("only this folder is connected")?.directory(
+                &self.folder,
+                dir,
+                path == "/save" && source.is_some() && body["version"].is_null(),
+            )?,
+        };
+        let file = folder.join(base);
         let previous = read(&file)?;
         if previous.as_deref().map(version).as_deref() != body["version"].as_str() {
             return Err("the file changed on disk".into());
         }
         match path {
             "/save" => {
-                let source = body["source"]
-                    .as_str()
-                    .filter(|s| s.len() <= LIMIT as usize)
-                    .ok_or("the file must be at most 512 KiB")?;
-                let temp = self.folder.join(format!(".{}.tmp", key()?));
+                let source = source.ok_or("the file must be at most 512 KiB")?;
+                let temp = folder.join(format!(".{}.tmp", key()?));
                 let mut options = OpenOptions::new();
                 options.write(true).create_new(true);
                 #[cfg(unix)]
@@ -143,7 +173,7 @@ impl Workspace {
                 }
                 let exe = env::current_exe().map_err(|e| e.to_string())?;
                 let mut command = Command::new(exe);
-                command.current_dir(&self.folder).args(["run", name, "--from-editor"]).stdin(Stdio::null());
+                command.current_dir(&self.folder).arg("run").arg(&file).arg("--from-editor").stdin(Stdio::null());
                 if !self.open {
                     command.arg("--no-open");
                 }
@@ -158,7 +188,7 @@ impl Workspace {
 }
 
 enum Access {
-    Edit(Mutex<Workspace>),
+    Edit { workspace: Mutex<Workspace>, listing: Mutex<()>, discover: Option<bool> },
     Review(String),
     Architecture(Value),
 }
@@ -166,7 +196,23 @@ enum Access {
 impl Access {
     fn action(&self, path: &str, data: &Value) -> Result<Value, String> {
         match self {
-            Self::Edit(workspace) => workspace.lock().unwrap_or_else(|broken| broken.into_inner()).action(path, data),
+            Self::Edit { workspace, listing, discover } => {
+                // Serialize listings, but keep saves available against the last index during a walk.
+                let _listing = (path == "/files").then(|| listing.lock().unwrap_or_else(|e| e.into_inner()));
+                let lock = || workspace.lock().unwrap_or_else(|e| e.into_inner());
+                let mut state = lock();
+                if path == "/files"
+                    && let Some(recursive) = discover
+                    && (state.discovery.is_none() || data["refresh"] == true)
+                {
+                    let root = state.folder.clone();
+                    drop(state);
+                    let index = Discovery::scan(&root, *recursive);
+                    state = lock();
+                    state.discovery = Some(index);
+                }
+                state.action(path, data)
+            }
             Self::Review(patch) if path == "/diff" => Ok(json!({"patch":patch})),
             Self::Review(_) => Err("a review link only provides its patch".into()),
             Self::Architecture(report) if path == "/architecture" => Ok(report.clone()),
@@ -215,14 +261,24 @@ impl Session {
     }
 }
 
-pub fn serve(folder: &Path, open: bool) -> Result<ExitCode, String> {
-    let folder = folder.canonicalize().map_err(|e| e.to_string())?;
+pub fn serve(selected: Option<&Path>, open: bool, recursive: bool) -> Result<ExitCode, String> {
+    let folder = selected.unwrap_or(Path::new(".")).canonicalize().map_err(|e| e.to_string())?;
     if !folder.is_dir() {
         return Err("choose a folder for braki edit".into());
     }
-    let shown = super::words::shown_path(&braki::plain_path(&folder));
-    let workspace = Workspace { folder, open, child: None, result: None };
-    listen(Access::Edit(Mutex::new(workspace)), open, &shown)
+    let mut shown = super::words::shown_path(&braki::plain_path(&folder));
+    let discover = if recursive {
+        shown.push_str(" and its discovered subfolders");
+        Some(true)
+    } else if selected.is_none() {
+        shown.push_str(" plus .braki/ and diagrams/");
+        Some(false)
+    } else {
+        None
+    };
+    let workspace = Workspace { folder, discovery: None, open, child: None, result: None };
+    let access = Access::Edit { workspace: Mutex::new(workspace), listing: Mutex::new(()), discover };
+    listen(access, open, &shown)
 }
 
 fn read_patch(input: impl Read) -> Result<String, String> {
@@ -256,7 +312,7 @@ fn listen(access: Access, open: bool, shown: &str) -> Result<ExitCode, String> {
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let session = Arc::new(Session { host: format!("127.0.0.1:{port}"), site: origin()?, key: key()?, access });
     let kind = match session.access {
-        Access::Edit(_) => "connect",
+        Access::Edit { .. } => "connect",
         Access::Review(_) => "review",
         Access::Architecture(_) => "architecture",
     };
@@ -266,7 +322,9 @@ fn listen(access: Access, open: bool, shown: &str) -> Result<ExitCode, String> {
         eprintln!("Allowing {} to read the {kind} snapshot once. Keep this link private:\n{address}", session.site);
     } else {
         eprintln!("Allowing {} to read and save .braki files in {shown} and request live runs.", session.site);
-        eprintln!("Keep this link private. Paste it into Connect CLI or open it here:\n{address}\nCtrl+C disconnects.");
+        eprintln!(
+            "Keep this Connect CLI link private.\n{address}\nConnected folder available. Keep this terminal open. Ctrl+C disconnects."
+        );
     }
     if open {
         let _ = super::live::show_page(&address, &super::home()?)?;
@@ -336,11 +394,98 @@ mod tests {
     }
 
     #[test]
+    fn project_discovery_and_explicit_folders_keep_saves_in_scope() {
+        let folder = env::temp_dir().join(key().unwrap());
+        for dir in ["diagrams/api", "node_modules/lib", ".git", "target", "other"] {
+            fs::create_dir_all(folder.join(dir)).unwrap();
+        }
+        for name in
+            ["flow.braki", "diagrams/api/flow.braki", "node_modules/lib/x.braki", ".git/x.braki", "target/x.braki"]
+        {
+            fs::write(folder.join(name), "[Original]").unwrap();
+        }
+        let mut workspace =
+            Workspace { folder: folder.clone(), discovery: None, open: false, child: None, result: None };
+        let list = |w: &mut Workspace| w.action("/files", &json!({})).unwrap()["files"].take();
+        let mut save = json!({"name":"diagrams/api/flow.braki","source":"[Updated]","version":version("[Original]")});
+        assert_eq!(list(&mut workspace).as_array().unwrap().len(), 1);
+        assert!(workspace.action("/save", &save).is_err());
+        workspace.discovery = Some(Discovery::scan(&folder, false));
+        fs::write(folder.join("diagrams/top.braki"), "[Top]").unwrap();
+        assert_eq!(list(&mut workspace).as_array().unwrap().len(), 2);
+        assert!(workspace.action("/save", &save).is_err());
+        fs::remove_file(folder.join("diagrams/top.braki")).unwrap();
+        workspace.discovery = Some(Discovery::scan(&folder, true));
+        assert_eq!(list(&mut workspace).as_array().unwrap().len(), 2);
+        workspace.action("/save", &save).unwrap();
+        assert_eq!(fs::read_to_string(folder.join("diagrams/api/flow.braki")).unwrap(), "[Updated]");
+        assert_eq!(fs::read_to_string(folder.join("flow.braki")).unwrap(), "[Original]");
+        save["version"] = Value::Null;
+        for name in ["../x.braki", "diagrams/../x.braki", "/x.braki", "other/x.braki", "target/new.braki"] {
+            save["name"] = name.into();
+            assert!(workspace.action("/save", &save).is_err());
+        }
+        assert!(!folder.join(".braki").exists());
+        save["name"] = ".braki/new.braki".into();
+        workspace.action("/save", &save).unwrap();
+        assert_eq!(list(&mut workspace).as_array().unwrap().len(), 3);
+        #[cfg(any(unix, windows))]
+        {
+            fs::rename(folder.join("diagrams"), folder.join("before")).unwrap();
+            #[cfg(unix)]
+            std::os::unix::fs::symlink("before", folder.join("diagrams")).unwrap();
+            #[cfg(windows)]
+            {
+                let link = Command::new("cmd")
+                    .args(["/d", "/c", "mklink", "/J", "diagrams", "before"])
+                    .current_dir(&folder)
+                    .output()
+                    .unwrap();
+                assert!(link.status.success(), "{}", String::from_utf8_lossy(&link.stderr));
+            }
+            save["name"] = "diagrams/api/new.braki".into();
+            assert!(workspace.action("/save", &save).is_err());
+            assert!(!folder.join("before/api/new.braki").exists());
+            assert_eq!(list(&mut workspace).as_array().unwrap().len(), 2);
+        }
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn discovery_preserves_real_names_and_only_walks_again_on_refresh() {
+        let folder = env::temp_dir().join(key().unwrap());
+        fs::create_dir_all(folder.join("Diagrams")).unwrap();
+        let case_sensitive = !folder.join("diagrams").exists();
+        for name in ["Diagrams", "diagrams", "venv"] {
+            fs::create_dir_all(folder.join(name)).unwrap();
+            fs::write(folder.join(name).join("test.braki"), "[Test]").unwrap();
+        }
+        let mut expected = vec!["Diagrams/test.braki"];
+        if case_sensitive {
+            expected.push("diagrams/test.braki");
+        }
+        let workspace = Workspace { folder: folder.clone(), discovery: None, open: false, child: None, result: None };
+        let access = Access::Edit { workspace: Mutex::new(workspace), listing: Mutex::new(()), discover: Some(true) };
+        let names = |refresh| {
+            let data = access.action("/files", &json!({"refresh":refresh})).unwrap();
+            data["files"].as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+        };
+        assert_eq!(names(false), expected);
+        fs::create_dir(folder.join("other")).unwrap();
+        fs::write(folder.join("other/test.braki"), "[Extra]").unwrap();
+        assert_eq!(names(false), expected);
+        expected.push("other/test.braki");
+        assert_eq!(names(true), expected);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn checks_versions_before_saving_or_running() {
         let folder = env::temp_dir().join(key().unwrap());
         fs::create_dir(&folder).unwrap();
         let file = folder.join("test.braki");
-        let mut workspace = Workspace { folder: folder.clone(), open: false, child: None, result: None };
+        let mut workspace =
+            Workspace { folder: folder.clone(), discovery: None, open: false, child: None, result: None };
         let mut request = json!({"name":"test.braki","source":"[Hello]"});
         let created = workspace.action("/save", &request).unwrap();
         assert!(workspace.action("/save", &request).is_err());

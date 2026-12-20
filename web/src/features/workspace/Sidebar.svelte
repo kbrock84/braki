@@ -2,6 +2,7 @@
   import Icon from '../../ui/Icon.svelte'
   import IconButton from '../../ui/IconButton.svelte'
   import DiagramList from './DiagramList.svelte'
+  import ProjectDiagrams from './ProjectDiagrams.svelte'
   import BlockPicker from '../blocks/BlockPicker.svelte'
   import type { SidebarActions, SidebarState } from './mountSidebar.svelte.ts'
 
@@ -17,8 +18,21 @@
   </div>
   <nav id="diagrams" aria-label="Diagrams">
     {#if state.connected}
-      <small>CLI · {state.folder}</small>
-      <DiagramList items={state.disk} scope={state.scope} {onopen} {onmenu} />
+      {#if state.discover}
+        <div class="project">
+          <small title={state.folder}>{state.folder} · {state.disk.length}</small>
+          <button disabled={state.scanning} onclick={e => onaction('rescan', e.currentTarget)}>
+            {state.scanning ? 'Scanning…' : 'Rescan'}
+          </button>
+        </div>
+        {#if state.limited}
+          <small>Partial scan. Connect a smaller folder to see more diagrams.</small>
+        {/if}
+        <ProjectDiagrams items={state.disk} scope={state.scope} {onopen} {onmenu} />
+      {:else}
+        <small>CLI · {state.folder}</small>
+        <DiagramList items={state.disk} scope={state.scope} {onopen} {onmenu} />
+      {/if}
       <small>Browser</small>
     {/if}
     <DiagramList items={state.local} scope={state.scope} {onopen} {onmenu} />
@@ -47,3 +61,9 @@
     <span>Connect CLI</span><Icon name="right" size={15} />
   {/if}
 </button>
+
+<style>
+  .project { display: flex; align-items: center; justify-content: space-between }
+  .project small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  .project button { padding: 4px 7px; color: var(--accent); font-size: 12px }
+</style>
