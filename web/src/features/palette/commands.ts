@@ -4,6 +4,7 @@ interface Context {
   code: boolean
   disk: boolean
   connected: boolean
+  rescan: boolean
   valid: boolean
   undo: boolean
   redo: boolean
@@ -33,6 +34,9 @@ export function commands(state: Context, run: (action: string) => void): Result[
     add('Layout', 'arrange', 'Auto layout', 'arrange', '', 'arrange')
     add('Layout', 'layoutOptions', 'Layout options', 'grid', '', 'direction compact layered grid')
     add('Layout', 'fit', 'Fit diagram', 'fit', 'F', 'zoom')
+    add('Layout', 'in', 'Zoom in', 'plus', '+')
+    add('Layout', 'out', 'Zoom out', 'minus', '−')
+    add('Layout', 'actual', 'Actual size', 'fit', '', 'zoom 100%')
     if (state.expand) add('View', 'expandAll', 'Expand all sub-diagrams', 'layers')
     if (state.collapse) add('View', 'collapseAll', 'Collapse all sub-diagrams', 'minus')
     if (state.nested) add('View', 'root', 'Go to root diagram', 'flow')
@@ -55,6 +59,7 @@ export function commands(state: Context, run: (action: string) => void): Result[
   add('Project', 'codebase', 'Codebase map', 'folder', '', 'architecture')
   add('Project', 'changes', 'Change graph', 'flow', '', 'diff review')
   add('Storage', 'connect', state.connected ? 'Manage CLI connection' : 'Connect CLI', 'terminal')
+  if (state.rescan) add('Storage', 'rescan', 'Rescan project folders', 'folder', '', 'refresh discover')
   add('Storage', 'storage', 'Storage details', 'saved')
   if (state.connected && !state.disk) add('Storage', 'toDisk', 'Save copy to CLI', 'download')
   add('View', 'sidebar', 'Toggle sidebar', 'sidebar')

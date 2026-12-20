@@ -868,6 +868,7 @@ function traceEdge(){
 
 const palette = mountPalette(navigation, () => commands({
   code, disk: file.disk, connected: !!cli, valid: model.valid, dark: isDark(),
+  rescan: navigation.discover && !navigation.scanning,
   undo: !!file.undo.length, redo: !!file.redo.length, nested: !!scope, issues: !!model.issues.length,
   expand: !!$('#expansion [data-action=expandAll]'), collapse: !!$('#expansion [data-action=collapseAll]'),
 }, runAction))

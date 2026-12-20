@@ -16,7 +16,9 @@ test('identical diagram titles can be opened by path or storage location', () =>
 
 test('actions match names and aliases and only offer applicable operations', () => {
   let action
-  const items = commands({ valid: true, disk: true, connected: true }, name => { action = name })
+  const items = commands({ valid: true, disk: true, connected: true, rescan: true }, name => { action = name })
+  matches(items, 'rescan')[0].choose()
+  assert.equal(action, 'rescan')
   assert.equal(matches(items, 'delete').length, 0)
   assert.equal(matches(items, 'undo').length, 0)
   matches(items, 'code')[0].choose()
