@@ -2,6 +2,7 @@ mod paint;
 mod scene;
 mod screen;
 mod ui;
+pub use screen::restore;
 
 use paint::Grid;
 use scene::{Graph, Layout};
@@ -14,6 +15,11 @@ pub fn view(d: &braki::Diagram, plain: bool) -> io::Result<()> {
         return Err(io::Error::other("this diagram is empty"));
     }
     if !plain && io::stdin().is_terminal() && io::stdout().is_terminal() {
+        ctrlc::set_handler(|| {
+            restore();
+            std::process::exit(130);
+        })
+        .map_err(io::Error::other)?;
         return ui::explore(g, l);
     }
     if l.w.saturating_mul(l.h) > 1_000_000 {
