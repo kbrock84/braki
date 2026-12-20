@@ -45,8 +45,13 @@ function collect(file) {
       continue
     }
     const image = lines[i].match(/^!\[([^\]]*)\]\((.*\.braki\.svg)\)\s*$/)
-    if (!image) continue
     const where = `${file}:${i + 1}`
+    if (!image) {
+      if (/!\[[^\]]*\]\([^)]*\.braki\.svg(?=[\s)>])/.test(lines[i])) {
+        throw Error(`${where}: put the preview on its own line without a title, like ![Flow](flow.braki.svg)`)
+      }
+      continue
+    }
     const [, alt, link] = image
     if (!alt.trim() || !/^(?:[\w.-]+\/)*[\w-]+\.braki\.svg$/.test(link) || link.split('/').includes('..')) {
       throw Error(`${where}: use alt text and a relative name like flow.braki.svg`)
@@ -92,7 +97,7 @@ function render({ output, source, where }) {
   const result = spawnSync(binary(), ['-', '--safe', '-o', '-'], {
     input: source, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 30000,
   })
-  if (result.error) throw result.error
+  if (result.error) throw Error(`${where}: could not render ${output}: ${result.error.message}`)
   if (result.status !== 0 || !result.stdout.startsWith('<svg ')) {
     throw Error(`${where}: invalid diagram for ${output}\n${result.stderr}`)
   }

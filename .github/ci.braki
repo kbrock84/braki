@@ -12,4 +12,4 @@ bench    = run("Benchmarks", "cargo bench --locked")
 {tests} > {os}
 {markdown} > {previews} > {os}
 {os:linux} > {wasm} > {install} > {editor} > {bench}
-{os} -other> {bench}
+{os} > {bench}
