@@ -15,8 +15,8 @@ const USAGE: &str = "braki - diagrams from brackets
   braki <file.braki>           draw it to <file>.svg
   braki <file.braki> -o x.html draw it to a named .svg or .html file
   braki check <file.braki>     report mistakes without writing anything
-  braki view <file.braki>      print a terminal graph without running it
-      --plain                  print a plain graph (currently the default)
+  braki view <file.braki>      explore a graph in your terminal without running it
+      --plain                  print the graph once (automatic when redirected)
   braki edit                   open braki.dev for this folder, .braki/ and diagrams/
   braki edit <folder>          connect just that folder (use . for this folder only)
       --discover               include diagrams recursively under the chosen folder

@@ -61,6 +61,12 @@ cargo install braki --version 0.1.0-beta.1 --locked
 
 The examples below are in [this repository](examples), so clone it to follow along.
 
+Explore a diagram with `braki view examples/checkout.braki` in a terminal.
+Use the arrows or Tab to move, Enter to open a group, Esc to return, and
+`/` to search inside groups. Press `i` for details, `m` to toggle mouse capture
+and `q` to quit. Viewing never starts a workflow. Use `--plain` for a static
+snapshot. Redirected output and piped input already use that mode.
+
 ```sh
 braki examples/checkout.braki              # writes examples/checkout.svg
 braki examples/checkout.braki -o out.html

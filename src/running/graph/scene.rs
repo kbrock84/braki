@@ -6,6 +6,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 pub struct Node {
     pub title: String,
     pub kind: String,
+    pub detail: String,
     pub parent: Option<usize>,
     pub color: u8,
     pub group: bool,
@@ -64,9 +65,16 @@ impl Graph {
         for n in steps() {
             let title = name(&n.label);
             let kind = if n.kind.is_empty() { "step" } else { &n.kind };
+            let info = n
+                .step
+                .as_ref()
+                .filter(|s| s.has_text)
+                .map(|s| super::super::words::shown_text(&s.text))
+                .unwrap_or_else(|| n.details.join("\n"));
             nodes.push(Node {
                 title: if title.is_empty() { name(&n.id) } else { title },
                 kind: name(kind),
+                detail: clean(&info),
                 color: tint(n.look.color, kind),
                 parent: parent(&n.group),
                 group: false,
@@ -76,6 +84,7 @@ impl Graph {
             nodes.push(Node {
                 title: name(&g.label),
                 kind: "group".into(),
+                detail: String::new(),
                 color: tint(g.look.color, "group"),
                 parent: parent(&g.group),
                 group: true,

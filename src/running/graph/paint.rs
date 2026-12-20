@@ -6,6 +6,7 @@ use unicode_width::UnicodeWidthStr;
 
 pub const INK: u8 = 255;
 pub const DIM: u8 = 245;
+pub const ACCENT: u8 = 87;
 
 #[derive(Clone, Default)]
 struct Cell {

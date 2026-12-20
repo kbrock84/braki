@@ -1,0 +1,306 @@
+use super::paint::{ACCENT, DIM, INK};
+use super::scene::WIDTH;
+use super::screen::Terminal;
+use super::{Graph, Grid, Layout};
+use crossterm::{
+    event::{self, Event, KeyCode::*, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind},
+    terminal,
+};
+use std::io;
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
+pub struct Explorer {
+    pub graph: Graph,
+    scope: Option<usize>,
+    layout: Layout,
+    pub selected: usize,
+    offset: (i32, i32),
+    pub details: bool,
+    pub scroll: usize,
+    search: Option<String>,
+    pub status: Vec<String>,
+    pub active: Vec<bool>,
+    pub output: Vec<String>,
+}
+impl Explorer {
+    pub fn new(graph: Graph, layout: Layout) -> Self {
+        let n = graph.nodes.len();
+        Self {
+            selected: layout.cards[0],
+            scope: None,
+            layout,
+            offset: (0, 0),
+            details: false,
+            scroll: 0,
+            search: None,
+            status: vec![String::new(); n],
+            output: vec![String::new(); n],
+            active: vec![false; graph.links.len()],
+            graph,
+        }
+    }
+    pub fn select(&mut self, i: usize) {
+        let parent = self.graph.nodes[i].parent;
+        if self.scope != parent {
+            self.scope = parent;
+            self.layout = Layout::new(&self.graph, self.scope);
+        }
+        self.selected = i;
+        self.scroll = 0;
+    }
+    fn open(&mut self) {
+        if let Some(i) = self.graph.nodes.iter().position(|n| n.parent == Some(self.selected)) {
+            self.select(i);
+        } else {
+            self.details = !self.details;
+            self.scroll = 0;
+        }
+    }
+    fn step(&mut self, dx: i32, dy: i32) {
+        let l = &self.layout;
+        let (x, y) = l.pos[&self.selected];
+        let nearest = l
+            .cards
+            .iter()
+            .filter_map(|i| {
+                let (a, b) = l.pos[i];
+                let distance = (a - x) * dx + (b - y) * dy;
+                (distance > 0).then_some((distance + ((b - y) * dx - (a - x) * dy).abs() * 2, *i))
+            })
+            .min();
+        if let Some((_, i)) = nearest {
+            self.select(i)
+        }
+    }
+    fn info(&self) -> String {
+        let n = &self.graph.nodes[self.selected];
+        let mut info = format!("{}   /   {}\n{}", n.title, n.kind, n.detail);
+        for e in &self.graph.links {
+            let source = self.graph.child(e.from, self.scope) == Some(self.selected);
+            let target = self.graph.child(e.to, self.scope) == Some(self.selected);
+            if source == target {
+                continue;
+            }
+            let other = if source { e.to } else { e.from };
+            let arrow = if source { "→" } else { "←" };
+            info.push_str(&format!("\n{arrow} {}  {}", self.graph.nodes[other].title, e.label));
+        }
+        if !self.output[self.selected].is_empty() {
+            info.push_str("\n\n");
+            info.push_str(&self.output[self.selected]);
+        }
+        info
+    }
+    pub fn draw(&mut self, w: i32, h: i32, mode: &str, mouse: bool) -> Grid {
+        let l = &self.layout;
+        let (cx, cy) = l.pos[&self.selected];
+        let mut grid = Grid::new(w, h);
+        let height = h - 6;
+        let center = |size: i32, window: i32, c: i32| {
+            if size <= window { (window - size) / 2 } else { (window / 2 - c).clamp(window - size, 0) }
+        };
+        self.offset = (center(l.w, w, cx + WIDTH / 2), center(l.h, height, cy + 2) + 2);
+        grid.draw(&self.graph, l, self.offset, Some(self.selected), &self.status, &self.active);
+        let mut path = vec![];
+        let mut next = self.scope;
+        while let Some(i) = next {
+            path.push(self.graph.nodes[i].title.clone());
+            next = self.graph.nodes[i].parent
+        }
+        path.push(self.graph.title.clone());
+        path.reverse();
+        let blank = " ".repeat(w as usize);
+        for y in [0, 1, h - 4, h - 3, h - 2, h - 1] {
+            grid.put(0, y, w, &blank, INK)
+        }
+        grid.put(1, 0, 9, "[braki]", ACCENT);
+        grid.put(10, 0, w - 25, &path.join(" / "), INK);
+        grid.put(w - 14, 0, 14, mode, ACCENT);
+        grid.put(0, 1, w, &"─".repeat(w as usize), DIM);
+        let n = &self.graph.nodes[self.selected];
+        grid.put(1, h - 3, w - 2, &format!("{}   /   {}    {}", n.title, n.kind, self.status[self.selected]), n.color);
+        let summary = self.output[self.selected].lines().last().or_else(|| n.detail.lines().next()).unwrap_or("");
+        grid.put(1, h - 2, w - 2, summary, DIM);
+        let mode = if mouse { "mouse on" } else { "mouse off" };
+        let help = format!("↔↕ move  Enter open  Esc back  / find  i info  m {mode}  q quit");
+        grid.put(1, h - 1, w - 1, &help, INK);
+        if self.details {
+            panel(&mut grid, &self.info(), &mut self.scroll, "↑↓ scroll    Esc close")
+        }
+        if let Some(q) = &self.search {
+            grid.put(0, h - 1, w, &blank, INK);
+            grid.put(1, h - 1, w - 2, &format!("Find  /  {q}▏"), ACCENT);
+        }
+        grid
+    }
+    fn find(&mut self, again: bool) {
+        let Some(q) = &self.search else { return };
+        let q = q.to_lowercase();
+        let count = self.graph.nodes.len();
+        let start = if again { self.selected + 1 } else { 0 };
+        if let Some(i) =
+            (start..start + count).map(|i| i % count).find(|i| self.graph.nodes[*i].title.to_lowercase().contains(&q))
+        {
+            self.select(i)
+        }
+    }
+    pub fn event(&mut self, event: Event, screen: &mut Terminal) -> io::Result<bool> {
+        if let Event::Mouse(m) = event {
+            match m.kind {
+                MouseEventKind::Down(MouseButton::Left) => {
+                    let (x, y) = (i32::from(m.column) - self.offset.0, i32::from(m.row) - self.offset.1);
+                    if self.details {
+                        self.details = false
+                    } else if let Some((&i, _)) = self
+                        .layout
+                        .pos
+                        .iter()
+                        .find(|(_, p)| (0..WIDTH).contains(&(x - p.0)) && (0..4).contains(&(y - p.1)))
+                    {
+                        if i == self.selected { self.open() } else { self.select(i) }
+                    }
+                }
+                MouseEventKind::Down(MouseButton::Right) => self.back(),
+                MouseEventKind::ScrollDown if self.details => self.scroll += 3,
+                MouseEventKind::ScrollUp if self.details => self.scroll = self.scroll.saturating_sub(3),
+                MouseEventKind::ScrollUp => self.cycle(-1),
+                MouseEventKind::ScrollDown => self.cycle(1),
+                _ => {}
+            }
+        }
+        let Event::Key(k) = event else { return Ok(false) };
+        if k.kind == KeyEventKind::Release {
+            return Ok(false);
+        }
+        if k.code == Char('c') && k.modifiers.contains(KeyModifiers::CONTROL) {
+            return Ok(true);
+        }
+        if let Some(q) = &mut self.search {
+            match k.code {
+                Enter | Esc => self.search = None,
+                Tab => self.find(true),
+                Char(c) if !c.is_control() => {
+                    q.push(c);
+                    self.find(false)
+                }
+                Backspace => {
+                    q.pop();
+                    self.find(false)
+                }
+                _ => {}
+            }
+            return Ok(false);
+        }
+        match k.code {
+            Char('q') => return Ok(true),
+            Char('m') => screen.toggle_mouse()?,
+            Char('/') => {
+                self.details = false;
+                self.search = Some(String::new())
+            }
+            Char('i') => {
+                self.scroll = 0;
+                self.details = !self.details
+            }
+            Esc | Backspace => self.back(),
+            Up | Char('k') if self.details => self.scroll = self.scroll.saturating_sub(1),
+            Down | Char('j') if self.details => self.scroll += 1,
+            PageUp => self.scroll = self.scroll.saturating_sub(8),
+            PageDown => self.scroll += 8,
+            Left | Char('h') => self.step(-1, 0),
+            Right | Char('l') => self.step(1, 0),
+            Up | Char('k') => self.step(0, -1),
+            Down | Char('j') => self.step(0, 1),
+            Enter | Char(' ') => self.open(),
+            Tab => self.cycle(1),
+            BackTab => self.cycle(-1),
+            _ => {}
+        }
+        Ok(false)
+    }
+    fn back(&mut self) {
+        if self.details {
+            self.details = false
+        } else if let Some(i) = self.scope {
+            self.select(i)
+        }
+    }
+    fn cycle(&mut self, delta: i32) {
+        let cards = &self.layout.cards;
+        let index = cards.iter().position(|i| *i == self.selected).unwrap() as i32;
+        self.select(cards[(index + delta).rem_euclid(cards.len() as i32) as usize])
+    }
+}
+
+pub fn panel(grid: &mut Grid, text: &str, scroll: &mut usize, hint: &str) {
+    let (w, h) = (grid.w, grid.h);
+    let width = (w - 6).max(1) as usize;
+    let mut rows = Vec::new();
+    for line in text.lines() {
+        let mut len = 0;
+        let mut start = 0;
+        for (i, c) in line.grapheme_indices(true) {
+            if len + c.width() > width {
+                rows.push(&line[start..i]);
+                start = i;
+                len = 0
+            }
+            len += c.width();
+        }
+        rows.push(&line[start..])
+    }
+    let height = (h - 5).max(1) as usize;
+    *scroll = (*scroll).min(rows.len().saturating_sub(height));
+    for y in 2..h {
+        grid.put(0, y, w, &" ".repeat(w as usize), INK);
+        if y < h - 3
+            && let Some(row) = rows.get(*scroll + (y - 2) as usize)
+        {
+            grid.put(3, y, w - 5, row, INK)
+        }
+    }
+    grid.put(2, h - 3, w - 4, &format!("{}–{} / {}", *scroll + 1, (*scroll + height).min(rows.len()), rows.len()), DIM);
+    grid.put(2, h - 2, w - 3, hint, ACCENT);
+}
+
+pub fn dimensions() -> io::Result<(i32, i32)> {
+    let (w, h) = terminal::size()?;
+    Ok((i32::from(w.clamp(1, 600)), i32::from(h.clamp(1, 200))))
+}
+
+pub fn explore(g: Graph, l: Layout) -> io::Result<()> {
+    let mut view = Explorer::new(g, l);
+    let mut screen = Terminal::open()?;
+    loop {
+        let (w, h) = dimensions()?;
+        screen.paint(&view.draw(w, h, "◇  VIEW", screen.mouse))?;
+        if view.event(event::read()?, &mut screen)? {
+            return Ok(());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn find_and_enter_a_nested_group_then_return_to_the_parent() {
+        let (d, errors) =
+            braki::diagram(include_str!("../../../web/src/diagram/software-factory.braki"), &braki::Options::default());
+        assert!(errors.is_empty());
+        let graph = Graph::new(&d);
+        let layout = Layout::new(&graph, None);
+        let mut view = Explorer::new(graph, layout);
+        view.search = Some("CI checks".into());
+        view.find(false);
+        let group = view.selected;
+        view.open();
+        assert_eq!(view.scope, Some(group));
+        assert_eq!(view.layout.cards.len(), 4);
+        view.back();
+        assert_eq!(view.selected, group);
+        assert!(view.draw(80, 24, "VIEW", true).lines(false).iter().any(|l| l.contains("CI checks")));
+    }
+}
