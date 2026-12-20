@@ -119,6 +119,8 @@ pub struct Layout {
     pub edges: Vec<(usize, usize, usize)>,
     pub w: i32,
     pub h: i32,
+    pub pitch: i32,
+    pub width: i32,
 }
 
 pub const WIDTH: i32 = 20;
@@ -169,6 +171,21 @@ impl Layout {
             *row += 1;
         }
         let w = total.len() as i32 * COL - 4;
-        Self { cards, edges, pos, w, h: rows * ROW + 1 }
+        Self { cards, edges, pos, w, h: rows * ROW + 1, pitch: COL, width: WIDTH }
+    }
+
+    // Reuse the same ranks on resize. Tighten gutters before clipping titles.
+    pub fn fit_width(&mut self, available: i32) {
+        let cols = (self.w + self.pitch - self.width - 4) / self.pitch;
+        let pitch = ((available + 2) / cols.max(1)).clamp(21, COL);
+        if pitch == self.pitch {
+            return;
+        }
+        for (x, _) in self.pos.values_mut() {
+            *x = 2 + (*x - 2) / self.pitch * pitch;
+        }
+        self.pitch = pitch;
+        self.width = (pitch - 6).min(WIDTH);
+        self.w = (cols - 1) * pitch + self.width + 4;
     }
 }

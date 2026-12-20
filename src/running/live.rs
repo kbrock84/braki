@@ -21,6 +21,7 @@ pub struct Pictures {
 }
 
 pub struct Live {
+    local: bool,
     pub hub: Arc<Hub>,
     /// Which arrow of the diagram each arrow of the plan is.
     edges: Vec<usize>,
@@ -29,6 +30,9 @@ pub struct Live {
 }
 
 impl Live {
+    pub(super) fn local(plan: &Plan, hub: Arc<Hub>) -> Self {
+        Self { local: true, hub, edges: plan.arrows.iter().map(|a| a.edge).collect(), link: None }
+    }
     pub fn open(
         plan: &Plan,
         folder: &Path,
@@ -51,7 +55,8 @@ impl Live {
         }));
         let address = serve(hub.clone())?;
         eprintln!("answer on the page: {address}");
-        let mut live = Live { hub, edges: plan.arrows.iter().map(|arrow| arrow.edge).collect(), link: None };
+        let mut live =
+            Live { local: false, hub, edges: plan.arrows.iter().map(|arrow| arrow.edge).collect(), link: None };
         if settings.open {
             live.link = show_page(&address, home)?;
         }
@@ -59,7 +64,9 @@ impl Live {
     }
 
     fn ask(&self, question: Value, allowed: Option<Vec<String>>) -> Result<String, String> {
-        eprintln!("\nwaiting for an answer on the page");
+        if !self.local {
+            eprintln!("\nwaiting for an answer on the page");
+        }
         self.hub.ask(question, allowed)
     }
 }
@@ -114,7 +121,9 @@ impl Talk for Live {
     }
 
     fn see(&mut self, event: &Event) {
-        terminal::log(event);
+        if !self.local {
+            terminal::log(event);
+        }
         match event {
             Event::Started { step, time, .. } => {
                 self.hub.send(&json!({ "type": "started", "step": step, "time": time }));

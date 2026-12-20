@@ -1,0 +1,371 @@
+//! A local consumer of the same events and one-shot questions as the live browser.
+use super::{
+    Graph, Layout,
+    screen::Terminal,
+    ui::{Explorer, dimensions, panel},
+};
+use crate::running::{server::Hub, words::clean};
+use crossterm::event::{self, Event, KeyCode::*, KeyEventKind, KeyModifiers};
+use serde_json::{Value, json};
+use std::{
+    io,
+    process::ExitCode,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+pub fn drive(
+    graph: Graph,
+    plan: &str,
+    run: impl FnOnce(Arc<Hub>) -> Result<ExitCode, String> + Send,
+) -> Result<ExitCode, String> {
+    let layout = Layout::new(&graph, None);
+    if layout.cards.is_empty() {
+        return Err("nothing to display".into());
+    }
+    let hub = Arc::new(Hub::default());
+    let mut screen = Terminal::open().map_err(|e| e.to_string())?;
+    let explorer = Explorer::new(graph, layout);
+    std::thread::scope(|scope| {
+        let messages = hub.clone();
+        let worker = scope.spawn(move || run(messages));
+        let mut session = Session {
+            view: explorer,
+            hub,
+            plan,
+            question: Value::Null,
+            answer: String::new(),
+            inspecting: false,
+            follow: true,
+            finished: None,
+            scroll: 0,
+            last: String::new(),
+        };
+        let result = session.listen(&mut screen, || worker.is_finished());
+        if result.is_err() && !worker.is_finished() {
+            session.hub.interrupt_local()
+        }
+        let code = worker.join().map_err(|_| "workflow stopped unexpectedly".to_string())?;
+        drop(screen);
+        result.map_err(|e| e.to_string())?;
+        if let Some((_, said)) = session.finished {
+            eprintln!("{said}")
+        }
+        code
+    })
+}
+
+struct Session<'a> {
+    view: Explorer,
+    hub: Arc<Hub>,
+    plan: &'a str,
+    question: Value,
+    answer: String,
+    inspecting: bool,
+    follow: bool,
+    finished: Option<(bool, String)>,
+    scroll: usize,
+    last: String,
+}
+
+fn text(v: &Value) -> &str {
+    v.as_str().unwrap_or("")
+}
+
+impl Session<'_> {
+    fn receive(&mut self, v: &Value) {
+        let step = v["step"].as_u64().map(|i| i as usize);
+        let kind = text(&v["type"]);
+        match kind {
+            "question" => {
+                self.question = v.clone();
+                self.answer.clear();
+                self.inspecting = false;
+                self.scroll = 0;
+                if let Some(i) = step {
+                    self.view.select(i)
+                }
+            }
+            "ended" => {
+                let ok = v["worked"] == true;
+                if !ok {
+                    self.last = clean(text(&v["said"]).lines().next().unwrap_or("stopped"));
+                }
+                self.finished = Some((ok, clean(text(&v["said"]))));
+                self.question = Value::Null;
+                for state in &mut self.view.status {
+                    if state == "running" {
+                        *state = "stopped".into()
+                    }
+                }
+            }
+            _ => {}
+        }
+        let Some(i) = step else { return };
+        let view = &mut self.view;
+        let out = &mut view.output[i];
+        let title = &view.graph.nodes[i].title;
+        match kind {
+            "started" => {
+                view.status[i] = "running".into();
+                self.last = format!("Running   {title}   /   attempt {}", v["time"]);
+                if !out.is_empty() {
+                    out.push_str("\n\n")
+                }
+                out.push_str(&format!("Attempt {}\n", v["time"]));
+                for (index, e) in view.graph.links.iter().enumerate() {
+                    if e.from == i {
+                        view.active[index] = false
+                    }
+                }
+                if self.follow && self.question.is_null() {
+                    view.select(i)
+                }
+            }
+            "line" => {
+                if out.len() < 65536 {
+                    out.push_str(text(&v["text"]));
+                    out.push('\n')
+                }
+                self.last = format!("{title}   {}", text(&v["text"]));
+            }
+            "input" => {
+                view.status[i] = "done".into();
+                *out = clean(text(&v["value"]))
+            }
+            "finished" => {
+                let failed = v["code"].as_i64().is_some_and(|c| c != 0);
+                view.status[i] = if failed { "failed" } else { "done" }.into();
+                let mut summary = format!("{:.2}s", v["seconds"].as_f64().unwrap_or_default());
+                if let Some(c) = v["code"].as_i64() {
+                    summary += &format!("   exit {c}")
+                }
+                if let Some(t) = v["tokens"].as_u64().filter(|t| *t > 0) {
+                    summary += &format!("   {t} tokens")
+                }
+                for key in ["result", "errors"] {
+                    let data = text(&v[key]).trim();
+                    if !data.is_empty() && !out.trim_end().ends_with(data) {
+                        out.push_str(data);
+                        out.push('\n')
+                    }
+                }
+                out.push_str(&format!("\n{summary}"));
+                self.last = format!("{title}   {summary}");
+            }
+            "failed" => {
+                view.status[i] = "failed".into();
+                self.last = clean(text(&v["message"]));
+                out.push_str(&self.last);
+            }
+            "left" => {
+                if view.status[i] != "failed" {
+                    view.status[i] = "done".into()
+                }
+                if let Some(steps) = v["arrows"].as_array() {
+                    for edge in steps {
+                        if let Some(k) = edge.as_u64() {
+                            view.active[k as usize] = true
+                        }
+                    }
+                }
+                if let Some(answer) = v["answer"].as_str() {
+                    out.push_str(&format!("\n→ {}", clean(answer)))
+                }
+                if self.follow && self.question.is_null() {
+                    view.select(i)
+                }
+            }
+            _ => return,
+        }
+        let mut p = view.graph.nodes[i].parent;
+        while let Some(j) = p {
+            let mut states = view
+                .graph
+                .nodes
+                .iter()
+                .enumerate()
+                .filter(|(_, n)| n.parent == Some(j))
+                .map(|(k, _)| view.status[k].as_str());
+            let state = if states.clone().any(|s| s == "running") {
+                "running"
+            } else if states.any(|s| s == "failed") {
+                "failed"
+            } else {
+                "done"
+            };
+            view.status[j] = state.into();
+            p = view.graph.nodes[j].parent;
+        }
+    }
+    fn prompt(&mut self, grid: &mut super::Grid) {
+        let q = &self.question;
+        let kind = text(&q["kind"]);
+        let mut body = Vec::new();
+        if kind == "permission" && q["step"].is_null() {
+            body.push(self.plan.to_string());
+        }
+        for key in ["about", "command", "question", "details"] {
+            let part = text(&q[key]);
+            if !part.is_empty() {
+                body.push(part.to_string())
+            }
+        }
+        if let Some(value) = q["default"].as_str() {
+            body.push(format!("Default: {}", clean(value)))
+        }
+        if let Some(choices) = q["answers"].as_array() {
+            for (i, c) in choices.iter().enumerate() {
+                body.push(format!("  {}. {}", i + 1, text(&c["label"])))
+            }
+        }
+        let hint = if kind == "permission" {
+            format!("{}   y once   n decline   ↑↓ scroll   Tab graph   Ctrl+C stop", text(&q["question"]))
+        } else {
+            format!(
+                "{}  ›  {}▏",
+                if kind == "value" { "Type value · Enter" } else { "Choice number · Enter" },
+                self.answer
+            )
+        };
+        panel(grid, &body.join("\n\n"), &mut self.scroll, &hint)
+    }
+
+    fn respond(&mut self, k: event::KeyCode) {
+        let q = &self.question;
+        let kind = text(&q["kind"]);
+        let answer = match k {
+            Up => {
+                self.scroll = self.scroll.saturating_sub(1);
+                return;
+            }
+            Down => {
+                self.scroll += 1;
+                return;
+            }
+            PageUp => {
+                self.scroll = self.scroll.saturating_sub(8);
+                return;
+            }
+            PageDown => {
+                self.scroll += 8;
+                return;
+            }
+            Char('n') if kind == "permission" => "no",
+            Char('y') if kind == "permission" => "yes",
+            Char(c) if !c.is_control() && (kind == "value" || kind == "choice" && c.is_ascii_digit()) => {
+                self.answer.push(c);
+                return;
+            }
+            Backspace => {
+                self.answer.pop();
+                return;
+            }
+            Enter if kind == "value" => &self.answer,
+            Enter if kind == "choice" => {
+                let Some(i) = self.answer.parse::<usize>().ok().and_then(|i| i.checked_sub(1)) else { return };
+                let Some(value) = q["answers"][i]["value"].as_str() else { return };
+                value
+            }
+            _ => return,
+        };
+        if self.hub.answer(&json!({"id":q["id"],"answer":answer})) {
+            self.question = Value::Null;
+            self.answer.clear();
+            self.inspecting = false;
+        }
+    }
+
+    fn listen(&mut self, screen: &mut Terminal, done: impl Fn() -> bool) -> io::Result<()> {
+        let start = Instant::now();
+        let mut last_draw = Instant::now();
+        let mut dirty = true;
+        loop {
+            let finished = done();
+            for line in self.hub.drain_local() {
+                let event: Value = serde_json::from_str(&line)?;
+                self.receive(&event);
+                dirty = true;
+            }
+            if finished && self.finished.is_none() {
+                return Err(io::Error::other("the workflow stopped unexpectedly"));
+            }
+            let pending = !self.question.is_null();
+            if dirty || self.finished.is_none() && last_draw.elapsed() >= Duration::from_secs(1) {
+                let (w, h) = dimensions()?;
+                let mode = match &self.finished {
+                    Some((true, _)) => "✓  DONE".to_string(),
+                    Some((false, _)) => "×  STOPPED".to_string(),
+                    None if pending => "◆  WAITING".to_string(),
+                    None => format!("●  LIVE  {}s", start.elapsed().as_secs()),
+                };
+                let mut grid = self.view.draw(w, h, &mode, screen.mouse);
+                if pending && !self.inspecting {
+                    self.prompt(&mut grid);
+                } else if !self.view.details && self.view.search.is_none() {
+                    let tip = if pending {
+                        "Tab answer   ↑↓←→ explore   i info   Ctrl+C stop"
+                    } else if self.finished.is_some() {
+                        "↑↓←→ explore   Enter open   Esc back   i details   q quit"
+                    } else if self.follow {
+                        "Following   ↑↓←→ explore   i info   f pause follow   Ctrl+C stop"
+                    } else {
+                        "↑↓←→ explore   i info   f resume follow   Ctrl+C stop"
+                    };
+                    grid.put(0, h - 1, w, &" ".repeat(w as usize), 87);
+                    grid.put(1, h - 1, w - 1, tip, 87);
+                    grid.put(1, h - 4, w - 2, &self.last, 245);
+                }
+                screen.paint(&grid)?;
+                dirty = false;
+                last_draw = Instant::now();
+            }
+            if !event::poll(Duration::from_millis(if finished { 500 } else { 40 }))? {
+                continue;
+            }
+            let ev = event::read()?;
+            if let Event::Key(k) = ev {
+                if k.kind == KeyEventKind::Release {
+                    continue;
+                }
+                if k.code == Char('c') && k.modifiers.contains(KeyModifiers::CONTROL) {
+                    if !finished {
+                        self.hub.interrupt_local()
+                    }
+                    return Ok(());
+                }
+                if k.code == Tab && pending {
+                    self.inspecting = !self.inspecting;
+                    dirty = true;
+                    continue;
+                }
+                if pending && !self.inspecting {
+                    if k.kind == KeyEventKind::Press || matches!(k.code, Up | Down | Backspace | PageUp | PageDown) {
+                        self.respond(k.code)
+                    }
+                    dirty = true;
+                    continue;
+                }
+                if k.code == Char('f') && !pending && self.view.search.is_none() {
+                    self.follow = !self.follow;
+                    dirty = true;
+                    continue;
+                }
+            }
+            if pending && !self.inspecting {
+                dirty = true;
+                continue;
+            }
+            if matches!(ev, Event::Mouse(m) if m.kind==event::MouseEventKind::Moved) {
+                continue;
+            }
+            if matches!(ev, Event::Key(_) | Event::Mouse(_)) {
+                self.follow = false
+            }
+            if self.view.event(ev, screen)? && self.finished.is_some() {
+                return Ok(());
+            }
+            dirty = true;
+        }
+    }
+}

@@ -39,6 +39,7 @@ Use - as the file to read from stdin, and -o - to write to stdout.
 
 When running:
       --live            show it on a page in your browser, and answer there
+      --tui             watch and control the workflow in a native terminal graph
       --no-open         print the address instead of opening it (also for edit, review and architecture)
       --plan            only show what would run
       --set name=value  answer an input or a question, instead of being asked
@@ -119,6 +120,7 @@ fn read_arguments() -> Result<Arguments, lexopt::Error> {
             Long("safe") => arguments.safe = true,
             Long("plain") => arguments.plain = true,
             Long("live") => arguments.settings.live = true,
+            Long("tui") => arguments.settings.tui = true,
             Long("from-editor") => {
                 arguments.settings.live = true;
                 arguments.settings.from_editor = true;
@@ -165,6 +167,22 @@ fn run() -> Result<ExitCode, String> {
     }
     let words: Vec<&str> = arguments.words.iter().map(String::as_str).collect();
     let viewing = words.first() == Some(&"view");
+    if arguments.settings.tui {
+        if words.first() != Some(&"run")
+            || arguments.settings.json
+            || arguments.settings.live
+            || arguments.settings.show_only
+        {
+            return Err("use braki run <file> --tui without --json, --live or --plan".into());
+        }
+        use std::io::IsTerminal;
+        if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+            return Err("--tui requires an interactive terminal for input and output".into());
+        }
+        if arguments.allow_code {
+            return Err("--tui cannot load executable templates".into());
+        }
+    }
     if arguments.plain && !viewing {
         return Err("--plain is only for braki view".into());
     }
@@ -274,7 +292,17 @@ fn run() -> Result<ExitCode, String> {
             };
             pictures = Some(Pictures { light, dark });
         }
-        return running::start(&plan, &path, &here, arguments.settings, pictures);
+        let graph = if arguments.settings.tui {
+            let (d, diagnostics) = braki::diagram(&source, &options);
+            if diagnostics.iter().any(|d| d.severity == braki::Severity::Error) {
+                show(diagnostics, &here);
+                return Ok(ExitCode::FAILURE);
+            }
+            Some(running::graph::Graph::new(&d))
+        } else {
+            None
+        };
+        return running::start(&plan, &path, &here, arguments.settings, pictures, graph);
     }
     let mut result =
         if arguments.safe { braki::preview(&source, &options.name, options.dark) } else { render(&source, &options) };

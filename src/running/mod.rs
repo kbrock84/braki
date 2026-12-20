@@ -38,6 +38,7 @@ pub struct Settings {
     pub json: bool,
     /// Whether to show it on a page, and take answers from there.
     pub live: bool,
+    pub tui: bool,
     /// A paired web page can request a run, but only the user can start it.
     pub from_editor: bool,
     /// Whether to open that page.
@@ -58,6 +59,7 @@ impl Default for Settings {
             here: false,
             json: false,
             live: false,
+            tui: false,
             from_editor: false,
             open: true,
             allow: Vec::new(),
@@ -80,9 +82,12 @@ pub fn start(
     folder: &Path,
     settings: Settings,
     pictures: Option<Pictures>,
+    graph: Option<graph::Graph>,
 ) -> Result<ExitCode, String> {
     let description = describe(plan, folder, &settings);
-    eprintln!("{description}");
+    if !settings.tui {
+        eprintln!("{description}");
+    }
     if settings.show_only {
         return Ok(ExitCode::SUCCESS);
     }
@@ -92,9 +97,26 @@ pub fn start(
         return Err("agents could change what you agreed to from here; run this in a folder of its own".to_string());
     }
 
+    let live = pictures.map(|pictures| Live::open(plan, folder, &settings, pictures, &home)).transpose()?;
+    if let Some(graph) = graph {
+        return graph::drive(graph, &description, |hub| {
+            execute(plan, file, folder, &settings, &home, &description, Some(Live::local(plan, hub)))
+        });
+    }
+    execute(plan, file, folder, &settings, &home, &description, live)
+}
+
+fn execute(
+    plan: &Plan,
+    file: &Path,
+    folder: &Path,
+    settings: &Settings,
+    home: &Path,
+    description: &str,
+    mut live: Option<Live>,
+) -> Result<ExitCode, String> {
     let stdin = io::stdin();
-    let mut terminal = Terminal { input: stdin.is_terminal().then(|| stdin.lock()) };
-    let mut live = pictures.map(|pictures| Live::open(plan, folder, &settings, pictures, &home)).transpose()?;
+    let mut terminal = Terminal { input: (live.is_none() && stdin.is_terminal()).then(|| stdin.lock()) };
     let hub = live.as_ref().map(|live| live.hub.clone());
     let talk: &mut dyn Talk = match &mut live {
         Some(live) => live,
@@ -110,14 +132,16 @@ pub fn start(
         tokens: 0,
         talk,
     };
-    let ended = go(&mut desk, hub, file, &home, &settings, &description);
+    let ended = go(&mut desk, hub, file, home, settings, description);
     let (worked, said) = match &ended {
         Ok((worked, said)) => (*worked, said),
         Err(message) => (false, message),
     };
     desk.talk.end(worked, &clean(said));
     let (worked, said) = ended?;
-    eprintln!("\n{}", clean(&said));
+    if !settings.tui {
+        eprintln!("\n{}", clean(&said));
+    }
     Ok(if worked { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
@@ -154,8 +178,10 @@ fn go(
     };
     if let Some(copy) = &copy {
         desk.folder = copy.folder.clone();
-        eprintln!("working in a copy: {}", shown_path(&copy.folder));
-        if copy.misses_changes {
+        if !settings.tui {
+            eprintln!("working in a copy: {}", shown_path(&copy.folder));
+        }
+        if copy.misses_changes && !settings.tui {
             eprintln!("it starts from your last commit, so it doesn't have your uncommitted changes");
         }
     }
@@ -165,8 +191,12 @@ fn go(
         let (processes, hub) = (processes.clone(), hub.clone());
         let kept = copy.as_ref().map(|copy| format!("\nthe copy is still in {}", shown_path(&copy.root)));
         let said = format!("stopped{}", kept.unwrap_or_default());
+        let tui = settings.tui;
         Arc::new(move || {
             processes.stop();
+            if tui {
+                graph::restore();
+            }
             eprintln!("\n{said}");
             if let Some(hub) = &hub {
                 hub.end(false, &said);

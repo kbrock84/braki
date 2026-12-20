@@ -168,9 +168,21 @@ tests       = run("Run the tests", "cargo test")
 
 ```sh
 braki run examples/first-run.braki --live    # a small one to try first, on a page in your browser
+braki run examples/terminal.braki --tui      # watch a local rehearsal in the terminal
 braki run examples/ticket.braki --plan       # only show what it would do
 braki run examples/ticket.braki              # ask and answer in the terminal
 ```
+
+Try the [release rehearsal](examples/terminal.braki) with Node.js installed. It checks
+the runtime and computes a checksum in parallel. It never publishes anything.
+Review the plan and commands with the arrow keys. Press **y** to allow one request
+or **n** to decline it. Enter accepts a default value or submits a numbered choice.
+**Tab** switches between a question and the graph.
+
+The native terminal view follows the running step. Move to pause following,
+press **f** to resume and **i** to inspect output. **Ctrl+C** stops the run.
+Press **q** after it ends to return to your shell. Use a separate invocation
+for browser mode (`--live`), an automation log (`--json`) or a plan (`--plan`).
 
 The first only needs one of the agents. The ticket example needs all three, and a git repository, because one of its steps changes files. Braki checks that before it starts, and lists what's missing.
 

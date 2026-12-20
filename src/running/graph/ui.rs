@@ -1,5 +1,4 @@
 use super::paint::{ACCENT, DIM, INK};
-use super::scene::WIDTH;
 use super::screen::Terminal;
 use super::{Graph, Grid, Layout};
 use crossterm::{
@@ -18,7 +17,7 @@ pub struct Explorer {
     offset: (i32, i32),
     pub details: bool,
     pub scroll: usize,
-    search: Option<String>,
+    pub(super) search: Option<String>,
     pub status: Vec<String>,
     pub active: Vec<bool>,
     pub output: Vec<String>,
@@ -93,6 +92,7 @@ impl Explorer {
         info
     }
     pub fn draw(&mut self, w: i32, h: i32, mode: &str, mouse: bool) -> Grid {
+        self.layout.fit_width(w);
         let l = &self.layout;
         let (cx, cy) = l.pos[&self.selected];
         let mut grid = Grid::new(w, h);
@@ -100,7 +100,7 @@ impl Explorer {
         let center = |size: i32, window: i32, c: i32| {
             if size <= window { (window - size) / 2 } else { (window / 2 - c).clamp(window - size, 0) }
         };
-        self.offset = (center(l.w, w, cx + WIDTH / 2), center(l.h, height, cy + 2) + 2);
+        self.offset = (center(l.w, w, cx + l.width / 2), center(l.h, height, cy + 2) + 2);
         grid.draw(&self.graph, l, self.offset, Some(self.selected), &self.status, &self.active);
         let mut path = vec![];
         let mut next = self.scope;
@@ -156,7 +156,7 @@ impl Explorer {
                         .layout
                         .pos
                         .iter()
-                        .find(|(_, p)| (0..WIDTH).contains(&(x - p.0)) && (0..4).contains(&(y - p.1)))
+                        .find(|(_, p)| (0..self.layout.width).contains(&(x - p.0)) && (0..4).contains(&(y - p.1)))
                     {
                         if i == self.selected { self.open() } else { self.select(i) }
                     }
@@ -252,10 +252,14 @@ pub fn panel(grid: &mut Grid, text: &str, scroll: &mut usize, hint: &str) {
     }
     let height = (h - 5).max(1) as usize;
     *scroll = (*scroll).min(rows.len().saturating_sub(height));
-    for y in 2..h {
+    let start = (h - 4 - rows.len() as i32).max(2);
+    if start > 2 {
+        grid.put(0, start - 1, w, &"─".repeat(w as usize), DIM)
+    }
+    for y in start..h {
         grid.put(0, y, w, &" ".repeat(w as usize), INK);
         if y < h - 3
-            && let Some(row) = rows.get(*scroll + (y - 2) as usize)
+            && let Some(row) = rows.get(*scroll + (y - start) as usize)
         {
             grid.put(3, y, w - 5, row, INK)
         }
@@ -275,7 +279,13 @@ pub fn explore(g: Graph, l: Layout) -> io::Result<()> {
     loop {
         let (w, h) = dimensions()?;
         screen.paint(&view.draw(w, h, "◇  VIEW", screen.mouse))?;
-        if view.event(event::read()?, &mut screen)? {
+        let input = loop {
+            let input = event::read()?;
+            if !matches!(input, Event::Mouse(m) if m.kind==MouseEventKind::Moved) {
+                break input;
+            }
+        };
+        if view.event(input, &mut screen)? {
             return Ok(());
         }
     }

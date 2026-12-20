@@ -115,7 +115,7 @@ impl Hub {
     }
 
     /// Only the question that is open can be answered, only once, and only with something it allows.
-    fn answer(&self, body: &Value) -> bool {
+    pub(super) fn answer(&self, body: &Value) -> bool {
         let mut state = self.state();
         let (Some(id), Some(answer)) = (body["id"].as_u64(), body["answer"].as_str()) else { return false };
         let fits = match &state.open {
@@ -136,6 +136,19 @@ impl Hub {
         self.state().stop = Some(stop);
         let at = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64);
         self.send(&json!({ "type": "running", "at": at }));
+    }
+
+    /// Only used by an in-process terminal session, which has one consumer and no HTTP listener.
+    pub(super) fn drain_local(&self) -> Vec<Arc<str>> {
+        std::mem::take(&mut self.state().messages)
+    }
+
+    pub(super) fn interrupt_local(&self) {
+        let stop = self.state().stop.clone();
+        if let Some(stop) = stop {
+            stop()
+        }
+        self.end(false, "stopped");
     }
 
     /// Says how it ended, and waits until open pages know.
