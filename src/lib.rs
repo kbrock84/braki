@@ -39,7 +39,7 @@ use diagnostics::{Reporter, Span};
 use icons::BUILT_IN_ICONS;
 use looks::{COLORS, DARK, LIGHT, Theme};
 use render::{Drawing, RenderContext, draw};
-use resolve::{Diagram, Vocabulary, resolve};
+use resolve::{Vocabulary, resolve};
 
 pub use diagnostics::{Diagnostic, Severity, Source};
 pub use files::{FileOpener, plain as plain_path};
@@ -47,7 +47,7 @@ pub use layout::{Layout, LayoutEdge, LayoutGroup, LayoutInput, LayoutNode, Place
 pub use looks::{Color, Paint};
 pub use placing::{Align, Arrangement, Direction, Placing};
 pub use plugin::{Language, Markup, Opener, Plugin, RenderMarkup, Template, TemplateProps};
-pub use resolve::Lines;
+pub use resolve::{Diagram, Lines};
 pub use shapes::{IconPlace, Point, Shape, point};
 
 /// The language guide, written for people and LLMs alike.
@@ -95,6 +95,16 @@ pub struct Rendered {
 /// Turns braki source into a complete SVG or HTML document.
 pub fn render(source: &str, options: &Options) -> Rendered {
     render_with(source, options, Engine::new(options))
+}
+
+/// The semantic graph before placing shapes. Indices match the workflow planner:
+/// nodes in source order, then inputs referenced only in expressions.
+pub fn diagram(source: &str, options: &Options) -> (Diagram, Vec<Diagnostic>) {
+    let engine = Engine::new(options);
+    let mut reporter = Reporter::default();
+    let entry = Rc::new(Source { name: options.name.clone(), text: source.to_string() });
+    let graph = resolve(entry, &mut reporter, &engine.vocabulary, engine.open, &HashMap::new());
+    (graph, reporter.diagnostics)
 }
 
 /// Render a standalone SVG with built-in types, no imports, plugins or active links.

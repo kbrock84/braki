@@ -5,6 +5,7 @@ mod approvals;
 pub mod architecture;
 mod desk;
 pub mod editor;
+pub mod graph;
 mod live;
 mod server;
 mod terminal;

@@ -15,6 +15,8 @@ const USAGE: &str = "braki - diagrams from brackets
   braki <file.braki>           draw it to <file>.svg
   braki <file.braki> -o x.html draw it to a named .svg or .html file
   braki check <file.braki>     report mistakes without writing anything
+  braki view <file.braki>      print a terminal graph without running it
+      --plain                  print a plain graph (currently the default)
   braki edit                   open braki.dev for this folder, .braki/ and diagrams/
   braki edit <folder>          connect just that folder (use . for this folder only)
       --discover               include diagrams recursively under the chosen folder
@@ -83,6 +85,7 @@ struct Arguments {
     discover: bool,
     allow_code: bool,
     safe: bool,
+    plain: bool,
     agent: Option<Agent>,
     settings: Settings,
     help: bool,
@@ -114,6 +117,7 @@ fn read_arguments() -> Result<Arguments, lexopt::Error> {
             Long("context") => arguments.context = Some(parser.value()?.into()),
             Long("allow-code") => arguments.allow_code = true,
             Long("safe") => arguments.safe = true,
+            Long("plain") => arguments.plain = true,
             Long("live") => arguments.settings.live = true,
             Long("from-editor") => {
                 arguments.settings.live = true;
@@ -160,6 +164,13 @@ fn run() -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     let words: Vec<&str> = arguments.words.iter().map(String::as_str).collect();
+    let viewing = words.first() == Some(&"view");
+    if arguments.plain && !viewing {
+        return Err("--plain is only for braki view".into());
+    }
+    if viewing && (arguments.allow_code || arguments.output.is_some() || arguments.format.is_some()) {
+        return Err("view draws in the terminal without code templates or output files".into());
+    }
     if arguments.safe {
         if matches!(words.first(), Some(&("run" | "edit" | "review" | "architecture" | "guide"))) {
             return Err("--safe is only for drawing and checking diagrams".into());
@@ -202,6 +213,8 @@ fn run() -> Result<ExitCode, String> {
             );
         }
         ["check"] => return Err("which file should be checked?".to_string()),
+        ["view"] => return Err("which file should be viewed?".into()),
+        ["view", input] => (false, false, input),
         ["run"] => return Err("which file should be run?".to_string()),
         ["check", input] => (true, false, input),
         ["run", "-"] => return Err("a run needs a file, because you may have to answer questions".to_string()),
@@ -231,6 +244,16 @@ fn run() -> Result<ExitCode, String> {
         Options { format, name: path.to_string_lossy().into_owned(), dark: arguments.dark, ..Options::default() };
     if !arguments.safe {
         options.open = Box::new(|path, from| files.open(path, from));
+    }
+    if viewing {
+        let (graph, diagnostics) = braki::diagram(&source, &options);
+        let failed = diagnostics.iter().any(|d| d.severity == braki::Severity::Error);
+        show(diagnostics, &here);
+        if failed {
+            return Ok(ExitCode::FAILURE);
+        }
+        running::graph::view(&graph, arguments.plain || from_stdin).map_err(|e| e.to_string())?;
+        return Ok(ExitCode::SUCCESS);
     }
     if running {
         let agent = arguments.agent.unwrap_or_else(|| running::usual_agent(&here));
