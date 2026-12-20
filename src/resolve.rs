@@ -93,7 +93,7 @@ pub struct Diagram {
 
 #[derive(Default)]
 pub struct Vocabulary {
-    pub disable_links: bool,
+    pub preview: bool,
     pub shapes: IndexSet<String>,
     pub icons: IndexSet<String>,
     pub layouts: IndexSet<String>,
@@ -210,6 +210,17 @@ pub fn resolve(
         r.collect(&statements, source, true);
     }
     let statements = parse(&entry, r.reporter);
+    if vocabulary.preview
+        && let Some(span) = preview_limit(&statements, &mut 512, &mut 1024)
+    {
+        r.reporter.error(
+            &entry,
+            span,
+            "diagram too large to preview",
+            Some("use at most 512 nodes and groups and 1024 arrows before merging duplicates".into()),
+        );
+        return r.diagram;
+    }
     r.collect(&statements, &entry, false);
     r.name_nodes(&statements);
     // Read every type once, so a mistake in an unused one is still reported.
@@ -221,6 +232,32 @@ pub fn resolve(
     r.lines.push((None, lines));
     r.finish();
     r.diagram
+}
+
+// Count the product of each pair of stops before allocating any of its edges.
+// Nested groups draw from the same budget as the outer diagram.
+fn preview_limit(list: &[Statement], nodes: &mut usize, arrows: &mut usize) -> Option<Span> {
+    for s in list {
+        let StatementKind::Chain(chain) = &s.kind else { continue };
+        let count = chain.stops.iter().flatten().filter(|e| matches!(e, NodeExpr::Literal(_))).count();
+        if count > *nodes {
+            return Some(s.span);
+        }
+        *nodes -= count;
+        for pair in chain.stops.windows(2) {
+            let count = pair[0].len().saturating_mul(pair[1].len());
+            if count > *arrows {
+                return Some(s.span);
+            }
+            *arrows -= count;
+        }
+        for nested in bodies(chain) {
+            if let Some(span) = preview_limit(nested, nodes, arrows) {
+                return Some(span);
+            }
+        }
+    }
+    None
 }
 
 impl Resolver<'_> {
@@ -847,7 +884,7 @@ impl Resolver<'_> {
         for word in words {
             let w = word.value.as_str();
             if let Some(basic) = basic_look(w) {
-                if !self.vocabulary.disable_links || basic.href.is_none() {
+                if !self.vocabulary.preview || basic.href.is_none() {
                     look.add(basic);
                 }
             } else if let Some(color) = self.vocabulary.colors.get(w) {

@@ -101,7 +101,7 @@ pub fn render(source: &str, options: &Options) -> Rendered {
 pub fn preview(source: &str, name: &str, dark: bool) -> Rendered {
     let options = Options { name: name.into(), dark, ..Options::default() };
     let mut engine = Engine::new(&options);
-    engine.vocabulary.disable_links = true;
+    engine.vocabulary.preview = true;
     render_with(source, &options, engine)
 }
 
@@ -170,7 +170,7 @@ impl<'a> Engine<'a> {
             layouts: layouts.keys().cloned().collect(),
             colors,
             types,
-            disable_links: false,
+            preview: false,
         };
         Engine { shapes, icons, layouts, vocabulary, open: &*options.open, marks: options.marks }
     }
