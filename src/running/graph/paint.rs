@@ -123,6 +123,7 @@ impl Grid {
             let (x, y) = l.pos[&i];
             (x + origin.0, y + origin.1)
         };
+        let mut lane = l.h - 2 + origin.1;
         for &(a, b, k) in &l.edges {
             let edge = &g.links[k];
             let (x, y) = pos(a);
@@ -136,11 +137,17 @@ impl Grid {
             };
             let left = x + WIDTH;
             let right = u - 1;
-            let mid = left + 3;
+            // Keep opposite diagonals in separate tracks in the same gutter.
+            let mid = left + if y < v { 2 } else { 3 };
             let mut points = vec![(left, y + 1), (mid, y + 1)];
             if u - x != COL {
-                let lane = if u < x { 1 } else { l.h - 1 } + origin.1;
-                points.extend([(mid, lane), (right - 3, lane), (right - 3, v + 1)]);
+                let turn = right - 2;
+                points.extend([(mid, lane), (turn, lane), (turn, v + 1)]);
+                let room = (mid - turn).abs() - 1;
+                if !edge.label.is_empty() && room > 0 {
+                    self.put(mid.min(turn) + 1, lane - 1, room, &clip(&edge.label, room as usize), tint)
+                }
+                lane -= 2;
             } else {
                 points.push((mid, v + 1))
             }

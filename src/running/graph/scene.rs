@@ -125,7 +125,7 @@ impl Layout {
         let mut targets = vec![Vec::new(); g.nodes.len()];
         for (k, e) in g.links.iter().enumerate() {
             let (Some(a), Some(b)) = (g.child(e.from, scope), g.child(e.to, scope)) else { continue };
-            if a == b && e.from != e.to || !seen.insert((a, b, &e.label)) {
+            if a == b && e.from != e.to || !seen.insert((a, b, &e.label, e.forward, e.back)) {
                 continue;
             }
             edges.push((a, b, k));
@@ -151,15 +151,17 @@ impl Layout {
         }
         cards.sort_by_key(|i| rank[*i]);
         let rows = *total.values().max().unwrap_or(&1);
+        let detours = edges.iter().filter(|&&(a, b, _)| rank[b] != rank[a] + 1).count() as i32;
+        let margin = if detours == 0 { 2 } else { 5 };
         let mut pos = HashMap::new();
         let mut counts = HashMap::new();
         for &i in &cards {
             let col = rank[i];
             let row = counts.entry(col).or_insert(0);
-            pos.insert(i, (2 + col * COL, 2 + (rows - total[&col]) * ROW / 2 + *row * ROW));
+            pos.insert(i, (margin + col * COL, 2 + (rows - total[&col]) * ROW / 2 + *row * ROW));
             *row += 1;
         }
-        let w = total.len() as i32 * COL - 4;
-        Self { cards, edges, pos, w, h: rows * ROW + 1 }
+        let w = (total.len() as i32 - 1) * COL + WIDTH + 2 * margin;
+        Self { cards, edges, pos, w, h: rows * ROW + 1 + detours * 2 }
     }
 }

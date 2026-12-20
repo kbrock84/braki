@@ -243,7 +243,16 @@ fn run() -> Result<ExitCode, String> {
     let mut options =
         Options { format, name: path.to_string_lossy().into_owned(), dark: arguments.dark, ..Options::default() };
     if !arguments.safe {
-        options.open = Box::new(|path, from| files.open(path, from));
+        options.open = Box::new(|path, from| {
+            if viewing
+                && std::path::Path::new(path)
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("tsx") || ext.eq_ignore_ascii_case("jsx"))
+            {
+                return Err(format!("{path} is a program; view cannot run code templates"));
+            }
+            files.open(path, from)
+        });
     }
     if viewing {
         let (graph, diagnostics) = braki::diagram(&source, &options);
