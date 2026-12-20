@@ -136,6 +136,9 @@ impl Explorer {
     }
     fn find(&mut self, again: bool) {
         let Some(q) = &self.search else { return };
+        if q.is_empty() {
+            return;
+        }
         let q = q.to_lowercase();
         let count = self.graph.nodes.len();
         let start = if again { self.selected + 1 } else { 0 };
@@ -306,6 +309,9 @@ mod tests {
         view.search = Some("CI checks".into());
         view.find(false);
         let group = view.selected;
+        view.search = Some(String::new());
+        view.find(false);
+        assert_eq!(view.selected, group);
         view.open();
         assert_eq!(view.scope, Some(group));
         assert_eq!(view.layout.cards.len(), 4);
