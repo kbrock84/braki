@@ -24,23 +24,19 @@ pub fn drive(
         return Err("nothing to display".into());
     }
     let hub = Arc::new(Hub::default());
+    let signals = hub.clone();
+    ctrlc::set_handler(move || {
+        signals.interrupt_local();
+        super::restore();
+        std::process::exit(130);
+    })
+    .map_err(|e| format!("can't listen for Ctrl+C: {e}"))?;
     let mut screen = Terminal::open().map_err(|e| e.to_string())?;
     let explorer = Explorer::new(graph, layout);
     std::thread::scope(|scope| {
         let messages = hub.clone();
         let worker = scope.spawn(move || run(messages));
-        let mut session = Session {
-            view: explorer,
-            hub,
-            plan,
-            question: Value::Null,
-            answer: String::new(),
-            inspecting: false,
-            follow: true,
-            finished: None,
-            scroll: 0,
-            last: String::new(),
-        };
+        let mut session = Session::new(explorer, hub, plan);
         let result = session.listen(&mut screen, || worker.is_finished());
         if result.is_err() && !worker.is_finished() {
             session.hub.interrupt_local()
@@ -72,7 +68,22 @@ fn text(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
-impl Session<'_> {
+impl<'a> Session<'a> {
+    fn new(view: Explorer, hub: Arc<Hub>, plan: &'a str) -> Self {
+        Self {
+            view,
+            hub,
+            plan,
+            question: Value::Null,
+            answer: String::new(),
+            inspecting: false,
+            follow: true,
+            finished: None,
+            scroll: 0,
+            last: String::new(),
+        }
+    }
+
     fn receive(&mut self, v: &Value) {
         let step = v["step"].as_u64().map(|i| i as usize);
         let kind = text(&v["type"]);
@@ -220,7 +231,8 @@ impl Session<'_> {
             }
         }
         let hint = if kind == "permission" {
-            format!("{}   y once   n decline   ↑↓ scroll   Tab graph   Ctrl+C stop", text(&q["question"]))
+            let action = if self.answer == "yes" { "Enter to allow once" } else { "y + Enter to allow once" };
+            format!("{}   {action}   n decline   ↑↓ scroll   Tab graph   Ctrl+C stop", text(&q["question"]))
         } else {
             format!(
                 "{}  ›  {}▏",
@@ -252,7 +264,13 @@ impl Session<'_> {
                 return;
             }
             Char('n') if kind == "permission" => "no",
-            Char('y') if kind == "permission" => "yes",
+            // Many terminals report auto-repeat as ordinary presses. Holding a
+            // single key must never grant permission for successive commands.
+            Char('y') if kind == "permission" => {
+                self.answer = "yes".into();
+                return;
+            }
+            Enter if kind == "permission" && self.answer == "yes" => "yes",
             Char(c) if !c.is_control() && (kind == "value" || kind == "choice" && c.is_ascii_digit()) => {
                 self.answer.push(c);
                 return;
@@ -279,11 +297,14 @@ impl Session<'_> {
     fn listen(&mut self, screen: &mut Terminal, done: impl Fn() -> bool) -> io::Result<()> {
         let start = Instant::now();
         let mut last_draw = Instant::now();
+        let mut accept_enter = Instant::now();
         let mut dirty = true;
         loop {
             let finished = done();
+            let mut new_question = false;
             for line in self.hub.drain_local() {
                 let event: Value = serde_json::from_str(&line)?;
+                new_question |= event["type"] == "question";
                 self.receive(&event);
                 dirty = true;
             }
@@ -291,6 +312,19 @@ impl Session<'_> {
                 return Err(io::Error::other("the workflow stopped unexpectedly"));
             }
             let pending = !self.question.is_null();
+            // Discard type-ahead from the previous prompt, but never lose a stop.
+            if pending && new_question {
+                while event::poll(Duration::ZERO)? {
+                    if let Event::Key(k) = event::read()?
+                        && k.kind != KeyEventKind::Release
+                        && k.code == Char('c')
+                        && k.modifiers.contains(KeyModifiers::CONTROL)
+                    {
+                        self.hub.interrupt_local();
+                        return Ok(());
+                    }
+                }
+            }
             if dirty || self.finished.is_none() && last_draw.elapsed() >= Duration::from_secs(1) {
                 let (w, h) = dimensions()?;
                 let mode = match &self.finished {
@@ -319,6 +353,9 @@ impl Session<'_> {
                 screen.paint(&grid)?;
                 dirty = false;
                 last_draw = Instant::now();
+                if new_question {
+                    accept_enter = last_draw + Duration::from_millis(400);
+                }
             }
             if !event::poll(Duration::from_millis(if finished { 500 } else { 40 }))? {
                 continue;
@@ -335,11 +372,18 @@ impl Session<'_> {
                     return Ok(());
                 }
                 if k.code == Tab && pending {
+                    if self.question["kind"] == "permission" {
+                        self.answer.clear();
+                    }
                     self.inspecting = !self.inspecting;
                     dirty = true;
                     continue;
                 }
                 if pending && !self.inspecting {
+                    if k.code == Enter && Instant::now() < accept_enter {
+                        accept_enter = Instant::now() + Duration::from_millis(400);
+                        continue;
+                    }
                     if k.kind == KeyEventKind::Press || matches!(k.code, Up | Down | Backspace | PageUp | PageDown) {
                         self.respond(k.code)
                     }
@@ -367,5 +411,47 @@ impl Session<'_> {
             }
             dirty = true;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn permission_is_specific_to_one_prompt_and_failures_reach_the_group() {
+        let (d, _) = braki::diagram("group[Build] { [Compile] }", &braki::Options::default());
+        let graph = Graph::new(&d);
+        let layout = Layout::new(&graph, None);
+        let mut s = Session::new(Explorer::new(graph, layout), Arc::default(), "");
+        let group = s.view.graph.nodes[0].parent.unwrap();
+        s.receive(&json!({"type":"failed","step":0,"message":"failed"}));
+        assert_eq!(s.view.status[group], "failed");
+
+        let hub = s.hub.clone();
+        let worker = std::thread::spawn(move || {
+            for expected in ["yes", "no"] {
+                let reply = hub.ask(json!({"kind":"permission"}), Some(vec!["yes".into(), "no".into()])).unwrap();
+                assert_eq!(reply, expected);
+            }
+        });
+        for id in 1..=2 {
+            let start = Instant::now();
+            while s.question.is_null() {
+                for line in s.hub.drain_local() {
+                    s.receive(&serde_json::from_str(&line).unwrap());
+                }
+                assert!(start.elapsed() < Duration::from_secs(3));
+                std::thread::yield_now();
+            }
+            s.respond(Enter);
+            assert_eq!(s.question["id"], id);
+            s.respond(Char('y'));
+            s.respond(Char('y'));
+            assert_eq!(s.question["id"], id);
+            s.respond(if id == 1 { Enter } else { Char('n') });
+            assert!(s.question.is_null());
+        }
+        worker.join().unwrap();
     }
 }

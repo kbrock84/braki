@@ -177,7 +177,7 @@ braki run examples/ticket.braki              # ask and answer in the terminal
 
 Try the [release rehearsal](examples/terminal.braki) with Node.js installed. It checks
 the runtime and computes a checksum in parallel. It never publishes anything.
-Review the plan and commands with the arrow keys. Press **y** to allow one request
+Review the plan and commands with the arrow keys. Press **y**, then **Enter**, to allow one request
 or **n** to decline it. Enter accepts a default value or submits a numbered choice.
 **Tab** switches between a question and the graph.
 

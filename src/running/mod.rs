@@ -207,7 +207,11 @@ fn go(
     if let Some(hub) = &hub {
         hub.can_stop(stop.clone());
     }
-    ctrlc::set_handler(move || stop()).map_err(|e| format!("can't listen for Ctrl+C: {e}"))?;
+    // The TUI installed its handler before switching screens. It delegates to
+    // this same stop callback via the hub once processes can be running.
+    if !settings.tui {
+        ctrlc::set_handler(move || stop()).map_err(|e| format!("can't listen for Ctrl+C: {e}"))?;
+    }
 
     let limit = Duration::from_secs_f64(settings.minutes * 60.0);
     let watch = hub.as_ref().map(live::watch);
