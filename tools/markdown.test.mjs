@@ -55,6 +55,8 @@ test('reject ambiguous or unsafe previews', t => {
   const { cwd, run, write } = workspace(t)
   for (const [md, error] of [
     [pair + pair, /duplicate/],
+    [pair + '![Other](other.braki.svg "A title")', /README.md:6: put the preview/],
+    [pair + '![Inline](inline.braki.svg) trailing text', /README.md:6: put the preview/],
     [pair.replace('jobs.', '../jobs.'), /relative name/],
     [pair.replace('jobs.', 'https:\/\/example.com/jobs.'), /relative name/],
     [pair.slice(0, -4), /unclosed/],

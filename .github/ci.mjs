@@ -30,18 +30,19 @@ const result = spawnSync(cli, ['run', '.github/ci.braki', '--yes', '--json', ...
 })
 unlinkSync(cli)
 if (result.error) throw result.error
-if (result.status !== 0) {
-  // Braki's terminal view abbreviates failures. Include stdout as well as stderr.
-  const runs = join(home, 'runs')
-  for (const run of existsSync(runs) ? readdirSync(runs) : []) {
-    const dir = join(runs, run)
-    for (const name of readdirSync(dir)) {
-      const log = readFileSync(join(dir, name), 'utf8')
-      if (log) console.error(name, '\n' + log.replace(/^/gm, '| '))
-    }
+// Keep complete test results available even when the terminal summary is abbreviated.
+const runs = join(home, 'runs')
+for (const run of existsSync(runs) ? readdirSync(runs) : []) {
+  const dir = join(runs, run)
+  for (const name of readdirSync(dir)) {
+    const log = readFileSync(join(dir, name), 'utf8')
+    if (!log) continue
+    console.error(`::group::${name}`)
+    console.error(log.replace(/^/gm, '| '))
+    console.error('::endgroup::')
   }
-  process.exit(result.status ?? 1)
 }
+if (result.status !== 0) process.exit(result.status ?? 1)
 
 // A graph edit that accidentally disconnects a check must fail the job too.
 const passed = new Set()

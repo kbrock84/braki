@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 462 667" width="462" height="667" role="img" aria-label="Braki CI" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 441 667" width="441" height="667" role="img" aria-label="Braki CI" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
 <title>Braki CI</title>
 <rect width="100%" height="100%" fill="#ffffff"/>
-<text x="231" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">Braki CI</text>
-<g transform="translate(186.82 63)">
+<text x="220.5" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">Braki CI</text>
+<g transform="translate(165.67 63)">
 <path d="M185.84,128L185.84,142Q185.84,150 177.84,150L7.68,150Q-0.17,150 -0.17,157.85L-0.17,165.7" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M-0.17,172L-4.22,163L3.88,163Z" fill="#64748b"/>
 <path d="M-0.17,42L-0.17,79.7" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M-0.17,86L-4.22,77L3.88,77Z" fill="#64748b"/>
 <path d="M-0.17,128L-0.17,165.7" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M-0.17,172L-4.22,163L3.88,163Z" fill="#64748b"/>
@@ -20,6 +20,5 @@
 <g transform="translate(-99.17 452)"><path d="M8,0H190A8,8 0 0 1 198,8V34A8,8 0 0 1 190,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM7 8.5l3.5 3.5L7 15.5M13 15.5h4" transform="translate(15.84 11) scale(0.83)" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="113" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">Build and test editor</text></g>
 <g transform="translate(-71.67 538)"><path d="M8,0H135A8,8 0 0 1 143,8V34A8,8 0 0 1 135,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM7 8.5l3.5 3.5L7 15.5M13 15.5h4" transform="translate(15.85 11) scale(0.83)" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="85.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">Benchmarks</text></g>
 <rect x="-20.61" y="236" width="40.88" height="22" rx="4" fill="#ffffff" fill-opacity="0.92"/><text x="-0.17" y="251" font-size="12.5" font-weight="400" text-anchor="middle" fill="#2e3847">linux</text>
-<rect x="-162.48" y="361.02" width="42.63" height="22" rx="4" fill="#ffffff" fill-opacity="0.92"/><text x="-141.17" y="376.02" font-size="12.5" font-weight="400" text-anchor="middle" fill="#2e3847">other</text>
 </g>
 </svg>
