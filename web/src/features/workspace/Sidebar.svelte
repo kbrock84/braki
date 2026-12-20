@@ -28,7 +28,7 @@
         {#if state.limited}
           <small>Partial scan. Connect a smaller folder to see more diagrams.</small>
         {/if}
-        <ProjectDiagrams items={state.disk} scope={state.scope} {onopen} {onmenu} />
+        <ProjectDiagrams items={state.disk} scope={state.scope} recursive={state.recursive} {onopen} {onmenu} />
       {:else}
         <small>CLI · {state.folder}</small>
         <DiagramList items={state.disk} scope={state.scope} {onopen} {onmenu} />

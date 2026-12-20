@@ -547,6 +547,7 @@ function connectionDialog() {
 function projectFolders(data) {
   saveFolder=(data.saveFolder || '.braki')+'/'
   navigation.limited=!!data.limited
+  navigation.recursive=!!data.recursive
 }
 async function pair(link,open) {
   const session=bridge(link), data=await session.list([],true)

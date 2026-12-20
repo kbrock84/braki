@@ -116,6 +116,7 @@ impl Workspace {
                 "folder":self.folder.file_name().unwrap_or_default().to_string_lossy(), "files":files, "discover":discover,
                 "saveFolder":self.discovery.as_ref().map(|d| &d.save_folder),
                 "limited":self.discovery.as_ref().is_some_and(|d| d.limited),
+                "recursive":self.discovery.as_ref().is_some_and(|d| d.recursive),
                 "running":self.child.is_some(), "result":self.result,
             }));
         }
@@ -411,6 +412,7 @@ mod tests {
         assert_eq!(list(&mut workspace).as_array().unwrap().len(), 1);
         assert!(workspace.action("/save", &save).is_err());
         workspace.discovery = Some(Discovery::scan(&folder, false));
+        assert_eq!(workspace.action("/files", &json!({})).unwrap()["recursive"], false);
         fs::write(folder.join("diagrams/top.braki"), "[Top]").unwrap();
         assert_eq!(list(&mut workspace).as_array().unwrap().len(), 2);
         assert!(workspace.action("/save", &save).is_err());
@@ -468,6 +470,7 @@ mod tests {
         let access = Access::Edit { workspace: Mutex::new(workspace), listing: Mutex::new(()), discover: Some(true) };
         let names = |refresh| {
             let data = access.action("/files", &json!({"refresh":refresh})).unwrap();
+            assert_eq!(data["recursive"], true);
             data["files"].as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
         };
         assert_eq!(names(false), expected);

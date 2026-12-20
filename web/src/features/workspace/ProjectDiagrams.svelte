@@ -1,16 +1,19 @@
 <script lang="ts">
+  import { SvelteMap } from 'svelte/reactivity'
   import DiagramList from './DiagramList.svelte'
   import type { DiagramItem } from './mountSidebar.svelte.ts'
   import { directory } from '../../storage/storage.js'
 
-  let { items, scope, onopen, onmenu }: {
+  let { items, scope, recursive, onopen, onmenu }: {
     items: DiagramItem[]
+    recursive: boolean
     scope: string | null
     onopen: (id: string) => void
     onmenu: (el: HTMLButtonElement) => void
   } = $props()
 
   let filter = $state('')
+  const expanded = new SvelteMap<string, boolean>()
   const groups = $derived.by(() => {
     const query = filter.trim().toLowerCase()
     const folders = new Map<string, DiagramItem[]>()
@@ -28,8 +31,16 @@
   <input aria-label="Filter project diagrams" placeholder="Filter diagrams or paths" type="search" bind:value={filter} />
 {/if}
 {#each groups as [dir, files] (dir)}
-  <details open>
-    <summary title={dir || 'Project root'}>
+  {@const current = files.some(file => file.current)}
+  {@const open = expanded.get(dir) ?? (!recursive || !dir || current)}
+  <details
+    open={!!filter.trim() || open}
+    ontoggle={e => {
+      // Native toggle also fires when selection or filtering opens a folder.
+      if (!filter.trim() && e.currentTarget.open !== open) expanded.set(dir, e.currentTarget.open)
+    }}
+  >
+    <summary class:current title={dir || 'Project root'}>
       <span>{dir || 'Project root'}</span>
       <span>{files.length}</span>
     </summary>
@@ -46,6 +57,7 @@
     font: 12px var(--mono); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   }
   summary:hover { color: var(--ink) }
+  details:not([open]) summary.current { color: var(--highlight); font-weight: 600 }
   summary span:last-child { float: right; margin-left: 6px }
   details :global(.row) { margin-left: 10px }
 </style>
