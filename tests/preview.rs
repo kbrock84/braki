@@ -15,7 +15,7 @@ fn pipe(args: &[&str], source: &str) -> Output {
 
 #[test]
 fn standalone_svg_preserves_the_diagram_but_drops_active_links() {
-    let source = "[Shop](https://example.org) > [Order]";
+    let source = "store = (https://example.org)\ngroup[Sales](/team) { store[Shop] >(./cart) [Order] }";
     let plain = pipe(&["-", "-o", "-"], source);
     assert!(String::from_utf8(plain.stdout).unwrap().contains("<a href="));
     let preview = pipe(&["-", "--safe", "-o", "-"], source);
@@ -23,6 +23,23 @@ fn standalone_svg_preserves_the_diagram_but_drops_active_links() {
     let svg = String::from_utf8(preview.stdout).unwrap();
     assert!(svg.starts_with("<svg") && svg.contains("Shop") && svg.contains("Order"));
     assert!(!svg.contains("href="));
+}
+
+#[test]
+fn preview_limits_include_branch_products_inside_groups() {
+    let side = vec!["[Item]"; 33].join(", ");
+    for source in [
+        format!("group[Orders] {{ {side} > {side} }}"),
+        format!("a = row {{ {side} }}\nb = row {{ {side} }}\n{{a}} > {{b}}"),
+        format!("row {{ row {{ {side} }} }} > row {{ {side} }}"),
+        format!("row {{ {side} }} > row {{ {} }}\n[A] > [B] > [C]", vec!["[Item]"; 31].join(", ")),
+    ] {
+        for args in [&["-", "--safe"][..], &["check", "-", "--safe"]] {
+            let result = pipe(args, &source);
+            assert!(!result.status.success() && result.stdout.is_empty());
+            assert!(String::from_utf8(result.stderr).unwrap().contains("too large to preview"));
+        }
+    }
 }
 
 #[test]

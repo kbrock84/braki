@@ -255,7 +255,7 @@ fn run() -> Result<ExitCode, String> {
     }
     let mut result =
         if arguments.safe { braki::preview(&source, &options.name, options.dark) } else { render(&source, &options) };
-    if checking {
+    if checking && (!arguments.safe || result.output.is_some()) {
         let planned = plan(&source, &options, Agent::Claude);
         let known: Vec<String> = result.diagnostics.iter().map(Diagnostic::to_string).collect();
         if planned.has_steps {

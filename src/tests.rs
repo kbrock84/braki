@@ -17,7 +17,7 @@ use crate::{FileOpener, Format, Options, Plugin, Rendered, render};
 
 fn model(text: &str) -> (Diagram, Vec<String>) {
     let vocabulary = Vocabulary {
-        disable_links: false,
+        preview: false,
         shapes: built_in_shapes().iter().map(|(name, _)| name.to_string()).collect(),
         icons: BUILT_IN_ICONS.iter().map(|(name, _)| name.to_string()).collect(),
         layouts: BUILT_IN_LAYOUTS.iter().map(|(name, _)| name.to_string()).collect(),

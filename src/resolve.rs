@@ -93,7 +93,7 @@ pub struct Diagram {
 
 #[derive(Default)]
 pub struct Vocabulary {
-    pub disable_links: bool,
+    pub preview: bool,
     pub shapes: IndexSet<String>,
     pub icons: IndexSet<String>,
     pub layouts: IndexSet<String>,
@@ -210,6 +210,13 @@ pub fn resolve(
         r.collect(&statements, source, true);
     }
     let statements = parse(&entry, r.reporter);
+    let mut arrows = PREVIEW_ARROWS;
+    if vocabulary.preview
+        && let Some(span) = preview_limit(&statements, &mut 512, &mut arrows)
+    {
+        r.preview_error(span);
+        return r.diagram;
+    }
     r.collect(&statements, &entry, false);
     r.name_nodes(&statements);
     // Read every type once, so a mistake in an unused one is still reported.
@@ -221,6 +228,34 @@ pub fn resolve(
     r.lines.push((None, lines));
     r.finish();
     r.diagram
+}
+
+const PREVIEW_ARROWS: usize = 1024;
+
+// Bound the initial allocation as well as the later expansion in spread_edges.
+// Nested groups draw from the same budget as the outer diagram.
+fn preview_limit(list: &[Statement], nodes: &mut usize, arrows: &mut usize) -> Option<Span> {
+    for s in list {
+        let StatementKind::Chain(chain) = &s.kind else { continue };
+        let count = chain.stops.iter().flatten().filter(|e| matches!(e, NodeExpr::Literal(_))).count();
+        if count > *nodes {
+            return Some(s.span);
+        }
+        *nodes -= count;
+        for pair in chain.stops.windows(2) {
+            let count = pair[0].len().saturating_mul(pair[1].len());
+            if count > *arrows {
+                return Some(s.span);
+            }
+            *arrows -= count;
+        }
+        for nested in bodies(chain) {
+            if let Some(span) = preview_limit(nested, nodes, arrows) {
+                return Some(span);
+            }
+        }
+    }
+    None
 }
 
 impl Resolver<'_> {
@@ -786,10 +821,27 @@ impl Resolver<'_> {
         }
     }
 
+    fn preview_error(&mut self, span: Span) {
+        self.reporter.error(
+            &self.entry,
+            span,
+            "diagram too large to preview",
+            Some(format!("use at most 512 nodes and groups and {PREVIEW_ARROWS} arrows including expanded rows")),
+        );
+    }
+
     /// Rows, columns and grids can't be seen, so an arrow to one goes to everything in it.
     fn spread_edges(&mut self) {
+        let mut remaining = PREVIEW_ARROWS;
         for edge in std::mem::take(&mut self.diagram.edges) {
             let (from, to) = (self.drawn_in(&edge.from), self.drawn_in(&edge.to));
+            if self.vocabulary.preview {
+                let Some(left) = remaining.checked_sub(from.len().saturating_mul(to.len())) else {
+                    self.preview_error(Span { start: edge.start, end: edge.start + 1 });
+                    return;
+                };
+                remaining = left;
+            }
             let spread = from != [edge.from.as_str()] || to != [edge.to.as_str()];
             let pairs: Vec<(String, String)> =
                 from.iter().flat_map(|a| to.iter().map(|b| (a.to_string(), b.to_string()))).collect();
@@ -847,7 +899,7 @@ impl Resolver<'_> {
         for word in words {
             let w = word.value.as_str();
             if let Some(basic) = basic_look(w) {
-                if !self.vocabulary.disable_links || basic.href.is_none() {
+                if !self.vocabulary.preview || basic.href.is_none() {
                     look.add(basic);
                 }
             } else if let Some(color) = self.vocabulary.colors.get(w) {
