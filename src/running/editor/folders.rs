@@ -1,35 +1,39 @@
 //! Only a CLI scan can grant access to a subdirectory. Browser requests
 //! select an indexed folder and a validated diagram basename independently.
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 
 use super::allowed;
 
+const MAX_FOLDERS: usize = 4096;
+const MAX_DEPTH: usize = 16;
+const SKIP: &[&str] =
+    &["node_modules", "vendor", "target", "dist", "build", "coverage", "__pycache__", "venv", "out", "bin", "obj"];
+
 pub(super) struct Discovery {
     folders: BTreeSet<String>,
-    scanned: Option<Instant>,
-    recursive: bool,
+    pub save_folder: String,
+    pub limited: bool,
 }
 
-pub(super) fn linked(meta: &fs::Metadata) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        // Junctions are reparse points, even when they aren't symlinks.
-        if meta.file_attributes() & 0x400 != 0 {
-            return true;
-        }
-    }
-    meta.is_symlink()
+// Use the actual directory spelling only if the preset resolves here.
+// A case-sensitive volume may contain both Diagrams and diagrams.
+fn preset(root: &Path, name: &str) -> Option<String> {
+    checked(root, name)?;
+    fs::read_dir(root)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|entry| entry.eq_ignore_ascii_case(name))
+        .min_by_key(|entry| entry != name)
 }
 
 fn include(name: &str) -> bool {
     (!name.starts_with('.') || name == ".braki")
         && !name.contains('\\')
         && !name.chars().any(char::is_control)
-        && !matches!(name, "node_modules" | "vendor" | "target" | "dist" | "build" | "coverage" | "__pycache__")
+        && !SKIP.contains(&name)
 }
 
 // A directory can be replaced by a link while the editor is running.
@@ -38,7 +42,7 @@ fn checked(root: &Path, relative: &str) -> Option<PathBuf> {
     for part in relative.split('/') {
         path.push(part);
         let meta = path.symlink_metadata().ok()?;
-        if !meta.is_dir() || linked(&meta) {
+        if !meta.is_dir() || meta.is_symlink() {
             return None;
         }
     }
@@ -46,37 +50,54 @@ fn checked(root: &Path, relative: &str) -> Option<PathBuf> {
 }
 
 impl Discovery {
-    pub(super) fn new(recursive: bool) -> Self {
-        Self { folders: BTreeSet::from([".braki".into(), "diagrams".into()]), recursive, scanned: None }
+    pub(super) fn scan(root: &Path, recursive: bool) -> Self {
+        let save_folder = preset(root, ".braki").unwrap_or_else(|| ".braki".into());
+        let diagrams = preset(root, "diagrams").unwrap_or_else(|| "diagrams".into());
+        let folders = BTreeSet::from([save_folder.clone(), diagrams]);
+        let mut index = Self { folders, save_folder, limited: false };
+        if recursive {
+            index.walk(root);
+        }
+        if index.limited {
+            eprintln!(
+                "Diagram scan reached its limit ({MAX_FOLDERS} folders or {MAX_DEPTH} levels). Use braki edit <folder> --discover to narrow the scan."
+            );
+        }
+        index
     }
 
-    pub(super) fn folders(&mut self, root: &Path, refresh: bool) -> impl Iterator<Item = (&str, PathBuf)> {
-        // The editor polls for changes every two seconds. Only walk the
-        // whole project on connection and periodically for new folders.
-        if self.recursive && (refresh || self.scanned.is_none_or(|last| last.elapsed() >= Duration::from_secs(30))) {
-            self.folders.retain(|d| d == ".braki" || d == "diagrams");
-            let mut todo = vec![String::new()];
-            while let Some(relative) = todo.pop() {
-                let Some(folder) = checked(root, &relative) else { continue };
-                let Ok(entries) = fs::read_dir(folder) else { continue };
-                for entry in entries.flatten() {
-                    let Ok(name) = entry.file_name().into_string() else { continue };
-                    let Ok(kind) = entry.file_type() else { continue };
-                    if kind.is_dir() && include(&name) {
-                        todo.push(if relative.is_empty() { name } else { format!("{relative}/{name}") });
-                    } else if !relative.is_empty() && kind.is_file() && allowed(&name) {
-                        self.folders.insert(relative.clone());
+    fn walk(&mut self, root: &Path) {
+        // Budget the queue as well as the walk. Visit shallow folders first.
+        let mut todo = VecDeque::from([(String::new(), 0)]);
+        let mut count = 0;
+        while let Some((relative, depth)) = todo.pop_front() {
+            let Some(folder) = checked(root, &relative) else { continue };
+            let Ok(entries) = fs::read_dir(folder) else { continue };
+            for entry in entries.flatten() {
+                let Ok(name) = entry.file_name().into_string() else { continue };
+                let Ok(kind) = entry.file_type() else { continue };
+                if kind.is_dir() && (include(&name) || (depth == 0 && name == self.save_folder)) {
+                    if depth == MAX_DEPTH || count == MAX_FOLDERS {
+                        self.limited = true;
+                        continue;
                     }
+                    count += 1;
+                    let child = if relative.is_empty() { name } else { format!("{relative}/{name}") };
+                    todo.push_back((child, depth + 1));
+                } else if !relative.is_empty() && kind.is_file() && allowed(&name) {
+                    self.folders.insert(relative.clone());
                 }
             }
-            self.scanned = Some(Instant::now());
         }
+    }
+
+    pub(super) fn folders(&self, root: &Path) -> impl Iterator<Item = (&str, PathBuf)> {
         self.folders.iter().filter_map(move |dir| Some((dir.as_str(), checked(root, dir)?)))
     }
 
     pub(super) fn directory(&self, root: &Path, dir: &str, create: bool) -> Result<PathBuf, String> {
         // An empty project stays untouched until the first explicit save.
-        if dir == ".braki" && create {
+        if dir == self.save_folder && create {
             match fs::create_dir(root.join(dir)) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}

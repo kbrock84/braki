@@ -17,7 +17,7 @@ const USAGE: &str = "braki - diagrams from brackets
   braki check <file.braki>     report mistakes without writing anything
   braki edit                   open braki.dev for this folder, .braki/ and diagrams/
   braki edit <folder>          connect just that folder (use . for this folder only)
-      --discover              include diagrams recursively under the chosen folder
+      --discover               include diagrams recursively under the chosen folder
   braki review <patch>         open a change graph from a patch, e.g. git diff | braki review -
   braki architecture [folder]  investigate the architecture with a read-only agent
       --context <file>         include notes on external systems in the investigation

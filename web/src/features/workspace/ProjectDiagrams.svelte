@@ -20,7 +20,7 @@
       if (!folders.has(dir)) folders.set(dir, [])
       folders.get(dir)!.push(item)
     }
-    return [...folders]
+    return [...folders].sort(([a], [b]) => a.localeCompare(b))
   })
 </script>
 

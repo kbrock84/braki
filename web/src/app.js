@@ -41,7 +41,7 @@ const navigation = mountSidebar(sidebar, {
 const compact=matchMedia('(max-width: 980px)')
 const small=()=>compact.matches
 compact.addEventListener('change',()=>sidebar.hidden=small())
-let types, compile, browser, cli, folder='', disk=[], file, model, scope=null, selected, edge, code=false
+let types, compile, browser, cli, folder='', saveFolder='.braki/', disk=[], file, model, scope=null, selected, edge, code=false
 let allLinks=false,focusFile=null
 let focusChanges=true,trace=null,saveTimer,polling=false,running=false,online=false
 const board=canvas({select,embedded:name=>{
@@ -439,8 +439,8 @@ function create(name,source,onDisk=false) {
 function destination(adding) {
   if (!cli) return ''
   if (!navigation.discover) return `<label class="check"><input name="disk" type="checkbox" ${file.disk?'checked':''}> Save to ${esc(folder)} with CLI</label>`
-  const selected=adding ? '.braki/' : file.disk ? directory(file.name) : null
-  const dirs=new Set(['.braki/', '', ...disk.map(f=>directory(f.name))])
+  const selected=adding ? saveFolder : file.disk ? directory(file.name) : null
+  const dirs=new Set([saveFolder, '', ...disk.map(f=>directory(f.name))])
   const options=[...dirs].map(dir=>`<option value="cli:${esc(dir)}" ${dir===selected?'selected':''}>${esc(folder+'/'+dir)}</option>`)
   return `<label>Save in<select name="destination"><option value="">Browser drafts</option>${options.join('')}</select></label>`
 }
@@ -529,10 +529,15 @@ function connectionDialog() {
     } catch (err) {e.target.querySelector('.formError').textContent=err.message}
   }
 }
+function projectFolders(data) {
+  saveFolder=(data.saveFolder || '.braki')+'/'
+  navigation.limited=!!data.limited
+}
 async function pair(link,open) {
   const session=bridge(link), data=await session.list([],true)
   cli=session; folder=data.folder; online=true
   navigation.discover=!!data.discover
+  projectFolders(data)
   disk=data.files.map(f=>draft(f.name,f.source,f.version,true)).sort((a,b)=>a.name.localeCompare(b.name))
   running=data.running
   try {sessionStorage.setItem('cli',link)} catch {}
@@ -548,6 +553,7 @@ async function poll(rescan=false) {
   try {
     const data=await session.list(snapshot,rescan===true)
     if (session!==cli) return
+    projectFolders(data)
     online=true
     if (running&&!data.running) toast(data.result?'Workflow finished':'Run stopped. Check the CLI terminal for details.',6000)
     running=data.running
@@ -597,7 +603,7 @@ async function disconnect() {
   if (unsaved.length) toast('Unsaved files kept as browser drafts.')
 }
 async function toDisk() {
-  const f=create((navigation.discover?'.braki/':'')+fileName(file.name),serialize(file),true)
+  const f=create((navigation.discover?saveFolder:'')+fileName(file.name),serialize(file),true)
   await saveNow(f)
   if (f.error) return storage()
   toast('Saved '+f.name+' in '+folder)

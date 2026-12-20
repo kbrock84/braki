@@ -25,6 +25,9 @@
             {state.scanning ? 'Scanning…' : 'Rescan'}
           </button>
         </div>
+        {#if state.limited}
+          <small>Partial scan. Connect a smaller folder to see more diagrams.</small>
+        {/if}
         <ProjectDiagrams items={state.disk} scope={state.scope} {onopen} {onmenu} />
       {:else}
         <small>CLI · {state.folder}</small>

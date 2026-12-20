@@ -93,9 +93,10 @@ Run `braki edit` from your project to open a connected tab on [braki.dev](https:
 
 Project mode groups files by folder. **New diagram** suggests `.braki/` and lets you pick another listed folder or a browser draft. The first save there creates `.braki/`. Existing files stay in place. Workflows run from the connected root. Embed files in the same folder or below it with relative links such as `open("./components/store.braki")`.
 
-Discovery skips linked directories, hidden directories other than `.braki/`, and common dependency and output folders. It does not consult `.gitignore`. Use it only in a tree you want to share with the editor. To connect an existing tab, add `--no-open` and paste the private link into **Connect CLI**. Keep the link secret. You can also [run the editor locally](#run-the-site-locally).
+Discovery includes Git-ignored diagrams. It skips links, hidden folders except `.braki/`, and common dependency and output folders such as `venv`, `out`, `bin` and `obj`. Share only a trusted tree.
+Recursive scans visit up to 4,096 subfolders and 16 levels on connection or **Rescan**. Narrow a partial scan with `braki edit <folder> --discover`. Known folders refresh automatically.
 
-The connected editor can read and write regular `.braki` files in the connected folders. Choose **Save copy to CLI** to put a browser draft there. External changes refresh automatically. If a save conflicts with another edit, keep a copy before reloading. **Run** sends the saved workflow to a separate live page where you review and approve it. Code templates stay disabled in the editor.
+To connect an existing tab, add `--no-open` and paste the private link into **Connect CLI**. Keep the link secret. You can also [run the editor locally](#run-the-site-locally). The editor can read and write regular `.braki` files in connected folders. Choose **Save copy to CLI** to put a browser draft there. If a save conflicts with another edit, keep a copy before reloading. **Run** opens a separate page for review and approval. Code templates stay disabled in the editor.
 
 ### Explore architecture and changes
 

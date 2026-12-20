@@ -184,7 +184,7 @@ Leave the terminal open. It keeps the folder connected until you press **Ctrl+C*
 
 Use ¦braki edit .¦ for just the current folder or ¦braki edit diagrams¦ for just that folder.
 
-Use ¦braki edit --discover¦ to scan subfolders too. To limit the scan, use ¦braki edit docs --discover¦. This skips linked folders, hidden folders except ¦.braki/¦ and common dependency and build folders. It includes diagrams ignored by Git. Choose **Rescan** to pick up new folders immediately. Relative links can embed drawings in the same folder or a subfolder.
+Use ¦braki edit --discover¦ to scan subfolders too. This skips linked folders, hidden folders except ¦.braki/¦ and common dependency and build folders. It includes diagrams ignored by Git. Known folders update automatically. Choose **Rescan** to find new folders. Scans cover up to 4,096 subfolders and 16 levels. If the scan is partial, connect a smaller folder with ¦braki edit docs --discover¦. Relative links can embed drawings in the same folder or a subfolder.
 
 To stay in this tab, run ¦braki edit --no-open¦ and paste the private link into **Connect CLI**. Keep the link secret. The terminal prints a separate link for each live run with this option.
 

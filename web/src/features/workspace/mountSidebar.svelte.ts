@@ -27,6 +27,7 @@ export function mountSidebar(target: HTMLElement, actions: SidebarActions) {
     folder: '',
     connected: false,
     discover: false,
+    limited: false,
     scanning: false,
     online: false,
   })
