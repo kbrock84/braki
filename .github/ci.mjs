@@ -12,7 +12,7 @@ copyFileSync(join(process.env.CARGO_TARGET_DIR || 'target', 'debug', exe), cli)
 
 const commands = {
   tests: 'cargo test --locked -- --include-ignored',
-  markdown: 'node --test tools/markdown.test.mjs tools/ci.test.mjs',
+  markdown: 'node --test tools/markdown.test.mjs tools/ci.test.mjs tools/pr-previews.test.mjs',
   previews: 'node tools/markdown.mjs --check README.md docs/github.md',
   os: 'node -p process.platform',
   bench: 'cargo bench --locked',

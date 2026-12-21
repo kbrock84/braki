@@ -1,0 +1,39 @@
+name: Braki previews
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited]
+  issue_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  preview:
+    if: >-
+      (github.event_name == 'pull_request_target' || github.event.issue.pull_request) &&
+      contains(github.event.comment.body || github.event.pull_request.body, 'braki') &&
+      (contains(github.event.comment.body || github.event.pull_request.body, '```') ||
+       contains(github.event.comment.body || github.event.pull_request.body, '~~~') ||
+       contains(github.event.comment.body || github.event.pull_request.body, 'braki-preview'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: braki-preview-${{ github.event.comment.id || github.event.pull_request.number }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Only trusted renderer code. Never check out the pull request head.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: kbrock84/braki
+          ref: main
+          persist-credentials: false
+      - name: Build the restricted renderer
+        run: cargo build --locked --bin braki
+      - name: Update diagrams in the original post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRAKI_BIN: ${{ github.workspace }}/target/debug/braki
+        run: node .github/pr-previews.mjs
