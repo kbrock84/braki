@@ -79,6 +79,10 @@ The workflow uses `pull-requests: write` to edit the post and `contents: write` 
 
 The runner checks out trusted Braki code only. Never change this job to build a PR head or execute the contents of the post. It passes up to four standalone blocks through `braki - --safe` with a 32 KiB source limit, a 512 KiB output limit and a ten-second timeout per diagram. A failed preview leaves the source intact.
 
+## Try image URLs locally
+
+For agents that can generate a complete image URL, the [local renderer](../preview/README.md) serves static SVGs and an authoring guide at `/llms.txt`. The URL contains the full diagram, so use public examples only. GitHub cannot fetch a loopback URL. The pull request workflow above works independently of this prototype.
+
 ## Run this repository's checks
 
 [GitHub Actions](../.github/workflows/release.yml) supplies the OS matrix, Node and example dependencies. It checks licenses on Linux and builds Braki. Then [the launcher](../.github/ci.mjs) runs [the same diagram you see in the README](../.github/ci.braki). The graph orders tests and benchmarks and adds the editor checks on Linux. Packaging and publishing remain separate Actions jobs.
