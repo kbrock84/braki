@@ -197,6 +197,26 @@ mod wasm {
         })
     }
 
+    // Positive byte counts are SVGs, negative counts are plain-text diagnostics.
+    #[cfg(feature = "url-preview")]
+    #[unsafe(no_mangle)]
+    pub extern "C" fn preview_source(dark: bool) -> i32 {
+        BUFFER.with_borrow_mut(|buf| {
+            let Ok(source) = std::str::from_utf8(buf) else {
+                return 0;
+            };
+            let rendered = crate::preview(source, "diagram", dark);
+            if let Some(svg) = rendered.output {
+                *buf = svg.into_bytes();
+                buf.len() as i32
+            } else {
+                let errors = rendered.diagnostics.iter().map(ToString::to_string).collect::<Vec<_>>();
+                *buf = errors.join("\n").into_bytes();
+                -(buf.len() as i32)
+            }
+        })
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn inspect_source() -> usize {
         BUFFER.with_borrow_mut(|buf| {
