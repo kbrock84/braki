@@ -6,11 +6,15 @@ const limit = 4
 const branch = 'codex/braki-previews'
 const marker = '<!-- braki-preview -->'
 const failed = '_Braki preview unavailable. Check this block with `braki check - --safe`._'
+const skipped = '_Only the first four Braki diagrams in a post are rendered._'
+const tooLarge = '_Braki preview exceeded a size or time limit. Try a smaller diagram._'
+const summary = '<details><summary>Braki source</summary>'
+const closing = '</details><!-- /braki-preview -->'
 const digest = svg => createHash('sha256').update(svg).digest('hex')
 
-function preview(url, index, nl) {
+function preview(url, index, nl, error = failed) {
   const anchor = 'braki-source-' + index
-  const link = url ? '[![Braki diagram](' + url + ')](#' + anchor + ')' : failed
+  const link = url ? '[![Braki diagram](' + url + ')](#' + anchor + ')' : error
   return [marker, link, '', '<a name="' + anchor + '"></a>', '', ''].join(nl)
 }
 
@@ -21,11 +25,12 @@ function generated(lines, i, root) {
   if (url && !url.startsWith(root)) return false
   const index = lines[i + 3]?.match(/name="braki-source-((?:[pc]\d+-)?\d+)"/)?.[1]
   const nl = lines[i].endsWith('\r\n') ? '\r\n' : '\n'
-  return index && lines.slice(i, i + 5).join('') === preview(url, index, nl)
+  const error = [skipped, tooLarge].find(message => link.trimEnd() === message)
+  return index && lines.slice(i, i + 5).join('') === preview(url, index, nl, error)
 }
 
 export function render(source) {
-  if (Buffer.byteLength(source) > 32768) return
+  if (Buffer.byteLength(source) > 32768) return { error: tooLarge }
   // No shell, workflow execution, inherited GitHub credentials or file imports.
   const exe = process.env.BRAKI_BIN || 'braki'
   const args = ['-', '--safe', '-o', '-']
@@ -38,7 +43,11 @@ export function render(source) {
     })
   if (result.error?.code === 'ENOENT') throw result.error
   if (result.status === 2) throw Error('Braki could not start the preview renderer')
-  if (result.status === 0 && result.stdout.startsWith('<svg ')) return result.stdout
+  if (result.error || result.signal || result.stderr?.includes('diagram too large to preview')) {
+    return { error: tooLarge }
+  }
+  if (result.status === 0 && result.stdout.startsWith('<svg ')) return { svg: result.stdout }
+  return { error: failed }
 }
 
 export function insertPreviews(body, repo, draw = render, prefix = '') {
@@ -47,9 +56,18 @@ export function insertPreviews(body, repo, draw = render, prefix = '') {
   const images = new Map()
   const output = []
   let count = 0
+  let inDetails = false
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].startsWith(marker) && generated(lines, i, root)) {
       i += 4
+      inDetails = lines[i + 1]?.trimEnd() === summary && !lines[i + 2]?.trim()
+      if (inDetails) i += 2
+      continue
+    }
+    if (inDetails && lines[i].trimEnd() === closing) {
+      inDetails = false
+      if (!output.at(-1)?.trim()) output.pop()
+      if (!lines[i].endsWith('\n') && output.length) output[output.length - 1] = output.at(-1).replace(/\r?\n$/, '')
       continue
     }
     if (/^ {0,3}<!--/.test(lines[i])) {
@@ -66,11 +84,19 @@ export function insertPreviews(body, repo, draw = render, prefix = '') {
     const end = new RegExp('^ {0,3}' + open[1][0] + '{' + open[1].length + ',}\\s*$')
     const start = i
     while (++i < lines.length && !end.test(lines[i])) {}
-    if (i < lines.length && open[2].trim().toLowerCase() === 'braki') {
-      const svg = ++count <= limit && draw(lines.slice(start + 1, i).join(''))
+    const info = open[2].trim().toLowerCase()
+    if (i < lines.length && /^(?:js\s+)?braki(?:\s+compact)?$/.test(info)) {
+      const { svg, error } = ++count <= limit ? draw(lines.slice(start + 1, i).join('')) || {} : { error: skipped }
       const file = svg && digest(svg) + '.svg'
       if (file) images.set(file, svg)
-      output.push(preview(file && root + file, prefix + count, lines[start].endsWith('\r\n') ? '\r\n' : '\n'))
+      const nl = lines[start].endsWith('\r\n') ? '\r\n' : '\n'
+      output.push(preview(file && root + file, prefix + count, nl, error))
+      if (file && info.endsWith('compact')) {
+        output.push(summary + nl + nl, ...lines.slice(start, i + 1))
+        const terminated = lines[i].endsWith('\n')
+        output.push(terminated ? nl : nl + nl, closing + (terminated ? nl : ''))
+        continue
+      }
     }
     output.push(...lines.slice(start, i + 1))
   }

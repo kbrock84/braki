@@ -51,7 +51,7 @@ Use `--check` in CI to catch missing or stale images without writing files. Try 
 
 Put [the preview workflow](../.github/workflows/braki-previews.yml) on your default branch. When copying it to another repository, pin the Braki checkout to a reviewed commit that contains the workflow and renderer. GitHub Actions builds Braki on Linux with Rust. There is no service to deploy or API key to configure.
 
-In a PR description or **Conversation** comment, paste a block like this and save.
+On an open PR, a repository owner, member or collaborator can paste this block into the description or a **Conversation** comment and save. The workflow checks the post author's association with the repository before it starts a job with write access.
 
 ````markdown
 ```braki
@@ -59,7 +59,21 @@ In a PR description or **Conversation** comment, paste a block like this and sav
 ```
 ````
 
-After the job finishes, the image appears above the original code in the same post. Click it to jump to the source. Edit the fence to refresh it or remove the fence to clear its preview. GitHub records the edit under the Actions identity. The workflow skips ordinary issues, inline diff reviews and examples inside longer fences.
+After the job finishes, the image appears above the original code in the same post. The built-in **Preview** tab does not run Actions. GitHub records the edit under the Actions identity. The workflow skips ordinary issues, inline diff reviews and examples inside longer fences.
+
+Use `braki compact` on the opening fence to show the diagram with a collapsed **Braki source** section. Choose **Edit** on the post, change the original code inside the fence and save to refresh. Remove `compact` to show the source again, or delete the fence to clear its preview. Failed previews keep the source visible.
+
+For approximate syntax highlighting, prefix the fence language with `js`. GitHub colors strings, comments and operators using its JavaScript grammar. Braki still reads the block as diagram text. Plain JavaScript fences are ignored. This example combines both options.
+
+````markdown
+```js braki compact
+approve = ask("Ship?", "Review release")
+{approve:yes} > ok[Release]
+{approve:no} > end[Hold]
+```
+````
+
+For repository Markdown, the generator leaves your text unchanged. To show just the image and a disclosure, put `<details><summary>Braki source</summary>` between the image and the fence and `</details>` after the fence. Leave a blank line on each side of the `braki` or `js braki` fence.
 
 The workflow uses `pull-requests: write` to edit the post and `contents: write` to store SVGs on the separate `codex/braki-previews` branch. **Images remain in Git history after edits or deletion.** Only post diagrams suitable for the repository's readers. The raw image links are intended for public repositories.
 

@@ -23,6 +23,33 @@ test('keep the original source through edits, repeat deliveries and removal', ()
   }
 })
 
+test('compact keeps editable source, refreshes once and reverses without changing nearby text', () => {
+  for (const nl of ['\n', '\r\n']) {
+    const compact = block.replace('braki', 'js braki compact').replaceAll('\n', nl)
+    for (const tail of ['', nl + nl + 'After']) {
+      const original = 'Before' + nl + nl + compact + tail
+      const { updated } = insertPreviews(original, repo)
+      assert.ok(updated.includes('<details><summary>Braki source</summary>' + nl + nl + compact))
+      assert.equal(insertPreviews(updated, repo).updated, updated)
+      for (const edit of [s => s.replace('Inbox', 'Outbox'), s => s.replace(' compact', ''), s => s.replace(compact, '')]) {
+        assert.equal(insertPreviews(edit(updated), repo).updated, insertPreviews(edit(original), repo).updated)
+      }
+    }
+  }
+  const ordinary = block.replace('braki', 'js')
+  assert.equal(insertPreviews(ordinary, repo).updated, ordinary)
+})
+
+test('failed compact blocks stay open and explain which limit was reached', () => {
+  const large = block.replace('braki', 'braki compact').replace('Inbox', 'x'.repeat(32768))
+  const body = [large, block, block, block, block].join('\n')
+  const { updated } = insertPreviews(body, repo)
+  assert.match(updated, /size or time limit/)
+  assert.match(updated, /first four/)
+  assert.doesNotMatch(updated, /<details>/)
+  assert.equal(insertPreviews(updated, repo).updated, updated)
+})
+
 test('leave other fences, examples and prose alone and never import files', () => {
   const body = ['````markdown', block, '````', '<!--', block, '-->', '<!-- braki-preview -->',
     'Keep this', '```braki', '[Draft]'].join('\n')

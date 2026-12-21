@@ -12,6 +12,9 @@ jobs:
   preview:
     if: >-
       (github.event_name == 'pull_request_target' || github.event.issue.pull_request) &&
+      (github.event.issue.state || github.event.pull_request.state) == 'open' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+        github.event.comment.author_association || github.event.pull_request.author_association) &&
       contains(github.event.comment.body || github.event.pull_request.body, 'braki') &&
       (contains(github.event.comment.body || github.event.pull_request.body, '```') ||
        contains(github.event.comment.body || github.event.pull_request.body, '~~~') ||
@@ -31,9 +34,9 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Build the restricted renderer
-        run: cargo build --locked --bin braki
+        run: cargo build --release --locked --bin braki
       - name: Update diagrams in the original post
         env:
           GH_TOKEN: ${{ github.token }}
-          BRAKI_BIN: ${{ github.workspace }}/target/debug/braki
+          BRAKI_BIN: ${{ github.workspace }}/target/release/braki
         run: node .github/pr-previews.mjs

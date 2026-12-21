@@ -93,11 +93,13 @@ function collect(file) {
       }
       while (++i < lines.length && !lines[i].trim()) {}
     }
+    const folded = /^<details><summary>[^<]+<\/summary>\s*$/.test(lines[i])
+    if (folded) while (++i < lines.length && !lines[i].trim()) {}
     const linked = lines[i]?.match(/^\[[^\]]+\]\((.+)\)\s*$/)
     let source
-    if (!wrapped && linked && linked[1] === sourcePath) {
+    if (!folded && !wrapped && linked && linked[1] === sourcePath) {
       source = read(join(dirname(file), linked[1]))
-    } else if (/^(`{3,}|~{3,})braki\s*$/.test(lines[i])) {
+    } else if (/^(`{3,}|~{3,})(?:js\s+)?braki\s*$/.test(lines[i])) {
       const start = i + 1
       i = fenceEnd(lines, i)
       if (i === lines.length) throw Error(`${where}: unclosed braki fence`)
