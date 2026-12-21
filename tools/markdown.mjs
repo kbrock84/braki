@@ -39,16 +39,33 @@ function fenceEnd(lines, i) {
 function collect(file) {
   const lines = read(file).split('\n')
   const before = outputs.size
+  const anchors = new Set()
+  function heading(line) {
+    const title = line?.match(/^ {0,3}#{1,6}\s+([A-Za-z0-9 -]+)$/)?.[1]?.trim()
+    if (!title) return
+    const base = '#' + title.toLowerCase().replaceAll(' ', '-')
+    let id = base
+    for (let n = 1; anchors.has(id); n++) id = base + '-' + n
+    anchors.add(id)
+    return id
+  }
   for (let i = 0; i < lines.length; i++) {
+    if (/^( {4}|\t)/.test(lines[i])) continue
+    if (/^ {0,3}<!--/.test(lines[i])) {
+      while (i < lines.length && !lines[i].includes('-->')) i++
+      continue
+    }
     if (/^ {0,3}(`{3,}|~{3,})/.test(lines[i])) {
       i = fenceEnd(lines, i)
       continue
     }
+    heading(lines[i])
     const wrapped = lines[i].match(/^\[(!\[[^\]]*\]\([^)]*\.braki\.svg\))\]\(([^)]+)\)\s*$/)
     const image = (wrapped?.[1] ?? lines[i]).match(/^!\[([^\]]*)\]\((.*\.braki\.svg)\)\s*$/)
     const where = `${file}:${i + 1}`
     if (!image) {
-      if (/!\[[^\]]*\]\([^)]*\.braki\.svg(?=[\s)>])/.test(lines[i])) {
+      const prose = lines[i].replace(/(`+).*?\1|<!--.*?-->/g, '')
+      if (/!\[[^\]]*\]\([^)]*\.braki\.svg(?=[\s)>])/.test(prose)) {
         throw Error(`${where}: put the preview on its own line without a title, like ![Flow](flow.braki.svg)`)
       }
       continue
@@ -71,8 +88,7 @@ function collect(file) {
     while (++i < lines.length && !lines[i].trim()) {}
     if (wrapped) {
       // Inline diagrams link to a simple Markdown heading above their source.
-      const title = lines[i]?.match(/^#{1,6} +([A-Za-z0-9 -]+)$/)?.[1]
-      if (!title || destination !== '#' + title.trim().toLowerCase().replaceAll(' ', '-')) {
+      if (destination !== heading(lines[i])) {
         throw Error(`${where}: link the preview to ${sourcePath} or the heading above its Braki code`)
       }
       while (++i < lines.length && !lines[i].trim()) {}
