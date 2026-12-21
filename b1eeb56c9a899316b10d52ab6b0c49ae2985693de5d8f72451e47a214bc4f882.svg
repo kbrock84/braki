@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 604 129" width="604" height="129" role="img" aria-label="Pull request previews" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<title>Pull request previews</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="302" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">Pull request previews</text>
+<g transform="translate(24 84)">
+<path d="M176,0L213.7,0" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M220,0L211,4.05L211,-4.05Z" fill="#64748b"/>
+<path d="M374,0L411.7,0" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M418,0L409,4.05L409,-4.05Z" fill="#64748b"/>
+<g transform="translate(0 -21)"><path d="M8,0H168A8,8 0 0 1 176,8V34A8,8 0 0 1 168,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="88" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">Save PR or comment</text></g>
+<g transform="translate(220 -21)"><path d="M8,0H146A8,8 0 0 1 154,8V34A8,8 0 0 1 146,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#ebf2fc" stroke="#3b7ddd" stroke-width="1.5" stroke-linejoin="round"/><text x="77" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">Render with Braki</text></g>
+<g transform="translate(418 -21)"><path d="M8,0H130A8,8 0 0 1 138,8V34A8,8 0 0 1 130,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#eaf5ef" stroke="#2f9e5b" stroke-width="1.5" stroke-linejoin="round"/><text x="69" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#21433b">Update preview</text></g>
+</g>
+</svg>
