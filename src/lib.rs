@@ -94,7 +94,18 @@ pub struct Rendered {
 
 /// Turns braki source into a complete SVG or HTML document.
 pub fn render(source: &str, options: &Options) -> Rendered {
-    let engine = Engine::new(options);
+    render_with(source, options, Engine::new(options))
+}
+
+/// Render a standalone SVG with built-in types, no imports, plugins or active links.
+pub fn preview(source: &str, name: &str, dark: bool) -> Rendered {
+    let options = Options { name: name.into(), dark, ..Options::default() };
+    let mut engine = Engine::new(&options);
+    engine.vocabulary.preview = true;
+    render_with(source, &options, engine)
+}
+
+fn render_with(source: &str, options: &Options, engine: Engine) -> Rendered {
     let mut reporter = Reporter::default();
     let entry = Rc::new(Source { name: options.name.clone(), text: source.to_string() });
     let theme = if options.dark { DARK } else { LIGHT };
@@ -159,6 +170,7 @@ impl<'a> Engine<'a> {
             layouts: layouts.keys().cloned().collect(),
             colors,
             types,
+            preview: false,
         };
         Engine { shapes, icons, layouts, vocabulary, open: &*options.open, marks: options.marks }
     }
