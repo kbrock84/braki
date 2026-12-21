@@ -201,9 +201,9 @@ Without anyone there to answer, such as in CI, pass `--yes` for the plan and `--
 
 GitHub Actions runs this diagram on Linux, Windows and macOS. The Rust and GitHub integration tests start together. Linux also builds and tests the editor before benchmarking.
 
-![Rust tests and Markdown checks join before platform-specific checks and benchmarks](.github/ci.braki.svg)
+[![Rust tests and Markdown checks join before platform-specific checks and benchmarks](.github/ci.braki.svg)](.github/ci.braki)
 
-[View the CI workflow](.github/ci.braki)
+[View Braki source](.github/ci.braki)
 
 [Add a diagram to your own README or run this workflow locally](docs/github.md).
 

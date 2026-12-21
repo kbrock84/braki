@@ -44,7 +44,8 @@ function collect(file) {
       i = fenceEnd(lines, i)
       continue
     }
-    const image = lines[i].match(/^!\[([^\]]*)\]\((.*\.braki\.svg)\)\s*$/)
+    const wrapped = lines[i].match(/^\[(!\[[^\]]*\]\([^)]*\.braki\.svg\))\]\(([^)]+)\)\s*$/)
+    const image = (wrapped?.[1] ?? lines[i]).match(/^!\[([^\]]*)\]\((.*\.braki\.svg)\)\s*$/)
     const where = `${file}:${i + 1}`
     if (!image) {
       if (/!\[[^\]]*\]\([^)]*\.braki\.svg(?=[\s)>])/.test(lines[i])) {
@@ -60,10 +61,25 @@ function collect(file) {
     const key = output.toLowerCase()
     if (outputs.has(key)) throw Error(`${where}: duplicate preview ${output}`)
 
+    const sourcePath = link.slice(0, -4)
+    const destination = wrapped?.[2]
+    if (destination === sourcePath) {
+      outputs.set(key, { output, source: read(join(dirname(file), sourcePath)), where })
+      continue
+    }
+
     while (++i < lines.length && !lines[i].trim()) {}
+    if (wrapped) {
+      // Inline diagrams link to a simple Markdown heading above their source.
+      const title = lines[i]?.match(/^#{1,6} +([A-Za-z0-9 -]+)$/)?.[1]
+      if (!title || destination !== '#' + title.trim().toLowerCase().replaceAll(' ', '-')) {
+        throw Error(`${where}: link the preview to ${sourcePath} or the heading above its Braki code`)
+      }
+      while (++i < lines.length && !lines[i].trim()) {}
+    }
     const linked = lines[i]?.match(/^\[[^\]]+\]\((.+)\)\s*$/)
     let source
-    if (linked && linked[1] + '.svg' === link) {
+    if (!wrapped && linked && linked[1] === sourcePath) {
       source = read(join(dirname(file), linked[1]))
     } else if (/^(`{3,}|~{3,})braki\s*$/.test(lines[i])) {
       const start = i + 1

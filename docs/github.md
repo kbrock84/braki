@@ -2,14 +2,22 @@
 
 GitHub [renders several diagram languages](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams) directly. For Braki, commit an SVG next to the source and use a [relative image link](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#images). Readers need only GitHub or a Markdown viewer.
 
-## Put a preview in your README
+## Link the diagram to its Braki source
 
 Copy [tools/markdown.mjs](../tools/markdown.mjs) into your repository. Install Node 22+ and a pinned version of Braki that supports `--safe`. The script takes `braki` from your PATH or an absolute executable path in `BRAKI_BIN`.
 
-Paste the following into `README.md`.
+For a standalone file, wrap the image in a link to the matching `.braki` file. Clicking the diagram opens the source. The SVG file's **Code** tab shows the generated XML.
+
+```markdown
+[![Checkout queues a receipt](receipt.braki.svg)](receipt.braki)
+```
+
+For inline source, paste the following into `README.md`. Clicking the image jumps to the heading above the code block. Use a unique heading with simple words so the link matches its GitHub anchor.
 
 ````markdown
-![Checkout queues a receipt for the worker](receipt.braki.svg)
+[![Checkout queues a receipt for the worker](receipt.braki.svg)](#receipt-source)
+
+### Receipt source
 
 ```braki
 [Checkout] > queue[Receipts] > [Worker]
@@ -23,15 +31,17 @@ node tools/markdown.mjs --update README.md
 node tools/markdown.mjs --check README.md
 ```
 
-Here's the result.
+Here's the result. Click the diagram to see the source.
 
-![Checkout queues a receipt for the worker](receipt.braki.svg)
+[![Checkout queues a receipt for the worker](receipt.braki.svg)](#receipt-source)
+
+### Receipt source
 
 ```braki
 [Checkout] > queue[Receipts] > [Worker]
 ```
 
-If you already have `receipt.braki`, replace the fenced block with `[Edit the source](receipt.braki)`. Changes to that file will update the same image. Use one image per source with a distinct name ending in `.braki.svg`. Keep the image and source at the start of their own lines, separated only by blank lines. Use simple file names with letters, digits, hyphens or underscores. Subfolders are relative to the Markdown file and must already exist. Parent paths and symlinks are refused.
+Use a distinct name ending in `.braki.svg` for each preview. Keep the image, heading and fence on separate lines with only blank lines between them. Simple images followed by a Braki fence or a matching source link also work. Use file names with letters, digits, hyphens or underscores. Subfolders are relative to the Markdown file and must already exist. Parent paths and symlinks are refused.
 
 Pass multiple Markdown paths to check more pages. Each listed page must have at least one preview. Other images and ordinary code examples are left alone. The script never rewrites Markdown. It sends source text to `braki - --safe -o -`, which renders built-in diagrams without loading files or running workflow steps.
 
