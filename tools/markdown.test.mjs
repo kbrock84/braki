@@ -66,6 +66,19 @@ test('clickable diagrams point to the file or heading used to generate them', t 
   run('--check', /link the preview to build.braki/)
   write('README.md', inline.replace('#jobs-source', '#wrong'))
   run('--check', /heading above its Braki code/)
+  write('README.md', '## Jobs source\n\n' + inline)
+  run('--check', /heading above its Braki code/)
+  write('README.md', '## Jobs source\n\n' + inline.replace('#jobs-source', '#jobs-source-1'))
+  run('--check')
+})
+
+test('ignore examples quoted in prose, code and comments', t => {
+  const { run, write } = workspace(t)
+  const sample = '![Flow](flow.braki.svg)'
+  write('README.md', [pair, 'Write `' + sample + '` above the fence.', '    ' + sample,
+    '<!-- ' + sample + ' -->', '<!--', sample, '-->'].join('\n'))
+  run('--update')
+  run('--check')
 })
 
 test('reject ambiguous or unsafe previews', t => {
