@@ -51,6 +51,23 @@ test('check and update nested fences and linked workflows without running them',
   run('--check')
 })
 
+test('clickable diagrams point to the file or heading used to generate them', t => {
+  const { run, write, read } = workspace(t)
+  const file = '[![Build](build.braki.svg)](build.braki)'
+  const inline = pair.replace('![Queue and worker](jobs.braki.svg)',
+    '[![Jobs](jobs.braki.svg)](#jobs-source)\n\n### Jobs source')
+  write('build.braki', '[Compile] > [Test]')
+  write('README.md', file + '\n\n' + inline)
+  run('--update')
+  assert.match(read('build.braki.svg'), /Compile/)
+  assert.match(read('jobs.braki.svg'), /Worker/)
+  run('--check')
+  write('README.md', file.replace('](build.braki)', '](other.braki)'))
+  run('--check', /link the preview to build.braki/)
+  write('README.md', inline.replace('#jobs-source', '#wrong'))
+  run('--check', /heading above its Braki code/)
+})
+
 test('reject ambiguous or unsafe previews', t => {
   const { cwd, run, write } = workspace(t)
   for (const [md, error] of [
