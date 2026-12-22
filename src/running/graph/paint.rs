@@ -164,6 +164,9 @@ impl Grid {
                 }
             }
         }
+        if !l.manual.is_empty() {
+            self.route_placed(g, l, origin, focus, active);
+        }
         if l.vertical {
             return self.draw_down(g, l, origin, focus, status, active);
         }
@@ -173,6 +176,9 @@ impl Grid {
         };
         let mut lane = l.h - 2 + origin.1;
         for &(a, b, k) in &l.edges {
+            if l.manual.contains(&a) || l.manual.contains(&b) {
+                continue;
+            }
             let edge = &g.links[k];
             let (x, y) = pos(a);
             let (u, v) = pos(b);

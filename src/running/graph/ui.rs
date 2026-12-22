@@ -1,3 +1,4 @@
+mod movement;
 mod studio;
 use super::expand::Direction;
 use super::screen::Terminal;
@@ -7,6 +8,7 @@ use crossterm::{
     event::{self, Event, KeyCode::*, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind},
     terminal,
 };
+pub(super) use movement::{Drag, Move};
 use std::collections::HashSet;
 use std::io;
 use unicode_segmentation::UnicodeSegmentation;
@@ -65,7 +67,7 @@ impl Explorer {
     pub(super) fn restore_view(&mut self, old: Self) {
         self.hide_panel = old.hide_panel;
         self.viewport = old.viewport;
-        let locate = |i: usize| self.graph.nodes.iter().position(|n| n.group && n.title == old.graph.nodes[i].title);
+        let locate = |i: usize| self.graph.nodes.iter().position(|n| n.group && n.id == old.graph.nodes[i].id);
         self.scope = old.scope.and_then(locate);
         self.expanded =
             old.expanded.into_iter().filter_map(locate).filter(|&i| self.graph.nodes[i].parent == self.scope).collect();
@@ -73,6 +75,9 @@ impl Explorer {
     }
     fn reflow(&mut self) {
         self.layout = Layout::arrange(&self.graph, self.scope, self.viewport, self.direction, &self.expanded);
+        if self.expanded.is_empty() && self.direction == Direction::Auto {
+            self.layout.place(&self.graph);
+        }
     }
     fn expand(&mut self, all: bool) {
         let parent = self.graph.nodes[self.selected].parent.filter(|id| self.expanded.contains(id));
@@ -165,6 +170,10 @@ impl Explorer {
             if size <= window { (window - size) / 2 } else { (window / 2 - c).clamp(window - size, 0) }
         };
         self.offset = (center(l.w, width, cx + cw / 2), center(l.h, height, cy + ch.min(height) / 2) + top);
+        if !l.manual.is_empty() {
+            self.offset.0 = self.offset.0.clamp(-cx, (width - cx - cw).max(-cx));
+            self.offset.1 = self.offset.1.clamp(top - cy, (top + height - cy - ch).max(top - cy));
+        }
         grid.draw(&self.graph, l, self.offset, Some(self.selected), &self.status, &self.active);
         let mut path = vec![];
         let mut next = self.scope;

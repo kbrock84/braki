@@ -299,7 +299,7 @@ fn run() -> Result<ExitCode, String> {
         if failed {
             return Ok(ExitCode::FAILURE);
         }
-        running::graph::view(&graph, arguments.plain || from_stdin).map_err(|e| e.to_string())?;
+        running::graph::view(&graph, &source, arguments.plain || from_stdin).map_err(|e| e.to_string())?;
         return Ok(ExitCode::SUCCESS);
     }
     if running {
@@ -327,7 +327,7 @@ fn run() -> Result<ExitCode, String> {
                 show(diagnostics, &here);
                 return Ok(ExitCode::FAILURE);
             }
-            Some(running::graph::Graph::new(&d))
+            Some(running::graph::Graph::new(&d).with_positions(&source))
         } else {
             None
         };

@@ -87,6 +87,9 @@ impl Grid {
             self.frame(pos(i), size, &g.nodes[i].title, g.nodes[i].color, focus == Some(i));
         }
         for &(a, b, k) in &l.edges {
+            if l.manual.contains(&a) || l.manual.contains(&b) {
+                continue;
+            }
             let edge = &g.links[k];
             let tint = if active.get(k) == Some(&true) {
                 OK

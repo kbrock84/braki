@@ -137,8 +137,9 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
     let mut previous = None;
     'rebuild: loop {
         let result = compile(project, name, &source);
+        let mut drag = super::ui::Drag::default();
         let mut view = result.as_ref().ok().and_then(|d| {
-            let graph = Graph::new(d);
+            let graph = Graph::new(d).with_positions(&source);
             let layout = Layout::new(&graph, None);
             if layout.cards.is_empty() {
                 return None;
@@ -184,6 +185,32 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
             let mut ev = next()?;
             if navigating && screen.preview(&ev) {
                 continue;
+            }
+            if navigating && let Some(v) = &mut view {
+                use super::ui::Move;
+                match v.movement(&ev, &mut drag, &source) {
+                    Move::Ignore => {}
+                    Move::Preview => continue,
+                    Move::Notice(note) => {
+                        message = note.into();
+                        continue;
+                    }
+                    Move::Apply(next) => {
+                        selection = v.selected;
+                        if next != source {
+                            if undo.len() == 64 {
+                                undo.remove(0);
+                            }
+                            undo.push(source);
+                            redo.clear();
+                            source = next;
+                            previous = view.take();
+                            message = "Moved   ·   Shift+L to auto-layout".into();
+                            continue 'rebuild;
+                        }
+                        continue;
+                    }
+                }
             }
             if let Event::Mouse(m) = ev
                 && m.kind == MouseEventKind::Down(event::MouseButton::Left)
@@ -306,7 +333,17 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                                 notice: String::new(),
                                 focus: None,
                             };
-                            if let Some(next) = action.apply(key)? {
+                            if let Some(mut next) = action.apply(key)? {
+                                if key == 'L'
+                                    && let Some(v) = &view
+                                {
+                                    next = v.reset_positions(&next)
+                                }
+                                if key == 'd'
+                                    && let Some(n) = actions::targets(d).get(selection)
+                                {
+                                    next = super::position::update(&next, &[n.id], None);
+                                }
                                 match compile(project, name, &next) {
                                     Ok(_) => {
                                         change = Some(next);

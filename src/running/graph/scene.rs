@@ -4,6 +4,8 @@ use braki::Diagram;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 pub struct Node {
+    pub id: String,
+    pub pin: Option<(i32, i32)>,
     pub title: String,
     pub kind: String,
     pub detail: String,
@@ -74,6 +76,8 @@ impl Graph {
                 .map(|s| super::super::words::shown_text(&s.text))
                 .unwrap_or_else(|| n.details.join("\n"));
             nodes.push(Node {
+                id: n.id.clone(),
+                pin: None,
                 title: if title.is_empty() { name(&n.id) } else { title },
                 kind: name(kind),
                 detail: clean(&info),
@@ -84,6 +88,8 @@ impl Graph {
         }
         for g in groups() {
             nodes.push(Node {
+                id: g.id.clone(),
+                pin: None,
                 title: name(&g.label),
                 kind: "group".into(),
                 detail: String::new(),
@@ -116,6 +122,7 @@ impl Graph {
 
 #[derive(Clone, Default)]
 pub struct Layout {
+    pub manual: HashSet<usize>,
     pub frames: HashMap<usize, (i32, i32)>,
     pub bends: HashMap<usize, i32>,
     pub ranks: HashMap<usize, usize>,

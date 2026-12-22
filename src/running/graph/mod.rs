@@ -3,6 +3,7 @@ mod down;
 pub mod edit;
 mod expand;
 mod paint;
+mod position;
 mod scene;
 mod screen;
 mod session;
@@ -16,8 +17,8 @@ pub use scene::Graph;
 use scene::Layout;
 use std::io::{self, IsTerminal, Write};
 
-pub fn view(d: &braki::Diagram, plain: bool) -> io::Result<()> {
-    let g = Graph::new(d);
+pub fn view(d: &braki::Diagram, source: &str, plain: bool) -> io::Result<()> {
+    let g = Graph::new(d).with_positions(source);
     let l = Layout::new(&g, None);
     if l.cards.is_empty() {
         return Err(io::Error::other("this diagram is empty"));
