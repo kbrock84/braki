@@ -356,7 +356,8 @@ export function canvas(actions) {
   }
   board.onpointerdown=e=>{
     clearTimeout(groupClick)
-    if(e.target.closest('.inlineLabel'))return
+    const pick=tool==='select'&&e.button===0&&(e.shiftKey||e.ctrlKey||e.metaKey)
+    if(e.target.closest('.inlineLabel')&&!pick)return
     if(e.target.closest('.blockProperties')){
       e.preventDefault()
       actions.select(atId(e.target))
@@ -366,6 +367,7 @@ export function canvas(actions) {
     follow(null)
     const start=screen(e), id=atId(e.target)
     const el=e.target.closest('.card,.frame')
+    if(pick&&el)e.preventDefault()
     const edge=e.target.closest('[data-edge]')?.dataset.edge
     const linking=e.target.closest('.port') || tool==='link'
     const pan=space || tool==='hand' || e.button===1
@@ -392,7 +394,7 @@ export function canvas(actions) {
         if(parent===id){moving.push({key,child,origin:points[key]});break}
       }
     }
-    gesture={start,x,y,id,el,edge,bend,linking,pan,move,resize,moving,end,port:!!e.target.closest('.port'),origin:id && points[id]}
+    gesture={start,x,y,id,el,edge,bend,linking,pan,move,pick,resize,moving,end,port:!!e.target.closest('.port'),origin:id && points[id]}
   }
   board.onpointermove=e=>{
     if(!gesture&&tool==='select'){
@@ -545,6 +547,7 @@ export function canvas(actions) {
       actions.position({...graph.local,[g.id]:point(local.x+dx,local.y+dy)})
     } else if (!g.drag) {
       if (g.id) {
+        if(g.pick)return actions.pick(g.id)
         const node=graph.byId.get(g.id)
         if(node?.file||graph.data.map||graph.columns?.length)return actions.select(g.id,{pointer:true})
         if(node?.kind==='group')groupClick=setTimeout(()=>actions.editLabel(g.id),450)
@@ -563,6 +566,7 @@ export function canvas(actions) {
   }
   // Captured mouse events target the board. Resolve double clicks by location.
   board.ondblclick=e=>{
+    if(e.shiftKey||e.ctrlKey||e.metaKey)return
     const target=document.elementFromPoint(e.clientX,e.clientY)
     clearTimeout(groupClick)
     if(target?.closest('[data-toggle],[data-open],[data-inside],.port,.resizeNote,.inlineLabel,.blockProperties'))return

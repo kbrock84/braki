@@ -65,7 +65,7 @@ compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', saveFolder='.braki/', disk=[], file, model, scope=null, selected, edge, code=false
 let allLinks=false,focusFile=null
 let focusChanges=true,trace=null,saveTimer,polling=false,running=false,online=false
-const board=canvas({select,editLabel,embedded:name=>{
+const board=canvas({select,editLabel,pick,embedded:name=>{
     const files=sourceMap(file)
     return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
   },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,moveLine,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
@@ -208,6 +208,7 @@ function toggleCode(value, range) {
 }
 function drawCanvas(reset=false) {
   board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
+  if(picked.size)showPicked()
 }
 function render(reset=false) {
   codeState.source = file.source
@@ -258,6 +259,23 @@ function goIssue(i) {
 
 const deferInspector=inspectorDelay(inspector,window)
 let updateNoteFields,editing
+const picked=new Set()
+function showPicked(){
+  for(const el of $$('#world .card,#world .frame')){
+    const active=picked.has(el.dataset.id)
+    el.classList.toggle('selected',active)
+    const face=el.querySelector('.face,.grip')
+    if(active)face.setAttribute('aria-pressed','true')
+    else face.removeAttribute('aria-pressed')
+  }
+}
+function pick(id){
+  editing?.blur()
+  if(!picked.size)deselect()
+  if(!picked.delete(id))picked.add(id)
+  showPicked()
+  $('#board').focus({preventScroll:true})
+}
 function editLabel(id) {
   editing?.blur()
   deselect()
@@ -273,6 +291,7 @@ function editLabel(id) {
   })
 }
 function deselect() {
+  if(picked.size){picked.clear();showPicked()}
   if(updateNoteFields)board.previewNote(selected.id)
   updateNoteFields=undefined
   selected=edge=null
@@ -414,16 +433,24 @@ function remove() {
   if (edge) {
     if (!edge.source.simple) return locate(edge.source.line)
     commit(text=>removeHints(removeRanges(text,[edge.source.line]),model,new Set([model.edges.indexOf(edge)])))
-  } else if (selected) {
-    const n=selected
-    if (!n.source.alone) {locate(n.source.line);return toast('Edit this shared statement in Code.')}
-    const [a,b]=n.source.line
-    const removed=model.nodes.filter(m=>m.source.range[0]>=a && m.source.range[1]<=b)
-    const attached=model.edges.filter(e=>removed.some(m=>e.from===m.id || e.to===m.id) && (e.source.line[0]<a || e.source.line[1]>b))
-    if (attached.some(e=>!e.source.simple)) {locate(n.source.line);return toast('Remove the shared connections in Code first.')}
-    const ranges=[n.source.line,...attached.map(e=>e.source.line)]
+  } else if (selected||picked.size) {
+    const chosen=picked.size?model.nodes.filter(n=>picked.has(n.id)):[selected]
+    // A selected group already covers all its children. Never splice a line twice.
+    const roots=chosen.filter(n=>!chosen.some(parent=>parent!==n&&
+      parent.kind==='group'&&parent.source.range[0]<n.source.range[0]&&parent.source.range[1]>n.source.range[1]))
+    const shared=roots.find(n=>!n.source.alone)
+    if(shared){locate(shared.source.line);return toast('Edit this shared statement in Code.')}
+    const ranges=roots.map(n=>n.source.line)
+    const covered=([start,end])=>ranges.some(([a,b])=>start>=a&&end<=b)
+    const removed=model.nodes.filter(m=>covered(m.source.range))
     const ids=removed.map(n=>n.id)
     const deleted=new Set(model.edges.flatMap((e,i)=>ids.includes(e.from)||ids.includes(e.to)?[i]:[]))
+    for(const index of deleted){
+      const source=model.edges[index].source
+      if(covered(source.line))continue
+      if(!source.simple){locate(source.line);return toast('Remove the shared connections in Code first.')}
+      ranges.push(source.line)
+    }
     commit(text=>removeHints(position(removeRanges(text,ranges),model.nodes.filter(m=>!removed.includes(m))),model,deleted,ids))
   }
 }
@@ -1027,6 +1054,7 @@ window.addEventListener('keydown',e=>{
     if (!$('#menu').hidden) {
       $('#menu').hidden=true
     }
+    else if (picked.size) deselect()
     else if (small() && !sidebar.hidden && !code) sidebar.hidden=true
     else if(board.graph.pivot)mapMode(false)
     else if (!inspector.hidden) deselect()
@@ -1048,7 +1076,8 @@ window.addEventListener('keydown',e=>{
   if (action) {e.preventDefault();actions[action]()}
   if (tool) {e.preventDefault();board.setTool(tool)}
   if (key==='/' ) {e.preventDefault();sidebar.hidden=false;$('#search').focus()}
-  if (key==='enter'&&selected) {e.preventDefault();openNode(selected.id)}
+  if (key==='enter'&&picked.size===1) {e.preventDefault();openNode([...picked][0])}
+  else if (key==='enter'&&selected) {e.preventDefault();openNode(selected.id)}
 })
 window.onbeforeunload=e=>{
   if (file && files().some(f=>f.changes!==f.savedChanges)) {e.preventDefault();e.returnValue=true}

@@ -4,7 +4,7 @@ export const shortcuts = [
   ['Ctrl K','Search loaded diagrams'],['Ctrl P','Search editor actions'],
   ['V','Select and move'],['B','Browse every block'],['C','Connect two blocks'],['H / Space','Pan the canvas'],
   ['T / N','Place text or a note'],['F','Fit the whole diagram'],['+ / −','Zoom in or out'],
-  ['/','Search blocks'],['Enter','Open the selected sub-diagram'],['Delete','Remove selection'],
+  ['/','Search blocks'],['Shift / Ctrl + click','Toggle block selection'],['Enter','Open the selected sub-diagram'],['Delete','Remove selection'],
   ['Ctrl Z','Undo'],['Ctrl Shift Z','Redo'],['Ctrl S','Save now'],['Esc','Cancel or go up a level'],['?','Keyboard shortcuts']
 ]
 export const keys = () => shortcuts.map(([key,name])=>`<div class="key"><span>${name}</span><kbd>${key}</kbd></div>`).join('')
@@ -34,6 +34,8 @@ Choose **Software factory** under **Start with** to make a fresh copy. Expand **
 Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, scripts and questions do work. Drag a block from the library to put it exactly where you want. Double-click empty space for the library at that point. Drag the background to pan, scroll to zoom and press F to fit.
 
 Click a block to edit its label on the canvas. **Enter** or clicking away saves it. **Esc** cancels. In a note, **Shift+Enter** starts a new line. Hover over a block or focus it with Tab and choose **…** for properties, including colors and workflow instructions.
+
+Hold **Shift**, **Ctrl** or **Cmd** while clicking to add or remove blocks from a selection. **Esc** clears the selection. **Delete** removes selected blocks and their connections together. Undo restores them in one step.
 
 Drag the lower-right corner of a note to resize it. Press Esc during a drag to cancel. For an exact size, open **…**, enter **Width** and **Height** and choose **Apply**. In Code, ¦note[Ideas](320x160)¦ makes a note 320 pixels wide and 160 pixels tall.
 
