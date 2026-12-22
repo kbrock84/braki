@@ -42,9 +42,6 @@
 </div>
 <div class="actions">
   <Appearance dark={state.dark} intensity={state.intensity} {onaction} {onstyle} {onlight} />
-  <IconButton class="mode" icon={state.dark ? 'sun' : 'moon'}
-    title={state.dark ? 'Switch to light mode' : 'Switch to dark mode'}
-    onpress={el => onaction('theme', el)} />
   <IconButton icon="book" title="Documentation" label="Docs" onpress={el => onaction('docs', el)} />
   <i></i>
   <IconButton icon="export" title="Export diagram" label="Export" class="border"

@@ -65,10 +65,10 @@ export function glassNote(name, accent, box = {w:W,h:H}) {
   const edge = accent || 'var(--noteEdge)'
   const marker = accent || 'var(--highlight)'
   return `<g class="glassNote" style="--tone:${edge}">
-    ${glassSurface(`M2 2H${w-2}V${h-5}H2Z`, edge, {base:'var(--paper)', opacity:'var(--noteOpacity)'})}
+    ${glassSurface(`M2 2H${w-2}V${h-5}H2Z`, edge, {note:true})}
     <path d="M3 ${h-7}H${w-3}v3H3Z" fill="${edge}" opacity=".45"/>
-    <path d="M3 3H${w-3}L${w*.7} 16L3 8Z" fill="white" opacity=".055"/>
-    <path d="M${w-39} 3h28l-39 ${h-11}h-28Z M${w-7} 3h4l-39 ${h-11}h-4Z" fill="white" opacity=".045"/>
+    <path d="M3 3H${w-3}L${w*.7} 16L3 8Z" fill="white" opacity=".022"/>
+    <path d="M${w-39} 3h28l-39 ${h-11}h-28Z M${w-7} 3h4l-39 ${h-11}h-4Z" fill="white" opacity=".016"/>
     ${[[9,9],[w-9,9],[9,h-12],[w-9,h-12]].map(([x,y]) => `
       <circle cx="${x}" cy="${y}" r="2.1" fill="url(#braki-rim)" stroke="${edge}" stroke-width=".7"/>`).join('')}
     <g transform="translate(${w-W} ${h-H})">

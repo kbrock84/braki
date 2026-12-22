@@ -169,11 +169,12 @@ test('glass notes export their translucent surface, writing and custom tint in b
   const m = parse('diagram[Ideas]\nnote[Design & review](#df728e)\n')
   const graph = view(m,null)
   try {
-    for (const [theme,paper,opacity] of [['dark','#050e11','.06'],['light','#fff','.22']]) {
+    for (const [theme,paper] of [['dark','#050e11'],['light','#fff']]) {
       globalThis.document={documentElement:{dataset:{style:'blackglass',geometry:'flow',theme}}}
-      const css={getPropertyValue:key=>({ '--paper':paper, '--noteOpacity':opacity }[key] || '#223344')}
+      const css={getPropertyValue:key=>key==='--paper'?paper:'#223344'}
       const svg=artworkFile(graph,layout(graph,m.direction),m.direction,css)
-      assert.ok(svg.includes(`fill="${paper}" fill-opacity="${opacity}"`))
+      assert.ok(svg.includes('fill="#df728e" fill-opacity=".06"'))
+      assert.doesNotMatch(svg,/fill="url\(#braki-sky\)"/)
       assert.match(svg,/Design &amp; review/)
       assert.match(svg,/#df728e/)
       assert.doesNotMatch(svg,/var\(|undefined|NaN/)

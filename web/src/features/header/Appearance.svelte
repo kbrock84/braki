@@ -45,7 +45,7 @@
 </script>
 
 <button class="icon" title="Appearance" aria-label="Appearance" popovertarget="appearance" bind:this={trigger}>
-  <Icon name="layers" />
+  <Icon name="gear" />
 </button>
 
 <div id="appearance" popover="auto" onbeforetoggle={opening} role="group" aria-label="Appearance">
