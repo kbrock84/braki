@@ -152,7 +152,7 @@ Pick Cobalt, Modern, Blueprint, Terminal, Neon, Neon glass, Black Glass or Pixel
 
 Use **Appearance → Grid visibility** to adjust the grid in any theme. Set it to 0% to hide it or choose Reset to restore 45%. This browser remembers the setting and applies it to Canvas SVG exports. Dots scale with the diagram and fade at the widest views.
 
-In Black Glass, move the pointer across nodes, group edges and editor controls. Dark mode uses violet light to bring out the node color. Light mode casts white light across frosted glass. Adjust **Light intensity** in Appearance from 0% (off) to 150%. Reset restores 100%. This browser remembers one setting for both modes. Canvas SVG exports and reduced-motion mode use fixed reflections.
+In Black Glass, move the pointer across nodes, group edges and editor controls. Dark mode uses violet light to bring out the node color. Light mode casts white light across frosted glass. Adjust **Light intensity** in Appearance from 0% (off) to 150%. Reset restores 100%. Hovering over the header, logo, sidebar or a menu temporarily boosts the light there by 10%. This browser remembers one setting for both modes. Canvas SVG exports and reduced-motion mode use fixed reflections.
 
 ## Follow a connection
 Hover over a line to follow its direction. Hover over a block to see all its connections. Lights follow the arrowheads, reverse on two-way connections and pulse in place on lines without arrows. These cues work even when the workflow is idle.

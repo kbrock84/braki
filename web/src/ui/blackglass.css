@@ -24,6 +24,9 @@
     rgb(83 12 252 / calc(.05 * var(--glass-power))) 65%,transparent);
 }
 :root[data-style=blackglass] {
+  /* Compute once from the saved level so menus inside the header don't compound it. */
+  --menu-power:calc(var(--glass-power) * 1.1);
+  & :is(header,#sidebar,#menu,[popover]):hover {--glass-power:var(--menu-power)}
   & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,[popover],#appearance .pair,#map,#crumbs,.frame) {
     border-radius:0;
   }

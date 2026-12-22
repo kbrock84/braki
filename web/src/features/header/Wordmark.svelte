@@ -1,5 +1,5 @@
 <svg class="wordmark" viewBox="0 0 122 38" role="img" aria-label="[braki]">
-  <g id="braki-mark" fill="currentColor" fill-opacity="var(--mark-opacity, 1)" stroke="var(--mark-edge, none)" stroke-width="1.1">
+  <g id="braki-mark" fill="currentColor" fill-opacity="var(--mark-opacity, 1)" stroke="var(--mark-edge, none)" stroke-width="var(--mark-width, 1.1)">
     <path class="solid" d="M13 4H5v30h8m96 0h8V4h-8" fill="none" stroke="var(--accent)" stroke-width="4.8" stroke-linejoin="round"/>
     <g color="var(--mark-accent, var(--accent))">
       <path class="glass" d="M3 2h10v4.5H7.5v25H13V36H3Z M119 2h-10v4.5h5.5v25H109V36h10Z"/>
@@ -31,14 +31,15 @@
   }
   .wordmark:global(.glassLit) .glow {
     display: inline;
-    --mark-opacity: .08;
-    --mark-accent: var(--highlight);
+    --mark-opacity: .04;
+    --mark-width: 1.65;
+    --mark-accent: color-mix(in srgb, var(--highlight), var(--ink) 50%);
     opacity: var(--glass-power);
     filter: drop-shadow(0 0 1.5px rgb(var(--shine))) drop-shadow(0 0 4px rgb(var(--shine)))
-      brightness(max(1, var(--glass-power)));
+      drop-shadow(0 0 10px rgb(var(--shine) / .85)) brightness(max(1, var(--glass-power)));
   }
   .glow use {
-    mask-image: radial-gradient(ellipse 62px 68px at var(--glass-at), black 12%, transparent);
+    mask-image: radial-gradient(ellipse 106px 136px at var(--glass-at), black 16%, #0008 46%, transparent);
     mask-origin: view-box;
     mask-clip: view-box;
     mask-repeat: no-repeat;
