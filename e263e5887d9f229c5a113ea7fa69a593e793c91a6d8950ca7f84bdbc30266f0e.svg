@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 332 341" width="332" height="341" role="img" aria-label="Change graph" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<title>Change graph</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="166" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">Change graph</text>
+<g transform="translate(24 190)">
+<rect x="0" y="-127" width="284" height="254" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="12" y="-106.25" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">web</text>
+<rect x="16" y="-90" width="252" height="201" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="28" y="-69.25" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">src</text>
+<rect x="32" y="-53" width="220" height="148" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="44" y="-32.25" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">features</text>
+<rect x="48" y="-16" width="188" height="95" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="60" y="4.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">header</text>
+<g transform="translate(64 21)"><path d="M8,0H148A8,8 0 0 1 156,8V34A8,8 0 0 1 148,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="78" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">Appearance.svelte</text></g>
+</g>
+</svg>
