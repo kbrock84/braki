@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { compiler, expression, position, replace, samples } from '../src/diagram/model.js'
-import { annotate, connectionTarget, dropPoint, scene, setBend, setExpansion, saveLayout, studio } from '../src/diagram/studio.js'
+import { annotate, connectionTarget, dropPoint, scene, setBend, setExpansion, saveLayout, studio, switchLayout } from '../src/diagram/studio.js'
 import { artworkFile, linkedPreview, miniWindow, block, size, tabPosition, wires } from '../src/canvas/drawing.js'
 import { crossings, lanes, slots } from '../src/canvas/routing.js'
 import { themes } from '../src/canvas/art/themes.js'
@@ -15,6 +15,26 @@ function parse(text,files={}){
   assert.ok(model.valid,JSON.stringify(model.issues))
   return model
 }
+
+test('Auto layout preserves loose notes and arranges connected ones around them',()=>{
+  let text='diagram[Sketch](right)\na = [Start]\nb = note[Attached]\n{a} > {b}\nloose = note[Ideas]\nnote[Another]\n'
+  const model=parse(text)
+  const draw=()=>scene(model,null,text)
+  const initial=draw()
+  const fixed={loose:initial.local.a,'#1':{x:540,y:320}}
+  text=saveLayout(text,model.nodes,initial,{...initial.local,...fixed,b:{x:800,y:900}})
+  text=saveLayout(text,model.nodes,draw(),null)
+  for(const method of ['grid','compact','layered','auto']){
+    const g=draw()
+    assert.deepEqual(g.local.loose,fixed.loose)
+    assert.deepEqual(g.local['#1'],fixed['#1'])
+    assert.notEqual(g.local.b.y,900)
+    const {a,loose}=g.points
+    assert.ok(a.y>=loose.y+loose.h||a.x>=loose.x+loose.w||a.x+a.w<=loose.x||a.y+a.h<=loose.y)
+    text=switchLayout(text,model.nodes,g,{method,direction:'Down'})
+    text=saveLayout(text,model.nodes,draw(),null)
+  }
+})
 
 const nested=`diagram[Modules](right)
 first = group[First] {
@@ -211,7 +231,7 @@ other = [Other](#123abc)
   try {
     for(const style of Object.keys(themes))for(const theme of ['dark','light']){
       globalThis.document={documentElement:{dataset:{style,theme,geometry:'flow'}}}
-      const colors=styleSheet.split(`:root[data-style=${style}][data-theme=${theme}] {`).slice(1).map(s=>s.split('}')[0]).join('')
+      const colors=styleSheet.split(`:root[data-style][data-theme=${theme}] {`).slice(1).map(s=>s.split('}')[0]).join('')
       const g=scene(model,null,text)
       for(const n of g.nodes){
         assert.match(block(n,g),/class="flowIcon"[^>]*><svg/)
@@ -317,15 +337,38 @@ test('busy nodes grow with visible ports and keep a manually chosen midpoint fre
 test('a redundant elbow midpoint does not suppress a real crossing',()=>{
   const jump=crossings()
   jump([[50,-60],[50,0],[50,0],[50,60]])
-  assert.match(jump([[0,0],[50,0],[50,0],[100,0]]).path,/A7 7/)
+  assert.match(jump([[0,0],[50,0],[50,0],[100,0]]).path,/C.*50 -5/)
 })
 
 test('crossings have one arc with clearance from endpoints and never jump at a junction',()=>{
   const jump=crossings()
   jump([[50,-80],[50,80]])
-  assert.match(jump([[0,0],[100,0]]).path,/A7 7/)
-  assert.equal(jump([[50,40],[100,40]]).backing,'')
-  assert.equal(jump([[0,80],[100,80]]).backing,'')
+  assert.match(jump([[0,0],[100,0]]).path,/C.*50 -5/)
+  assert.doesNotMatch(jump([[50,40],[100,40]]).path,/C/)
+  assert.doesNotMatch(jump([[0,80],[100,80]]).path,/C/)
+})
+
+test('one smooth bridge keeps both close wires continuous in either paint order',()=>{
+  const jump=crossings()
+  const left=jump([[50,-80],[50,80]])
+  const bridge=jump([[100,0],[0,0]])
+  const right=jump([[54,80],[54,-80]])
+  assert.equal(bridge.path.match(/C/g).length,2)
+  assert.match(bridge.path,/54 -5H50C/)
+  assert.equal(left.path,'M50 -80L50 80')
+  assert.equal(right.path,'M54 80L54 -80')
+})
+
+test('the inspector can add or remove both arrowheads regardless of source direction',()=>{
+  const text='diagram[Arrows](right)\n[A] > [B]\n'
+  const g=scene(parse(text),null,text)
+  const edge=g.edges[0]
+  Object.assign(edge,{arrow:false,back:false,look:{tip:'both'}})
+  const svg=wires(g,g.points,'Right')
+  assert.match(svg,/marker-start=/)
+  assert.match(svg,/marker-end=/)
+  Object.assign(edge,{arrow:true,back:true,look:{tip:'none'}})
+  assert.doesNotMatch(wires(g,g.points,'Right'),/marker-(start|end)=/)
 })
 
 test('blocked curves, straight lines and pinned elbows detour on the canvas and in export',()=>{

@@ -1,8 +1,4 @@
 :root[data-studio-mode=on] {--header:48px;--side:210px}
-:root[data-style=studio][data-theme] {
-  --accent:#415ddc;--highlight:#344fcd;--chosen:#e9efff;
-  --board:#f6f8fc;--wire:#8491ab;--ink:#1a263e;--line:#cbd4e4;--dot:#d4dceb;
-}
 /* Reveal connection detail on demand in dense architecture overviews. */
 .wire:not(:hover,.selected) .detail {display:none}
 .architectureDialog {width:min(568px,94vw);overflow-wrap:anywhere}
@@ -66,9 +62,8 @@
 }
 /* In a map, fine grid lines and full-strength outlines compete with imports. */
 :root[data-style] #board.mapping #grid {
-  background-image:radial-gradient(circle,color-mix(in srgb,var(--dot) 68%,transparent) .85px,transparent 1px);
+  background-image:var(--dots);opacity:calc(var(--dot-opacity) * .68)
 }
-:root[data-style=terminal] #board.mapping::after {display:none}
 #board.mapping .face {filter:none;border-radius:7px}
 #board.reading .face {cursor:pointer}
 #board.reading .port {display:none}
@@ -98,18 +93,11 @@
   .topleft>* {flex-shrink:0}
   #board #zoom {top:auto;bottom:60px;right:10px}
 }
-:root[data-style=studio][data-theme=dark] {
-  --board:#10141e;--dot:#293044;--bg:#171d29;--soft:#222a3a;--card:#202938;
-  --accent:#87a4ff;--highlight:#a1bbff;--chosen:#243456;--ink:#edf2fe;
-  --border:#2a3447;--wire:#879ab8;--line:#43516a;--sub:#a4b0c5;
-}
 [data-studio-mode=on] :is(header,#inspector,#sidebar) button:not(.swatch, :where(#appearance button)) {font-size:12px;height:29px;gap:6px}
 [data-studio-mode=on] header button svg {width:16px;height:16px}
 [data-studio-mode=on] #name {font-size:14px}
 [data-studio-mode=on] #brand {padding-left:14px}
 [data-studio-mode=on] .wordmark {width:93px}
-:root[data-style=studio] button.primary {background:#415ddc;border-color:#3c57cf;border-radius:6px}
-:root[data-style=studio] button.primary:hover {background:#314bbe}
 [data-studio-mode=on] #workspace {padding:9px 8px;max-height:32%}
 [data-studio-mode=on] #library {padding:9px 12px 0}
 [data-studio-mode=on] .sectionHead {margin-bottom:4px}
@@ -125,7 +113,6 @@
 [data-studio-mode=on] #inspector label {margin-top:10px}
 [data-studio-mode=on] #inspector :is(input:not([type=checkbox]),select,textarea) {padding:6px 8px;margin-top:4px}
 :root[data-studio-mode=on] :is(.face,.bar,#map) {border-radius:7px}
-:root[data-style=studio] .face {filter:drop-shadow(0 2px 3px #12245b0c)}
 [data-studio-mode=on] #toolbox {height:38px;gap:1px}
 [data-studio-mode=on] #toolbox button {height:29px;width:30px}
 [data-studio-mode=on] #toolbox svg {width:17px;height:17px}
@@ -182,12 +169,56 @@
 #handles rect {fill:var(--card);stroke:var(--accent);stroke-width:2;pointer-events:all}
 #handles rect:hover {fill:var(--accent)}
 #board.bending #handles rect {display:none}
+.card .resizeNote {
+  display:none;position:absolute;right:-6px;bottom:-6px;z-index:1;
+  width:18px;height:18px;padding:0;cursor:nwse-resize;touch-action:none;
+  background:var(--bg);border:1px solid var(--accent);border-radius:4px;
+}
+.card .blockProperties {
+  position:absolute;right:0;bottom:calc(100% - 1px);width:26px;height:22px;
+  padding:0;background:var(--bg);border:1px solid var(--edge);color:var(--ink);
+  display:none
+}
+#board[data-tool=select] .card:is(:hover,:focus-within,.selected) .blockProperties {display:flex}
+.editingLabel {z-index:3}
+.editingLabel .face :is(text,.noteWriting),.editingLabel .grip span {visibility:hidden}
+#board .inlineLabel {
+  position:absolute;z-index:2;inset:50% auto auto 5px;transform:translateY(-50%);
+  width:calc(100% - 18px);margin:0;padding:3px 4px;line-height:1.32;color:var(--ink);
+  background:var(--card);border:1px solid var(--accent);outline:none;cursor:text;
+  border-radius:3px;touch-action:auto
+}
+#board textarea.inlineLabel {
+  inset:5px 9px 7px 5px;transform:none;height:calc(100% - 12px);resize:none;
+  width:calc(100% - 14px);padding:5px 9px;overflow-wrap:anywhere
+}
+#board .card:has(.noteWriting) textarea.inlineLabel {
+  background:transparent;border:0;border-image:none;box-shadow:none;caret-color:currentColor;
+  padding-inline:11px 7px;scrollbar-width:thin
+}
+#board .inlineLabel::selection {background:color-mix(in srgb,var(--accent) 32%,transparent);color:inherit}
+.frame.editingLabel .frameHeader {position:relative}
+#board .frame .inlineLabel {left:34px!important;top:18px!important;width:calc(100% - 132px)!important}
+.card .face text {cursor:text}
+.resizeNote::after {
+  content:'';width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;
+}
+#board[data-tool=select] .card:is(:hover,:focus-within,.selected) .resizeNote {display:inline-flex}
 .wire:is(:hover,.selected) {opacity:1}
-#wires.following .wire:not(.incident,.selected),
-#wires.crowded:has(.wire:hover) .wire:not(:hover,.selected) {opacity:.12}
+/* Leave intentionally muted trace and review edges at their existing opacity. */
+#wires.following .wire[opacity="1"]:not(.incident,.selected) {opacity:var(--wire-dim)}
 #wires.following .wire.incident {opacity:1}
-#wires.following .incident .stroke {stroke-width:2.6}
-.wire:is(:hover,.selected) .stroke {stroke-width:3}
+#wires.following .incident:not(.selected) .stroke {stroke-width:2.3}
+.wire.selected .stroke {stroke-width:3}
+@media (prefers-reduced-motion:no-preference) {
+  #wires .wire {transition:opacity var(--wire-fade,460ms) var(--wire-ease,ease-in-out)}
+  #wires .stroke {transition:stroke-width .2s ease-out}
+  .wirePulse {animation:wire-pulse 2.2s ease-in-out infinite}
+}
+@keyframes wire-pulse {
+  0%,100% {opacity:0}
+  50% {opacity:.54}
+}
 #trail {position:absolute;top:59px;left:20px;max-width:calc(100% - 40px);display:flex;flex-wrap:wrap;gap:5px;pointer-events:none}
 #trail>* {pointer-events:auto}
 #trail #crumbs:not(:empty) {position:static;max-width:100%;overflow:auto}
@@ -197,6 +228,26 @@
 .story {display:flex;justify-content:space-between;align-items:center}
 .story button {min-width:0;overflow:hidden;justify-content:start}
 .duo,.traceButtons {display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center}
+.fontPair {display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px}
+.fontPair select {min-width:0}
+.fontTitle,.fontTools {display:flex;align-items:center;justify-content:space-between}
+.fontTitle {margin-top:10px}
+#inspector .noteFont button {font-size:12px;padding:0 5px;height:26px}
+#inspector .noteFont :is([data-reset],[data-load]) {color:var(--sub);height:22px;padding:0}
+.noteFont small {display:block;color:var(--sub);white-space:normal}
+.fontTools {margin-top:7px;gap:1px}
+.fontTools button {flex:1;min-width:0}
+.fontTools [aria-pressed=true] {background:var(--chosen);color:var(--accent)}
+.fontTools [data-format=bold] {font-weight:800}
+.fontTools [data-format=italic] {font-style:italic}
+.fontTools [data-format=underline] {text-decoration:underline}
+.fontTools [data-format=strike] {text-decoration:line-through;margin-right:5px}
+#inspector .noteFont .custom {margin:7px 0 0}
+#inspector .noteFont .custom input {margin:0}
+#inspector .noteFont input[type=color] {padding:2px}
+#inspector form:has(.noteFont) footer {
+  position:sticky;bottom:0;z-index:2;background:var(--bg);padding:8px 0;border-top:1px solid var(--edge)
+}
 input[type=color] {height:32px;cursor:pointer}
 .relations {display:grid;gap:6px;padding:9px 0;margin-bottom:12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .relations summary {cursor:pointer;color:var(--highlight)}

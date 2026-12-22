@@ -63,7 +63,7 @@ export function commands(state: Context, run: (action: string) => void): Result[
   add('Storage', 'storage', 'Storage details', 'saved')
   if (state.connected && !state.disk) add('Storage', 'toDisk', 'Save copy to CLI', 'download')
   add('View', 'sidebar', 'Toggle sidebar', 'sidebar')
-  add('Appearance', 'appearance', 'Choose theme', 'layers', '', 'colors')
+  add('Appearance', 'appearance', 'Choose theme', 'gear', '', 'colors settings')
   add('Appearance', 'theme', state.dark ? 'Switch to light mode' : 'Switch to dark mode', state.dark ? 'sun' : 'moon')
   add('Appearance', 'studio', 'Toggle Studio mode', 'grid', '', 'compact')
   add('Appearance', 'flow', 'Use flowchart shapes', 'flow')

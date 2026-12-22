@@ -4,7 +4,6 @@ import { roles } from '../architecture/architecture.js'
 export interface Catalog {
   kinds: string[]
   architecture: boolean
-  style: string
 }
 
 export function blockTypes(builtins: string) {
