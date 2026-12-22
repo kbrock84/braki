@@ -142,6 +142,8 @@ test('all themes export cards and flowcharts in both modes with custom colors in
         assert.ok(svg.includes(`fill="${theme==='dark'?dark[0]:light[0]}"`))
         assert.match(svg,/&lt;script&gt;&amp;/)
         assert.match(svg,/#123abc/)
+        // A standalone file cannot resolve the editor's shared lighting definitions.
+        for (const [,id] of svg.matchAll(/url\(#([\w-]+)\)/g)) assert.ok(svg.includes(`id="${id}"`),id)
         assert.doesNotMatch(svg,/<script>|undefined|NaN|var\(/)
         assert.equal(svg.includes('M113 1 224 41 113 81 2 41Z'),geometry==='flow')
       }

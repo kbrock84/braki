@@ -2,6 +2,7 @@ import { esc } from '../../ui/ui.js'
 import { artwork, subtitle, visual } from '../../diagram/model.js'
 import { colorOf, taskColor, typeColor } from './color.js'
 import { glass, clips } from './glass.js'
+import { glassSurface } from './reflections.js'
 
 export const themes = {
   studio:['Cobalt',['#f6f8fc','#415ddc'],['#10141e','#87a4ff']],
@@ -10,7 +11,7 @@ export const themes = {
   terminal:['Terminal',['#eff7ed','#086337'],['#040d09','#5ef394']],
   neon:['Neon',['#fcf4ff','#ac1988'],['#0d0a1b','#ef83ff']],
   glass:['Neon glass',['#edf5f7','#00696f'],['#080911','#78fff6']],
-  blackglass:['Black Glass',['#f1f2fa','#5d36d8'],['#020205','#ad91ff']],
+  blackglass:['Black Glass',['#d8dce7','#5d36d8'],['#020205','#ad91ff']],
   pixel:['Pixel art',['#f8f8f3','#d34e19'],['#191a1e','#ff8450']]
 }
 export const studioMode = () => globalThis.document?.documentElement.dataset.studioMode === 'on'
@@ -50,27 +51,9 @@ export function layers(body,content,box){
   return `<g transform="scale(${box.w/w} ${box.h/h})">${body}</g>
     <g transform="translate(${(box.w-w)/2} ${(box.h-h)/2})">${content}</g>`
 }
-// Thin bright core and wider spill stay aligned when Studio scales the frame.
-function crystalEdge(path,ink){
-  return `<g fill="none" stroke="${ink}" stroke-linejoin="bevel">
-    <path d="${path}" stroke-width="5" opacity=".28" filter="blur(4px)"/>
-    <path d="${path}" stroke-width="1.6" opacity=".82"/>
-    <path d="${path}" stroke="white" stroke-width=".65" opacity=".42" stroke-dasharray="24 123 7 96"/>
-  </g>`
-}
-
-function crystalFrame(ink){
-  const path='M1 1H224V65L209 81H1Z'
-  return `<path d="${path}" fill="var(--card)" fill-opacity=".94"/>
-    <path fill="${ink}" opacity=".10" d="M1 1H86L1 40ZM1 81H59L1 67ZM224 15V65L209 81H168Z"/>
-    <path fill="white" opacity=".055" d="M1 1H185L1 22ZM182 81L224 44L208 71Z"/>
-    <path fill="${ink}" opacity=".42" d="M1 1H46L1 5ZM224 44V65L208 71ZM209 81H182L208 71Z"/>
-    <path fill="white" opacity=".72" d="M1 1H67L1 2.5ZM208 71L224 64L209 73Z"/>
-    ${crystalEdge(path,ink)}`
-}
 export function technicalFrame(ink) {
   const style=themeName()
-  if(style==='blackglass')return crystalFrame(ink)
+  if(style==='blackglass')return glassSurface('M1 1H225V81H1Z',ink)
   const neon=style==='neon'||style==='glass', terminal=style==='terminal'
   const border=neon?'M17 1H209Q224 1 224 16V65Q224 80 209 80H17Q2 80 2 65V16Q2 1 17 1Z':
     terminal?'M1 1H224V80H1Z':'M1 1H211L225 15V81H1Z'
@@ -131,10 +114,9 @@ export function flowCard(n,art,ink=taskColor(n),box) {
   const baseline={diamond:50,cylinder:65,window:64,page:51,bubble:54,triangle:65,circle:56}[kind]||58
   const iconSize=narrow?22:29
   const iconY={diamond:17,triangle:23,circle:15,cylinder:24,window:21,page:6,bubble:9}[kind]||11
-  const outline=style==='glass'?glass(path,ink,4.6,true):
-    style==='blackglass'?crystalEdge(path,ink):tube(path,ink,pixel?2.6:2)
+  const outline=style==='glass'?glass(path,ink,4.6,true):tube(path,ink,pixel?2.6:2)
   const font=['pixel','blueprint','terminal'].includes(style)?'Consolas, monospace':'Segoe UI, sans-serif'
-  return layers(`${pixel?`<path transform="translate(3 3)" fill="var(--shadow)" d="${path}"/>`:''}
+  return layers(style==='blackglass'?glassSurface(path,ink):`${pixel?`<path transform="translate(3 3)" fill="var(--shadow)" d="${path}"/>`:''}
     <path d="${path}" fill="var(--card)"/>
     <path d="${path}" fill="${ink}" fill-opacity="${technical()?.05:.13}"/>
     ${outline}`,`

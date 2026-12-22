@@ -1,6 +1,8 @@
 import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.js'
 import { $, $$, esc, toast, button, icon } from '../ui/ui.js'
 import { pixels } from './art/art.js'
+import { themeName } from './art/themes.js'
+import { glassLight } from './art/reflections.js'
 import { named, revealOffset } from '../diagram/model.js'
 import { slots, lanes, crossings, frameObstacles } from './routing.js'
 import { nearestSegment, turns } from './bends.js'
@@ -25,8 +27,10 @@ export function canvas(actions) {
   const inside = p => point((p.x-x)/scale,(p.y-y)/scale)
   const center = () => point(board.clientWidth/2,board.clientHeight/2)
   const world=$('#world'),grid=$('#grid'),map=$('#map'),scaleText=$('#scale')
+  const light=glassLight(board,$('#cards'),screen,inside)
   let miniBounds,windowRect,lastScale
   function transform() {
+    light.refresh()
     // Only the viewport changes while panning. Keep the map and grid layers.
     const width=board.clientWidth,height=board.clientHeight
     world.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`
@@ -238,6 +242,7 @@ export function canvas(actions) {
         <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
       </div>`
     }).join('')
+    light.mount(themeName()==='blackglass'?points:null)
     $('#empty').hidden=!!(graph.nodes.length+graph.frames.length)
     $('#empty').innerHTML= model.valid ? `<img src="${pixels()?'bot':'mark'}.svg" width="52" alt=""><h2>What happens first?</h2>${button('browse','plus','Add a block','border')}`
       : `<h2>Check the diagram source</h2>${button('code','code','Open code','border')}`

@@ -11,6 +11,7 @@ import { layers, flowCard, insets, technical, technicalCard, technicalFrame, stu
 import { accentOf, taskColor } from './art/color.js'
 import { anchor, hex, scene, studio } from '../diagram/studio.js'
 import { glass } from './art/glass.js'
+import { reflections } from './art/reflections.js'
 
 const trim = (s,n) => [...s].length>n ? [...s].slice(0,n-1).join('') + '…' : s
 
@@ -335,7 +336,7 @@ export function artworkFile(graph,points,direction,css) {
       <text x="6" y="13" font-size="11" font-family="sans-serif" fill="var(--ink)">${esc(badge.text)}</text></g>`
   }).join('')
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${box.w+128}" height="${box.h+100}" viewBox="${view}">
-    <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--dot)"/></pattern></defs>
+    <defs>${themeName()==='blackglass'?reflections:''}<pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--dot)"/></pattern></defs>
     <g transform="translate(${box.x-64} ${box.y-50})"><rect width="100%" height="100%" fill="var(--board)"/><rect width="100%" height="100%" fill="url(#dots)"/></g>
     ${headings}${frames}${lines}${cards}${badges}</svg>`
   return svg.replace(/var\((--\w+)\)/g,(_,name)=>css.getPropertyValue(name).trim())
