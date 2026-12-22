@@ -71,7 +71,7 @@ impl Explorer {
                 }
                 let other = &self.graph.nodes[id];
                 let key = self.jumps.len() + 1;
-                self.jumps.push((y, id));
+                let start = y;
                 grid.surface((x + 2, y, 3, 1), PANEL, (other.color, 15));
                 grid.put(x + 3, y, 1, &key.to_string(), other.color);
                 grid.put(x + 6, y, room - 4, &clip(&other.title, (room - 4) as usize), INK);
@@ -80,6 +80,7 @@ impl Explorer {
                     grid.put(x + 6, y, room - 4, &clip(label, (room - 4) as usize), other.color);
                     y += 1
                 }
+                self.jumps.push((start..y, id));
             }
             y += 1;
         }
