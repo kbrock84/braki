@@ -40,7 +40,7 @@ fn redirected_view_is_a_static_graph_without_control_sequences() {
     assert!(output.status.success());
     let graph = String::from_utf8(output.stdout).unwrap();
     assert!(graph.contains("Software factory") && graph.contains("Build & review"));
-    assert!(graph.contains("▶") && graph.contains("yes"));
+    assert!(graph.contains("▼") && graph.contains("yes"));
     assert!(!graph.contains('\x1b'));
 }
 

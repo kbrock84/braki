@@ -15,6 +15,7 @@ pub struct Explorer {
     layout: Layout,
     pub selected: usize,
     offset: (i32, i32),
+    viewport: (i32, i32),
     pub details: bool,
     pub scroll: usize,
     pub(super) search: Option<String>,
@@ -30,6 +31,7 @@ impl Explorer {
             scope: None,
             layout,
             offset: (0, 0),
+            viewport: (0, 0),
             details: false,
             scroll: 0,
             search: None,
@@ -43,7 +45,7 @@ impl Explorer {
         let parent = self.graph.nodes[i].parent;
         if self.scope != parent {
             self.scope = parent;
-            self.layout = Layout::new(&self.graph, self.scope);
+            self.layout = Layout::new(&self.graph, self.scope).fit(&self.graph, self.viewport.0, self.viewport.1);
         }
         self.selected = i;
         self.scroll = 0;
@@ -92,15 +94,18 @@ impl Explorer {
         info
     }
     pub fn draw(&mut self, w: i32, h: i32, mode: &str, mouse: bool) -> Grid {
-        self.layout.fit_width(w);
+        let height = (h - 6).max(1);
+        if self.viewport != (w, height) {
+            self.viewport = (w, height);
+            self.layout = Layout::new(&self.graph, self.scope).fit(&self.graph, w, height);
+        }
         let l = &self.layout;
         let (cx, cy) = l.pos[&self.selected];
         let mut grid = Grid::new(w, h);
-        let height = h - 6;
         let center = |size: i32, window: i32, c: i32| {
             if size <= window { (window - size) / 2 } else { (window / 2 - c).clamp(window - size, 0) }
         };
-        self.offset = (center(l.w, w, cx + l.width / 2), center(l.h, height, cy + 2) + 2);
+        self.offset = (center(l.w, w, cx + l.card_w / 2), center(l.h, height, cy + l.card_h / 2) + 2);
         grid.draw(&self.graph, l, self.offset, Some(self.selected), &self.status, &self.active);
         let mut path = vec![];
         let mut next = self.scope;
@@ -124,7 +129,14 @@ impl Explorer {
         grid.put(1, h - 2, w - 2, summary, DIM);
         let mode = if mouse { "mouse on" } else { "mouse off" };
         let help = format!("↔↕ move  Enter open  Esc back  / find  i info  m {mode}  q quit");
-        grid.put(1, h - 1, w - 1, &help, INK);
+        let help = if w >= 68 {
+            &help
+        } else if w >= 45 {
+            "↔↕ move  Enter open  / find  i info  q quit"
+        } else {
+            "↔↕  Enter  / find  i info  q quit"
+        };
+        grid.put(1, h - 1, w - 1, help, INK);
         if self.details {
             panel(&mut grid, &self.info(), &mut self.scroll, "↑↓ scroll    Esc close")
         }
@@ -155,12 +167,9 @@ impl Explorer {
                     let (x, y) = (i32::from(m.column) - self.offset.0, i32::from(m.row) - self.offset.1);
                     if self.details {
                         self.details = false
-                    } else if let Some((&i, _)) = self
-                        .layout
-                        .pos
-                        .iter()
-                        .find(|(_, p)| (0..self.layout.width).contains(&(x - p.0)) && (0..4).contains(&(y - p.1)))
-                    {
+                    } else if let Some((&i, _)) = self.layout.pos.iter().find(|(_, p)| {
+                        (0..self.layout.card_w).contains(&(x - p.0)) && (0..self.layout.card_h).contains(&(y - p.1))
+                    }) {
                         if i == self.selected { self.open() } else { self.select(i) }
                     }
                 }
@@ -297,6 +306,22 @@ pub fn explore(g: Graph, l: Layout) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resizing_keeps_the_selected_card_and_moves_in_screen_order() {
+        let (d, _) = braki::diagram(include_str!("../../../examples/checkout.braki"), &braki::Options::default());
+        let graph = Graph::new(&d);
+        let layout = Layout::new(&graph, None);
+        let mut view = Explorer::new(graph, layout);
+        view.draw(95, 24, "VIEW", true);
+        view.step(0, 1);
+        assert_eq!(view.graph.nodes[view.selected].title, "Web app");
+        for (w, h) in [(60, 16), (140, 36), (95, 24)] {
+            let rows = view.draw(w, h, "VIEW", true).lines(false);
+            assert!(rows[2..h as usize - 4].iter().any(|line| line.contains("Web app")));
+            assert!(rows.iter().all(|s| s.width() <= w as usize));
+        }
+    }
 
     #[test]
     fn find_and_enter_a_nested_group_then_return_to_the_parent() {

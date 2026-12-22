@@ -21,6 +21,7 @@ pub struct Link {
 }
 pub struct Graph {
     pub title: String,
+    pub down: bool,
     pub nodes: Vec<Node>,
     pub links: Vec<Link>,
 }
@@ -101,7 +102,7 @@ impl Graph {
                 back: e.arrow_start,
             })
             .collect();
-        Self { title: name(&d.title), nodes, links }
+        Self { title: name(&d.title), down: d.placing.direction == Some(braki::Direction::Down), nodes, links }
     }
 
     pub fn child(&self, mut i: usize, scope: Option<usize>) -> Option<usize> {
@@ -114,14 +115,14 @@ impl Graph {
 
 #[derive(Default)]
 pub struct Layout {
+    pub vertical: bool,
+    pub card_w: i32,
+    pub card_h: i32,
     pub cards: Vec<usize>,
     pub pos: HashMap<usize, (i32, i32)>,
     pub edges: Vec<(usize, usize, usize)>,
     pub w: i32,
     pub h: i32,
-    pub pitch: i32,
-    pub width: i32,
-    margin: i32,
 }
 
 pub const WIDTH: i32 = 20;
@@ -174,21 +175,6 @@ impl Layout {
             *row += 1;
         }
         let w = (total.len() as i32 - 1) * COL + WIDTH + 2 * margin;
-        Self { cards, edges, pos, w, h: rows * ROW + 1 + detours * 2, pitch: COL, width: WIDTH, margin }
-    }
-
-    // Reuse the same ranks on resize. Tighten gutters before clipping titles.
-    pub fn fit_width(&mut self, available: i32) {
-        let cols = (self.w + self.pitch - self.width - 2 * self.margin) / self.pitch;
-        let pitch = ((available + 6 - 2 * self.margin) / cols.max(1)).clamp(21, COL);
-        if pitch == self.pitch {
-            return;
-        }
-        for (x, _) in self.pos.values_mut() {
-            *x = self.margin + (*x - self.margin) / self.pitch * pitch;
-        }
-        self.pitch = pitch;
-        self.width = (pitch - 6).min(WIDTH);
-        self.w = (cols - 1) * pitch + self.width + 2 * self.margin;
+        Self { cards, edges, pos, w, h: rows * ROW + 1 + detours * 2, card_w: WIDTH, card_h: 4, vertical: false }
     }
 }

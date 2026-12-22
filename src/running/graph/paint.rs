@@ -1,5 +1,5 @@
 //! Clipped terminal cells. Only changed rows are sent to the terminal.
-use super::scene::{Graph, Layout};
+use super::scene::{COL, Graph, Layout, WIDTH};
 use std::fmt::Write;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
@@ -49,7 +49,7 @@ impl Grid {
             x += n;
         }
     }
-    fn wire(&mut self, a: (i32, i32), b: (i32, i32), color: u8) {
+    pub(super) fn wire(&mut self, a: (i32, i32), b: (i32, i32), color: u8) {
         let ((x, y), (u, v)) = (a, b);
         if a == b {
             return;
@@ -120,6 +120,9 @@ impl Grid {
         status: &[String],
         active: &[bool],
     ) {
+        if l.vertical {
+            return self.draw_down(g, l, origin, focus, status, active);
+        }
         let pos = |i| {
             let (x, y) = l.pos[&i];
             (x + origin.0, y + origin.1)
@@ -136,12 +139,12 @@ impl Grid {
             } else {
                 DIM
             };
-            let left = x + l.width;
+            let left = x + WIDTH;
             let right = u - 1;
             // Keep opposite diagonals in separate tracks in the same gutter.
             let mid = left + if y < v { 2 } else { 3 };
             let mut points = vec![(left, y + 1), (mid, y + 1)];
-            if u - x != l.pitch {
+            if u - x != COL {
                 let turn = right - 2;
                 points.extend([(mid, lane), (turn, lane), (turn, v + 1)]);
                 let room = (mid - turn).abs() - 1;
@@ -162,14 +165,13 @@ impl Grid {
             if edge.back {
                 self.put(left, y + 1, 1, "◀", tint)
             }
-            if !edge.label.is_empty() && x + l.pitch == u {
-                let room = l.pitch - l.width - 1;
-                self.put(left + 1, v, room, &clip(&edge.label, room as usize), tint)
+            if !edge.label.is_empty() && x + COL == u {
+                self.put(right - 6, v, 7, &clip(&edge.label, 7), tint)
             }
         }
         for &i in &l.cards {
             let (x, y) = pos(i);
-            if x >= self.w || x + l.width <= 0 || y >= self.h || y + 4 <= 0 {
+            if x >= self.w || x + WIDTH <= 0 || y >= self.h || y + 4 <= 0 {
                 continue;
             }
             let n = &g.nodes[i];
@@ -181,21 +183,18 @@ impl Grid {
                 "done" => 84,
                 _ => n.color,
             };
-            let (a, b, c, d, side, line) = if selected {
-                ("╔", "╗", "╚", "╝", "║", "═")
+            let (top, side, bottom) = if selected {
+                ("╔══════════════════╗", "║", "╚══════════════════╝")
             } else {
-                ("╭", "╮", "╰", "╯", "│", "─")
+                ("╭──────────────────╮", "│", "╰──────────────────╯")
             };
-            let bar = line.repeat((l.width - 2) as usize);
-            self.put(x, y, l.width, &format!("{a}{bar}{b}"), tint);
-            self.put(x, y + 3, l.width, &format!("{c}{bar}{d}"), tint);
+            self.put(x, y, WIDTH, top, tint);
+            self.put(x, y + 3, WIDTH, bottom, tint);
             for r in [1, 2] {
                 self.put(x, y + r, 1, side, tint);
-                self.put(x + l.width - 1, y + r, 1, side, tint)
+                self.put(x + WIDTH - 1, y + r, 1, side, tint)
             }
-            let pad = if l.width < 19 { 1 } else { 2 };
-            let room = l.width - pad * 2;
-            self.put(x + pad, y + 1, room, &clip(&n.title, room as usize), INK);
+            self.put(x + 2, y + 1, 16, &clip(&n.title, 16), INK);
             let sub = if !state.is_empty() {
                 format!("● {state}")
             } else if n.group {
@@ -203,7 +202,7 @@ impl Grid {
             } else {
                 format!("· {}", n.kind)
             };
-            self.put(x + pad, y + 2, room, &clip(&sub, room as usize), tint);
+            self.put(x + 2, y + 2, 16, &clip(&sub, 16), tint);
         }
     }
 }
