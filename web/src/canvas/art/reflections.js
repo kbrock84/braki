@@ -119,7 +119,7 @@ export function glassLight(board, cards, screen, inside) {
   }
   function move(event) {
     if (!power || reduced.matches || event.pointerType === 'touch') return clear()
-    if (event.buttons && event.target.id !== 'glass-intensity') return clear()
+    if (event.buttons && (event.target === board || event.target.closest?.('#world'))) return clear()
     if (!pointer) board.insertBefore(pool, board.querySelector('#world'))
     pointer = event
     refresh()
@@ -128,6 +128,7 @@ export function glassLight(board, cards, screen, inside) {
   window.addEventListener('blur', clear)
   document.addEventListener('pointerleave', clear)
   document.addEventListener('pointercancel', clear)
+  document.addEventListener('scroll', refresh, true)
   return {
     refresh,
     setPower(value) {
@@ -137,11 +138,13 @@ export function glassLight(board, cards, screen, inside) {
       else refresh()
     },
     mount(points) {
+      const hover = pointer
       clear()
       targets = []
       frames = []
       document.removeEventListener('pointermove', move, true)
       document.removeEventListener('pointerdown', move, true)
+      document.removeEventListener('pointerup', move, true)
       if (!points) return
       frames = [...board.querySelectorAll('.frame')].map(el => ({el, box: points[el.dataset.id]}))
       cards.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" aria-hidden="true"><defs>${reflections}${spot}</defs></svg>`)
@@ -150,6 +153,8 @@ export function glassLight(board, cards, screen, inside) {
       }))
       document.addEventListener('pointermove', move, true)
       document.addEventListener('pointerdown', move, true)
+      document.addEventListener('pointerup', move, true)
+      if (hover) move(hover)
     }
   }
 }

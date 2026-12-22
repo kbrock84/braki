@@ -2,9 +2,10 @@
 // coordinates, so even a large diagram needs no layout reads per graph item.
 export function glassHighlights() {
   const panels = document.querySelectorAll(
-    'header, #sidebar, #inspector, #code, #appearance, #menu, #map, .bar, #crumbs, #problems, #toast'
+    'header, #sidebar, #inspector, #code, [popover], #menu, #map, .topleft, #zoom, #toolbox, #trail, #empty, #problems, #toast'
   )
-  const control = 'dialog, button:not(.face,.swatch), input, select, textarea, .search, .switch, .bar, [role=option], a, kbd'
+  const dialogs = document.getElementsByTagName('dialog')
+  const control = 'button:not(.swatch), input, select, textarea, .search, .switch, .bar, [role=option], a, kbd, #brand, #workspace, #explore, #crumbs'
   let lit = new Map()
 
   function paint(next) {
@@ -24,19 +25,26 @@ export function glassHighlights() {
     clear: () => paint(new Map()),
     project(pointer, at, frames) {
       const next = new Map()
-      function light(el, scaled = false) {
+      function light(el, radius, scaled = false) {
         const r = el.getBoundingClientRect()
         const x = pointer.clientX - r.left, y = pointer.clientY - r.top
-        if (!r.width || !r.height || x < -180 || x > r.width+180 || y < -180 || y > r.height+180) return
+        if (!r.width || !r.height || x < -radius || x > r.width+radius || y < -radius || y > r.height+radius) return
         const scale = scaled ? el.offsetWidth / r.width : 1
         next.set(el, x*scale+'px '+y*scale+'px')
+        return true
       }
-      for (const panel of panels) light(panel)
-      // Include transient controls such as the command palette and inspector.
-      for (let el = pointer.target; el instanceof Element; el = el.parentElement) {
-        if (el.id === 'board') break
-        if (!next.has(el) && el.matches(control)) light(el, !!el.closest('#world'))
+      // Light adjacent edges before the pointer enters a button. Only inspect
+      // controls inside nearby panels, never walk the diagram's node buttons.
+      function illuminate(panel) {
+        if (!light(panel, 180)) return
+        for (const el of panel.querySelectorAll(control)) {
+          if (!next.has(el)) light(el, 180)
+        }
       }
+      for (const panel of panels) illuminate(panel)
+      for (const dialog of dialogs) if (dialog.open) illuminate(dialog)
+      const button = pointer.target.closest?.('#world button:not(.face,.port)')
+      if (button) light(button, 110, true)
       for (const {el, box} of frames) {
         const x = at.x - box.x, y = at.y - box.y
         const edge = Math.min(x, y, box.w-x, box.h-y)

@@ -1,5 +1,5 @@
 :root[data-style=blackglass][data-theme=light] {
-  --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#b4bbcc;
+  --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#c7cbd8;
   --ink:#141528;--sub:#494e65;--border:#c5cbdb;--edge:#959eb5;--line:#828ba3;
   --accent:#5d36d8;--highlight:#4225af;--chosen:#dad6f5;--wire:#5d599a;--soft:#dfe3ee;
   --shine:255 255 255;
@@ -9,8 +9,8 @@
     rgb(255 255 255 / calc(.24 * var(--glass-power))) 63%,transparent);
 }
 :root[data-style=blackglass][data-theme=dark] {
-  --bg:#09090e;--card:#0b0c14;--board:#020205;--dot:#1b1b2b;
-  --ink:#f7f7ff;--sub:#b2b2c9;--faint:#85859e;--border:#23232f;--edge:#39384d;--line:#666485;
+  --bg:#050507;--card:#08090f;--board:#000;--dot:#0e0e15;
+  --ink:#f7f7ff;--sub:#b2b2c9;--faint:#85859e;--border:#1b1a23;--edge:#2a2837;--line:#666485;
   --accent:#ad91ff;--highlight:#ccbaff;--chosen:#291e48;--wire:#b2a8f3;--soft:#171620;
   --label:#0e0d1a;--labelLine:#565078;--yes:#07251e;--yesLine:#1d9f86;--yesInk:#7affd7;
   --no:#290b21;--noLine:#c53975;--noInk:#ff9bc1;--paper:#302515;
@@ -22,13 +22,13 @@
     rgb(83 12 252 / calc(.05 * var(--glass-power))) 65%,transparent);
 }
 :root[data-style=blackglass] {
-  & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,#appearance,#appearance .pair,#map,#crumbs,.frame) {
+  & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,[popover],#appearance .pair,#map,#crumbs,.frame) {
     border-radius:0;
   }
   & .wordmark path:first-child {stroke-linejoin:miter;filter:drop-shadow(0 0 3px #936bff96)}
   & #sidebar .sectionHead h2 {font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
   & button.primary {
-    background:var(--accent);color:var(--board);border-color:var(--highlight);
+    background:var(--accent);color:var(--board);border-color:transparent;
     box-shadow:0 0 16px #8953ff32;
   }
   & button.primary:hover {background:var(--highlight)}
@@ -43,25 +43,32 @@
   }
   & .port {color:var(--board)}
   & .wire rect, & #map rect, & .face>svg>rect {rx:0}
-  & :is(.bar,#map,#crumbs:not(:empty),#appearance,#menu,dialog) {
+  & :is(.bar,#map,#crumbs:not(:empty),[popover],#menu,dialog) {
     background-color:color-mix(in srgb,var(--bg) 82%,transparent);
-    background-image:linear-gradient(115deg,#c6d6ff10,transparent 34% 76%,#d2ddff09);
+    background-image:linear-gradient(115deg,#c6d6ff08,transparent 34% 76%,#d2ddff05);
     backdrop-filter:blur(16px);
-    border-image:linear-gradient(125deg,var(--sub),var(--edge) 21% 77%,var(--accent)) 1;
+    border-color:var(--border);
     box-shadow:var(--lift);
   }
   & button.bar:hover {background-color:var(--soft)}
-  & header {
-    border-image:linear-gradient(95deg,var(--edge),var(--accent) 15%,var(--border) 37% 88%,var(--accent)) 1;
-  }
   & .glassLight {
     position:absolute;pointer-events:none;inset:-260px auto auto -260px;width:520px;height:520px;
     background:var(--lamp);
   }
-  & .glassLit:not(.frame) {
-    background-image:radial-gradient(180px at var(--glass-at),rgb(var(--shine) / calc(.13 * var(--glass-power))),transparent) !important;
-    border-image:radial-gradient(160px at var(--glass-at),rgb(var(--shine) / calc(.67 * var(--glass-power))),var(--edge)) 1;
+  & .glassLit:not(:where(.frame,.topleft,#trail,#empty)) {
+    --rim-size:180px;--rim-strength:1;--rim-base:var(--border);
+    background-image:radial-gradient(var(--rim-size) at var(--glass-at),rgb(var(--shine) / calc(.09 * var(--glass-power))),transparent) !important;
+    border-image:radial-gradient(var(--rim-size) at var(--glass-at),
+      rgb(255 245 255 / calc(var(--rim-strength) * var(--glass-power))),
+      rgb(var(--shine) / calc(.68 * var(--rim-strength) * var(--glass-power))) 28%,
+      var(--rim-base)) 1 !important;
+    &:is(button,input,select,textarea,kbd,a,[role=option]):not(.bar) {
+      --rim-size:100px;--rim-strength:.69;--rim-base:transparent;
+    }
+    /* Explicit image width also works on borderless Studio buttons. */
+    &:is(button) {border-image-width:1px !important}
   }
+  & .search:focus-within {outline:1px solid var(--accent)}
   /* A narrow wash along the rim keeps even a large group's interior clear. */
   & .frame.glassLit::before,
   & .frame.glassLit::after {

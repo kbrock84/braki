@@ -11,7 +11,7 @@ export const themes = {
   terminal:['Terminal',['#eff7ed','#086337'],['#040d09','#5ef394']],
   neon:['Neon',['#fcf4ff','#ac1988'],['#0d0a1b','#ef83ff']],
   glass:['Neon glass',['#edf5f7','#00696f'],['#080911','#78fff6']],
-  blackglass:['Black Glass',['#d8dce7','#5d36d8'],['#020205','#ad91ff']],
+  blackglass:['Black Glass',['#d8dce7','#5d36d8'],['#000000','#ad91ff']],
   pixel:['Pixel art',['#f8f8f3','#d34e19'],['#191a1e','#ff8450']]
 }
 export const studioMode = () => globalThis.document?.documentElement.dataset.studioMode === 'on'
