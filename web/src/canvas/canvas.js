@@ -18,7 +18,7 @@ const point = (x,y) => ({x,y})
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y)
 
 export function canvas(actions) {
-  let graph, points, direction
+  let graph, points, direction, noteDraft
   let x=0,y=0,scale=1,tool='select',first=null,gesture,space=false
   let autoFit=true
   const touches = new Map()
@@ -247,7 +247,18 @@ export function canvas(actions) {
     else transform()
   }
   function cardFace(node,p){
-    return `<svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(node,graph,p)}</svg>`
+    const draft=noteDraft?.id===node.id?noteDraft:null
+    return `<svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(node,graph,p,draft)}</svg>`
+  }
+  function previewNote(id,draft){
+    if(!draft&&!noteDraft)return
+    noteDraft=draft&&{id,...draft}
+    const writing=board.querySelector('.card[data-id="'+CSS.escape(id)+'"] .noteWriting')
+    if(!writing)return
+    // Replace only the lettering. Keep the pointer light and wire geometry intact.
+    const face=document.createElementNS(writing.namespaceURI,'svg')
+    face.innerHTML=block(graph.byId.get(id),graph,points[id],draft)
+    writing.replaceWith(face.querySelector('.noteWriting'))
   }
   const atId = el => el?.closest('.card,.frame')?.dataset.id
   function quick(id,at){
@@ -587,7 +598,7 @@ export function canvas(actions) {
     reveal(board.querySelector('.card.selected')?.dataset.id)
   }).observe(board)
   return {
-    setLight: light.setPower,
+    setLight: light.setPower,previewNote,
     draw,fit,keepView,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
     get graph(){return graph},get points(){return points},get autoFit(){return autoFit},

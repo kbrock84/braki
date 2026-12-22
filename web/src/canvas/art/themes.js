@@ -88,7 +88,7 @@ export function shape(n) {
     err:'octagon',chat:'bubble',screen:'window',browser:'window'})[n.kind] || 'box'
 }
 
-export function flowCard(n,art,ink=taskColor(n),box) {
+export function flowCard(n,art,ink=taskColor(n),box,writing) {
   const d={
     diamond:'M113 1 224 41 113 81 2 41Z',
     hexagon:'M25 2H201L224 41 201 80H25L2 41Z',
@@ -119,9 +119,9 @@ export function flowCard(n,art,ink=taskColor(n),box) {
   return layers(style==='blackglass'?glassSurface(path,ink):`${pixel?`<path transform="translate(3 3)" fill="var(--shadow)" d="${path}"/>`:''}
     <path d="${path}" fill="var(--card)"/>
     <path d="${path}" fill="${ink}" fill-opacity="${technical()?.05:.13}"/>
-    ${outline}`,`
+    ${outline}`,writing?`<g class="flowIcon" transform="translate(104 ${iconY}) scale(.75)">${art}</g>`:`
     <g class="flowIcon" transform="translate(${113-iconSize/2} ${iconY}) scale(${iconSize/24})">${art||symbol(artwork(n),24,undefined,ink)}</g>
-    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${narrow?13:label.length>15?14:16}" font-family="${font}" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`,box)
+    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${narrow?13:label.length>15?14:16}" font-family="${font}" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`,box)+(writing||'')
 }
 
 // Insets keep incoming and outgoing arrowheads on sloped boundaries.

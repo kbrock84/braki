@@ -35,6 +35,10 @@ Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, sc
 
 Drag the lower-right corner of a note to resize it. Press Esc during a drag to cancel. For an exact size, select the note, enter **Width** and **Height** and choose **Apply**. In Code, ¦note[Ideas](320x160)¦ makes a note 320 pixels wide and 160 pixels tall.
 
+Under **Font**, choose a family, size, alignment and emphasis. **Auto** picks a high-contrast shade of the note border for the current theme. Pick a text color or enter its hex value to keep it fixed. Choose **Apply** to save, or **Reset font** and then **Apply** to restore theme defaults.
+
+**Load installed fonts** asks the browser for a list of families when supported. You can also type a name under **Custom family**. The diagram and exported SVG store the family name. If another device lacks that font, its browser uses a fallback. No font files are uploaded.
+
 Use the arrow beside **Auto layout** to choose a layout for this graph. **Auto** adapts to workflows, architecture diagrams and file maps. **Layered** follows dependency levels without wrapping. **Compact** wraps long chains into shorter rows or columns. **Grid** follows source order. Use **Source** to follow the diagram’s direction or choose an arrow to override it on the canvas.
 
 Each combination remembers its own positions, pins and bends. Switch back to **Auto** and **Source** to see your original layout. Open a sub-diagram to change its own layout independently. On a dense file map choose **All links** first. Press the main layout button to reset the current view. The editor saves these settings in ¦// @studio¦ and keeps the original collapsed positions in ¦// @position¦ comments. Braki's own SVG renderer lays out from the language, including rows, columns and grids. Use Export → Canvas SVG for the illustrated view, or Braki SVG for that renderer's precise placement, sequence diagrams and shapes.`,

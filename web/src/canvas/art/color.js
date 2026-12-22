@@ -60,6 +60,17 @@ export function resolvedColor(paint,fallback){
   }
   return fallback
 }
+// Preserve hue while giving lettering more contrast than the glass edge.
+export function noteInk(node) {
+  const {theme,style}=globalThis.document?.documentElement.dataset||{}
+  const edge=accentOf(node)||(style==='blackglass'?'var(--noteEdge)':taskColor(node))
+  const color=resolvedColor(edge,colorOf(node)||palette.yellow)
+  const rgb=color.slice(1).match(/../g).map(pair=>parseInt(pair,16))
+  const min=Math.min(...rgb), range=Math.max(...rgb)-min
+  if(range<10)return theme==='dark'?'#f3f5fb':'#222632'
+  const low=theme==='dark'?132:0, high=theme==='dark'?255:111
+  return '#'+rgb.map(c=>Math.round(low+(c-min)/range*(high-low)).toString(16).padStart(2,'0')).join('')
+}
 function selection(n) {
   const active=colorOf(n)
   const name=n.source.looks.findLast(visual(isColor))

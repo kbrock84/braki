@@ -24,6 +24,7 @@ export function studio(text) {
     delete data.architecture
   if(!record(data.layoutOptions))delete data.layoutOptions
   if(!record(data.layouts))delete data.layouts
+  if(!record(data.noteFonts))delete data.noteFonts
   if(record(data.nested)){
     for(const [key,value] of Object.entries(data.nested))data.nested[key]=strings(value)
   }else delete data.nested
@@ -48,6 +49,7 @@ export function annotate(text,edit) {
   }
   if(!data.stories.length)delete data.stories
   if(!Object.keys(data.wires).length)delete data.wires
+  if(data.noteFonts&&!Object.keys(data.noteFonts).length)delete data.noteFonts
   if(data.bends){
     for(const [key,view] of Object.entries(data.bends))if(!Object.keys(view).length)delete data.bends[key]
     if(!Object.keys(data.bends).length)delete data.bends
@@ -75,6 +77,15 @@ export function removeHints(text,model,deleted,ids=[]) {
   let j=0
   before.forEach((k,i)=>{if(!deleted.has(i))keys.set(k,after[j++])})
   return annotate(text,data=>{
+    // Unnamed blocks are numbered in source order and renumbered on deletion.
+    if(data.noteFonts){
+      const removed=ids.filter(id=>id.startsWith('#')).map(id=>Number(id.slice(1)))
+      data.noteFonts=Object.fromEntries(Object.entries(data.noteFonts)
+        .filter(([id])=>!ids.includes(id)).map(([id,font])=>{
+          const index=Number(id.slice(1))
+          return [id.startsWith('#')?'#'+(index-removed.filter(i=>i<index).length):id,font]
+        }))
+    }
     for(const field of ['paths','notes','reviewed','diff'])if(data[field]&&typeof data[field]==='object'){
       for(const id of ids)delete data[field][id]
     }

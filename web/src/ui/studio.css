@@ -215,6 +215,26 @@
 .story {display:flex;justify-content:space-between;align-items:center}
 .story button {min-width:0;overflow:hidden;justify-content:start}
 .duo,.traceButtons {display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center}
+.fontPair {display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px}
+.fontPair select {min-width:0}
+.fontTitle,.fontTools {display:flex;align-items:center;justify-content:space-between}
+.fontTitle {margin-top:10px}
+#inspector .noteFont button {font-size:12px;padding:0 5px;height:26px}
+#inspector .noteFont :is([data-reset],[data-load]) {color:var(--sub);height:22px;padding:0}
+.noteFont small {display:block;color:var(--sub);white-space:normal}
+.fontTools {margin-top:7px;gap:1px}
+.fontTools button {flex:1;min-width:0}
+.fontTools [aria-pressed=true] {background:var(--chosen);color:var(--accent)}
+.fontTools [data-format=bold] {font-weight:800}
+.fontTools [data-format=italic] {font-style:italic}
+.fontTools [data-format=underline] {text-decoration:underline}
+.fontTools [data-format=strike] {text-decoration:line-through;margin-right:5px}
+#inspector .noteFont .custom {margin:7px 0 0}
+#inspector .noteFont .custom input {margin:0}
+#inspector .noteFont input[type=color] {padding:2px}
+#inspector form:has(.noteFont) footer {
+  position:sticky;bottom:0;z-index:2;background:var(--bg);padding:8px 0;border-top:1px solid var(--edge)
+}
 input[type=color] {height:32px;cursor:pointer}
 .relations {display:grid;gap:6px;padding:9px 0;margin-bottom:12px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .relations summary {cursor:pointer;color:var(--highlight)}

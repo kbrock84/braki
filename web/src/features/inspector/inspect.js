@@ -6,14 +6,15 @@ import { byId, connection, expression, label, named, quoted, replace, steps, tit
 import { sprite } from '../../canvas/art/art.js'
 import { bindColor, colorPanel, isColor, resolvedColor } from '../../canvas/art/color.js'
 import { shapes, isShape } from '../../canvas/art/themes.js'
-import { isNoteSize, minNote, maxSide, noteSize, sizeLook } from '../../diagram/notes.js'
+import { isNoteSize, minNote, maxSide, noteSize, sizeLook, setNoteFont } from '../../diagram/notes.js'
+import { fontControls, bindNoteFont } from './note-font.js'
 
 const panel=$('#inspector')
 const field=(caption,name,value,extra='')=>`<label>${caption}<input name="${name}" value="${esc(value)}" ${extra}></label>`
 const select=(caption,name,choices,current)=>`<label>${caption}<select name="${name}">${choices.map(k=>`<option value="${esc(k)}" ${k===current?'selected':''}>${esc(title(k))}</option>`).join('')}</select></label>`
 const end=`<p class="formError" role="alert"></p><footer>${button('remove','trash','Delete','danger')}<button type="submit" class="primary">Apply</button></footer>`
 const workLabels={run:'Command',input:'Default value',ask:'Question details'}
-export function inspectNode(n,model,types,commit,setColor,info,expanded) {
+export function inspectNode(n,model,types,commit,setColor,info,expanded,typography) {
   const system=roleOf(info)
   const {source:s,kind,id}=n
   const group=kind==='group'
@@ -36,7 +37,7 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded) {
       `<option value="${value}" ${s.looks.findLast(visual(isShape))===value?'selected':''}>${name}</option>`).join('')}</select></label>
     <form>
       ${kind==='note' || kind==='text' ? `<label>Text<textarea name="label" rows="4">${esc(s.label)}</textarea></label>` : field('Label','label',s.label,'required')}
-      ${note?`<div class="duo">
+      ${note?`${fontControls()}<div class="duo">
         ${field('Width','width',dimensions.w,`type="number" required min="${minNote.w}" max="${maxSide}"`)}
         ${field('Height','height',dimensions.h,`type="number" required min="${minNote.h}" max="${maxSide}"`)}
       </div>`:''}
@@ -57,11 +58,13 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded) {
     if (!next) return false
     Object.assign(s,next.source)
     n.color=next.color
+    font?.update()
     return true
   }
   bindColor(panel,n,look)
   panel.querySelector('#shape').onchange=e=>look(e.target.value,true)
   const form=panel.querySelector('form')
+  const font=note?bindNoteFont(form,n,typography.saved,typography.preview):null
   form.onclick=event=>{
     const key=event.target.dataset.result
     if (key) {
@@ -90,8 +93,9 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded) {
     }
     const options=data.looks.trim().split(/[\s,]+/).filter(Boolean)
     const nextKind=system?roles[data.role][1]:data.kind||kind
+    const style=nextKind==='note'&&font ? font.read() : {}
     if(note&&nextKind==='note'&&!options.some(visual(isNoteSize))){
-      const size=sizeLook({w:+data.width,h:+data.height})
+      const size=sizeLook({w:+data.width,h:Math.max(+data.height,22+Math.round((style.size||0)*1.32))})
       if(size)options.push(size)
     }
     if (!options.some(visual(isColor))) options.push(...s.looks.filter(visual(isColor)))
@@ -99,13 +103,18 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded) {
     if (data.write) options.push('can','edit')
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'
     const text=expression(nextKind,name,data.work,options,s.step,data.details?.trim()?data.details.split('\n'):[])
-    apply(source=>replace(source,s.range,text))
+    apply(source=>{
+      const next=replace(source,s.range,text)
+      if(!note||(!typography.saved&&!Object.keys(style).length))return next
+      return annotate(next,data=>setNoteFont(data,id,style))
+    })
   }
   // A resize commits immediately, without replacing pending text in this form.
   if(note)return (next,box)=>{
     Object.assign(s,next.source)
     form.elements.width.value=box.w
     form.elements.height.value=box.h
+    font.update()
   }
 }
 export function inspectEdge(edge,model,commit,key,look={},automatic,portKey) {

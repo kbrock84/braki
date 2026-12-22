@@ -5,7 +5,8 @@ import { add, byId, compiler, expression, layout, position, positions, revealOff
 import { colorOf, colorPanel, isColor, restyle } from '../src/canvas/art/color.js'
 import { isDark, isShape, shape, shapes, themes } from '../src/canvas/art/themes.js'
 import { artworkFile, size } from '../src/canvas/drawing.js'
-import { isNoteSize, sizeLook } from '../src/diagram/notes.js'
+import { isNoteSize, sizeLook, noteFont, setNoteFont } from '../src/diagram/notes.js'
+import { annotate, studio, removeHints } from '../src/diagram/studio.js'
 import { draft, save } from '../src/storage/storage.js'
 
 const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
@@ -163,6 +164,17 @@ test('resizing a note saves native dimensions and keeps its tint and connections
     assert.deepEqual(size(note(resized)),box)
     assert.equal(restyle(resized,note(resized),sizeLook(size(note(source))),isNoteSize),source)
   }
+})
+
+test('note formatting travels with the source and stays on the right note after deletion', () => {
+  const source='diagram[Sketch]\nnote[First]\nnote[Second]\n'
+  const style={family:'Segoe UI',size:23,color:'#33ccff',bold:true,align:'right'}
+  const text=annotate(source,d=>setNoteFont(d,'#2',style))
+  const model=parse(text)
+  const next=removeHints(text.replace('note[First]\n',''),model,new Set(),['#1'])
+  assert.deepEqual(studio(next).noteFonts,{'#1':style})
+  assert.ok(!annotate(next,d=>setNoteFont(d,'#1',{})).includes('@studio'))
+  assert.deepEqual(noteFont({family:'x" onload="bad',color:'url(bad)',size:-10}),{})
 })
 
 test('glass notes export their translucent surface, writing and custom tint in both modes', () => {

@@ -257,6 +257,7 @@ function goIssue(i) {
 const deferInspector=inspectorDelay(inspector,window)
 let updateNoteFields
 function deselect() {
+  if(updateNoteFields)board.previewNote(selected.id)
   updateNoteFields=undefined
   selected=edge=null
   board.handles(null)
@@ -347,7 +348,8 @@ function select(id,{focus=false,pointer=false}={}) {
     $$('.card,.frame').find(el=>el.dataset.id===id)?.classList.add('selected')
     return selected
   },board.graph.data.architecture?.nodes?.[id],
-    board.graph.toggles.has(id)&&!board.graph.pivot?board.graph.frames.some(n=>n.id===id):undefined)
+    board.graph.toggles.has(id)&&!board.graph.pivot?board.graph.frames.some(n=>n.id===id):undefined,
+    {saved:board.graph.data.noteFonts?.[id],preview:(name,font)=>board.previewNote(id,{name,font})})
   evidence(board.graph.data.architecture?.nodes?.[id])
   relations(board.graph,model,selected,applyPanel)
   if (focus) inspector.querySelector('[name=label]').select()
