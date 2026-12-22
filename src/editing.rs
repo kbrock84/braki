@@ -17,6 +17,7 @@ pub struct Index {
 }
 pub struct Literal {
     pub label: Span,
+    pub work: Option<Span>,
     pub statement: Span,
     pub standalone: bool,
     pub color: Option<Span>,
@@ -64,6 +65,7 @@ impl Index {
                     lit.span.start,
                     Literal {
                         label: lit.label.span,
+                        work: lit.step.as_ref().and_then(|s| s.0.as_ref()).map(|s| s.span),
                         statement: s.span,
                         standalone: chain.links.is_empty() && chain.stops[0].len() == 1,
                         color,

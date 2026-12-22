@@ -14,7 +14,7 @@ fn vertical(text: &str, at: usize, down: bool) -> usize {
         }
         text[..start - 1].rfind('\n').map_or(0, |i| i + 1)
     };
-    let line = text[other..].split('\n').next().unwrap();
+    let line = text[other..].split(['\r', '\n']).next().unwrap();
     other + line.grapheme_indices(true).nth(col).map_or(line.len(), |(i, _)| i)
 }
 

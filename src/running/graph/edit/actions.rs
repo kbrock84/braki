@@ -9,6 +9,9 @@ pub(super) const ACTIONS: &[&str] = &[
     "r  Rename",
     "v  Change color",
     "c  Connect",
+    "w  Edit or remove a connection",
+    "f  Edit step instructions",
+    "R  Run saved workflow",
     "d  Delete",
     "L  Save layout direction",
     "x  Expand or collapse",
@@ -57,6 +60,23 @@ pub(super) fn targets(d: &Diagram) -> Vec<Target<'_>> {
             label: &g.label,
         }))
         .collect()
+}
+
+fn branch(screen: &mut Terminal, grid: &Grid, d: &Diagram, id: &str) -> io::Result<Option<String>> {
+    let Some(n) = d.nodes.iter().find(|n| n.id == id) else { return Ok(Some(String::new())) };
+    let choices = match n.kind.as_str() {
+        "ask" | "if" => ["Always", "yes", "no", "Custom"],
+        "run" | "claude" | "gpt" | "grok" | "prompt" => ["Always", "ok", "failed", "Custom"],
+        _ => return Ok(Some(String::new())),
+    };
+    let Some(i) = pick(screen, grid, "Follow which outcome?", &choices)? else { return Ok(None) };
+    match i {
+        0 => Ok(Some(String::new())),
+        3 => Ok(input(screen, Some(grid), "Outcome", String::new(), 0)?
+            .filter(|s| !s.trim().is_empty() && !s.contains('}'))
+            .map(|s| format!(":{}", s.trim()))),
+        _ => Ok(Some(format!(":{}", choices[i]))),
+    }
 }
 
 fn escape(s: &str) -> String {
@@ -211,7 +231,8 @@ impl Actions<'_> {
                 if n.id.starts_with('#') {
                     stop!("Name this node in Source before connecting it")
                 }
-                statement.push_str(&format!("\n{{{}}} > {{{id}}}", n.id))
+                let outcome = some!(branch(screen, grid, self.document, n.id)?);
+                statement.push_str(&format!("\n{{{}{outcome}}} > {{{id}}}", n.id))
             }
             self.focus = Some(id);
             return Ok(Some(append(source, parent, &statement)));
@@ -258,9 +279,52 @@ impl Actions<'_> {
                 let names = destinations.iter().map(|n| format!("{}   {}", n.label, n.id)).collect::<Vec<_>>();
                 let labels = names.iter().map(String::as_str).collect::<Vec<_>>();
                 let target = destinations[some!(pick(screen, grid, "Connect to", &labels)?)];
+                let outcome = some!(branch(screen, grid, self.document, n.id)?);
                 let label = ask!("Connection label   ·   Enter for none");
                 let arrow = if label.is_empty() { ">".into() } else { format!("-\"{}\">", escape(&label)) };
-                result = append(source, None, &format!("{{{}}} {arrow} {{{}}}", n.id, target.id));
+                result = append(source, None, &format!("{{{}{outcome}}} {arrow} {{{}}}", n.id, target.id));
+            }
+            'f' => {
+                let Some(work) = point.work else { stop!("Use Source to add instructions to this block") };
+                let old = source[work.start..work.end].to_owned();
+                let value = some!(input(
+                    screen,
+                    None,
+                    "Step instructions   ·   Braki string contents",
+                    old.clone(),
+                    old.len()
+                )?);
+                result.replace_range(work.start..work.end, &value);
+            }
+            'w' => {
+                let links = edits
+                    .links
+                    .iter()
+                    .filter(|(a, b, _)| a == n.id || b == n.id)
+                    .map(|(_, _, s)| *s)
+                    .collect::<Vec<_>>();
+                if links.is_empty() {
+                    stop!("No individual links here. Use Source for chained arrows.")
+                }
+                let options = links.iter().map(|s| source[s.start..s.end].trim()).collect::<Vec<_>>();
+                let i = some!(pick(screen, grid, "Choose connection", &options)?);
+                let span = links[i];
+                let old = options[i];
+                let choice = some!(pick(
+                    screen,
+                    grid,
+                    "Connection",
+                    &["Edit endpoints, outcome or style", "Remove connection"]
+                )?);
+                let replacement = if choice == 0 {
+                    some!(input(screen, None, "Connection   ·   {from:outcome} -label> {to}", old.into(), old.len())?)
+                } else {
+                    String::new()
+                };
+                result.replace_range(
+                    span.start..span.start + source[span.start..span.end].trim_end().len(),
+                    &replacement,
+                );
             }
             'd' => {
                 if !point.standalone {

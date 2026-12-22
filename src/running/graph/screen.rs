@@ -15,7 +15,6 @@ pub struct Terminal {
 
 impl Terminal {
     pub fn open() -> io::Result<Self> {
-        terminal::enable_raw_mode()?;
         let screen = Self {
             paste: false,
             previous: Vec::new(),
@@ -24,6 +23,11 @@ impl Terminal {
             theme: Theme::current(),
             picker: None,
         };
+        screen.enter()?;
+        Ok(screen)
+    }
+    fn enter(&self) -> io::Result<()> {
+        terminal::enable_raw_mode()?;
         execute!(
             io::stdout(),
             terminal::EnterAlternateScreen,
@@ -31,7 +35,39 @@ impl Terminal {
             terminal::DisableLineWrap,
             event::EnableMouseCapture
         )?;
-        Ok(screen)
+        if !self.mouse {
+            execute!(io::stdout(), event::DisableMouseCapture)?;
+        }
+        if self.paste {
+            execute!(io::stdout(), event::EnableBracketedPaste)?;
+        }
+        Ok(())
+    }
+    pub fn run(&mut self, path: &std::path::Path) -> io::Result<String> {
+        use std::process::{Command, Stdio};
+        let exe = std::env::current_exe()?;
+        execute!(io::stdout(), event::DisableBracketedPaste)?;
+        restore();
+        // The runner owns raw mode, signals and approval prompts until it exits.
+        let run = Command::new(exe)
+            .arg("run")
+            .arg(path)
+            .arg("--tui")
+            .stdin(Stdio::inherit())
+            .stdout(Stdio::inherit())
+            .stderr(Stdio::piped())
+            .output();
+        self.previous.clear();
+        self.theme = Theme::current();
+        self.enter()?;
+        Ok(match run {
+            Ok(output) => {
+                let message = String::from_utf8_lossy(&output.stderr);
+                let fallback = if output.status.success() { "Run ended" } else { "Run interrupted" };
+                message.lines().find(|s| !s.is_empty()).unwrap_or(fallback).to_owned()
+            }
+            Err(e) => e.to_string(),
+        })
     }
     pub fn toggle_mouse(&mut self) -> io::Result<()> {
         self.mouse = !self.mouse;

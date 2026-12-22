@@ -143,6 +143,9 @@ or go straight to `braki edit diagrams/checkout.braki`. Space opens graph action
 | `g`, Enter | Create a group, then enter it to add children |
 | `r`, `v`, `d` | Rename, recolor or delete the selection |
 | `c` | Connect named blocks |
+| `w` | Change or remove an individual connection, including its outcome |
+| `f` | Edit a step's instructions |
+| Shift+R | Run the saved workflow with the same prompts as `braki run --tui` |
 | Shift+L | Save the layout direction in the diagram |
 | `e`, `:` | Edit source at the selected block or insert a statement |
 | Ctrl+G, Esc | Apply or cancel source changes |
@@ -151,6 +154,8 @@ or go straight to `braki edit diagrams/checkout.braki`. Space opens graph action
 
 Use Source to edit compound chains and unnamed endpoints. Direct edits preserve
 the surrounding source. The editor checks for changes on disk before saving.
+Running opens the live graph. Review the plan before approving it. Press `q`
+after completion to return to the builder.
 
 Run `braki edit --browser` to open a connected tab on [braki.dev](https://braki.dev/).
 Keep the terminal open while editing. Press Ctrl+C to disconnect.

@@ -174,24 +174,24 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                 grid
             };
             let navigating = view.as_ref().is_none_or(|v| !v.details && v.search.is_none());
-            if navigating {
-                grid.shade(0, h - 1, w, 1, PANEL);
-                grid.put(0, h - 1, w, &" ".repeat(w as usize), INK);
-                grid.put(
-                    1,
-                    h - 1,
-                    w - 2,
-                    "Space Actions   a Add   b Branch   Ctrl+S Save   q Close   x Expand   L Layout   e Source   t Theme",
-                    ACCENT,
-                );
-                if !message.is_empty() {
-                    grid.shade(0, h - 2, w, 1, FOCUS);
-                    grid.put(0, h - 2, w, &" ".repeat(w as usize), INK);
-                    grid.put(1, h - 2, w - 2, &clean(&message), INK);
-                }
+            let buttons = if navigating { menu::toolbar(&mut grid) } else { vec![] };
+            if navigating && !message.is_empty() {
+                grid.shade(0, h - 2, w, 1, FOCUS);
+                grid.put(0, h - 2, w, &" ".repeat(w as usize), INK);
+                grid.put(1, h - 2, w - 2, &clean(&message), INK);
             }
             screen.paint(&mut grid)?;
             let mut ev = next()?;
+            if navigating && screen.preview(&ev) {
+                continue;
+            }
+            if let Event::Mouse(m) = ev
+                && m.kind == MouseEventKind::Down(event::MouseButton::Left)
+                && m.row as i32 == h - 1
+                && let Some((_, key)) = buttons.iter().find(|(range, _)| range.contains(&i32::from(m.column)))
+            {
+                ev = Event::Key(*key);
+            }
             if navigating
                 && matches!(ev,Event::Key(k) if k.code==Char(' ') || k.code==Char('?') || k.code==Char('p') && k.modifiers.contains(KeyModifiers::CONTROL))
             {
@@ -219,6 +219,16 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                     let code = if k.code == Delete { Char('d') } else { k.code };
                     let mut change = None;
                     match code {
+                        Char('R') | Char('r') if ctrl || code == Char('R') => {
+                            message = if dirty {
+                                "Save with Ctrl+S before running".into()
+                            } else if project.load(name).ok().flatten() != before {
+                                "File changed on disk. Reopen before running.".into()
+                            } else {
+                                screen.run(&project.path(name))?
+                            };
+                            continue;
+                        }
                         Char('s') if ctrl => {
                             message = match &result {
                                 Err(e) => e.clone(),
@@ -282,7 +292,7 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                                 change = Some(format!("{source}{eol}{line}{eol}"));
                             }
                         }
-                        Char(key @ ('a' | 'b' | 'g' | 'r' | 'v' | 'c' | 'd' | 'L')) if !ctrl => {
+                        Char(key @ ('a' | 'b' | 'g' | 'r' | 'v' | 'c' | 'd' | 'L' | 'w' | 'f')) if !ctrl => {
                             let Ok(d) = &result else {
                                 message = "Fix the source with e before editing the canvas".into();
                                 continue;
