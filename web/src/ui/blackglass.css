@@ -27,13 +27,29 @@
   /* Compute once from the saved level so menus inside the header don't compound it. */
   --menu-power:calc(var(--glass-power) * 1.1);
   & :is(header,#sidebar,#menu,[popover]):hover {--glass-power:var(--menu-power)}
+  &[data-glass-tint] {
+    --accent:var(--glass-night);
+    --highlight:color-mix(in srgb,var(--accent),var(--ink) 32%);
+    --chosen:color-mix(in srgb,var(--accent) 20%,var(--bg));
+    &[data-theme=light] {--accent:var(--glass-day)}
+    &[data-theme=dark] {
+      --shine:var(--glass-rgb);
+      --lamp:radial-gradient(closest-side,
+        rgb(var(--shine) / calc(.25 * var(--glass-power))),
+        rgb(var(--shine) / calc(.165 * var(--glass-power))) 31%,
+        rgb(var(--shine) / calc(.05 * var(--glass-power))) 65%,transparent);
+      & #braki-spot stop {stop-color:rgb(var(--shine))}
+      & #braki-spot stop:first-child {stop-color:white}
+      & #braki-spot stop:nth-child(2) {stop-color:var(--highlight)}
+    }
+  }
   & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,[popover],#appearance .pair,#map,#crumbs,.frame) {
     border-radius:0;
   }
   & #sidebar .sectionHead h2 {font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
   & button.primary {
     background:var(--accent);color:var(--board);border-color:transparent;
-    box-shadow:0 0 16px #8953ff32;
+    box-shadow:0 0 16px color-mix(in srgb,var(--accent) 20%,transparent);
   }
   & button.primary:hover {background:var(--highlight)}
   & .switch .active, & #toolbox .active {

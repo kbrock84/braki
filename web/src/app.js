@@ -84,8 +84,8 @@ function setLight(value) {
   header.intensity = value
   board.setLight(value / 100)
 }
-const savedLight = Number(recall('glassIntensity') || 100)
-setLight(Number.isFinite(savedLight) ? Math.max(0, Math.min(150, savedLight)) : 100)
+const savedLight = Number(recall('glassIntensity') || header.intensity)
+setLight(Number.isFinite(savedLight) ? Math.max(0, Math.min(150, savedLight)) : header.intensity)
 function setGrid(value) {
   header.gridVisibility=value
   $('#board').style.setProperty('--grid-visibility',String(value/100))

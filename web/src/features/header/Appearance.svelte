@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '../../ui/Icon.svelte'
-  import { tick } from 'svelte'
+  import { onMount, tick } from 'svelte'
+  import { applyGlassColor, defaultLightIntensity, glassColors, readGlassColor, violet } from '../../canvas/glass-settings.ts'
   import ConnectionEffects from './ConnectionEffects.svelte'
   import { defaultGridVisibility, themes, themeName } from '../../canvas/art/themes.js'
   import type { HeaderAction, SetStyle, SetLevel } from './mountHeader.svelte.ts'
@@ -20,6 +21,16 @@
   let jumps = $state(true)
   let compact = $state(false)
   let effects = $state(false)
+  let color = $state(readGlassColor())
+  let preset = $derived(glassColors.find(item => item.accent === color))
+
+  onMount(() => applyGlassColor(color))
+
+  function selectColor(value: string) {
+    color = value
+    applyGlassColor(value)
+    try { localStorage.setItem('glassColor', value) } catch { /* Keep the session color. */ }
+  }
 
   async function showEffects(open: boolean) {
     effects = open
@@ -70,21 +81,37 @@
   <h2>Theme</h2>
   {#each Object.entries(themes) as [key, palette]}
     {@const [bg, fg] = palette[dark ? 2 : 1]}
+    {@const ink = key === 'blackglass' ? (dark ? 'var(--glass-night)' : 'var(--glass-day)') : fg}
     <button class="theme" aria-pressed={current === key}
       onpointerenter={e => { if (e.pointerType === 'mouse' && key !== current) onstyle(key, true) }}
       onpointerleave={restore}
       onclick={() => { current = key; onstyle(key) }}>
       <svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true">
         <rect x=".5" y=".5" width="25" height="17" rx="4" fill={bg} stroke="var(--edge)" />
-        <path d="M6 6h7v6h7" fill="none" stroke={fg} stroke-width="1.5" />
-        <g fill={fg}><circle cx="6" cy="6" r="2.5" /><circle cx="20" cy="12" r="2.5" /></g>
+        <path d="M6 6h7v6h7" fill="none" stroke={ink} stroke-width="1.5" />
+        <g fill={ink}><circle cx="6" cy="6" r="2.5" /><circle cx="20" cy="12" r="2.5" /></g>
       </svg>
       {palette[0]}
       {#if current === key}<Icon name="check" size={15} />{/if}
     </button>
   {/each}
   {#if current === 'blackglass'}
-    {@render level('glass-intensity', 'Light intensity', intensity, 150, 100, v => onlevel('glassIntensity', v))}
+    <div class="lighting" role="group" aria-label="Glass color">
+      <label for="glass-color">Glass color</label>
+      <output for="glass-color">{preset?.name ?? color.toUpperCase()}</output>
+      <button aria-label="Reset glass color" onclick={() => selectColor(violet)}>Reset</button>
+      <div class="colors">
+        {#each glassColors as item}
+          <button class="swatch" style:--swatch={dark ? item.accent : item.day} aria-label={item.name}
+            title={item.name} aria-pressed={color === item.accent} onclick={() => selectColor(item.accent)}>
+            {#if color === item.accent}<Icon name="check" size={14} />{/if}
+          </button>
+        {/each}
+        <input type="color" id="glass-color" title="Custom glass color" aria-label="Custom glass color"
+          value={color} oninput={e => selectColor(e.currentTarget.value)} />
+      </div>
+    </div>
+    {@render level('glass-intensity', 'Light intensity', intensity, 150, defaultLightIntensity, v => onlevel('glassIntensity', v))}
   {/if}
   {@render level('grid-visibility', 'Grid visibility', gridVisibility, 100, defaultGridVisibility, v => onlevel('gridVisibility', v))}
   <h2>Shapes</h2>
@@ -142,7 +169,10 @@
   .lighting output { font-variant-numeric: tabular-nums; color: var(--sub) }
   .lighting label { margin: 0; font-size: 12px }
   #appearance .lighting button { height: 24px; padding: 0 4px; font-size: 12px; color: var(--highlight) }
-  #appearance .lighting input { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent) }
+  #appearance .lighting input[type=range] { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent) }
+  .colors { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 4px 0 }
+  #appearance .colors .swatch { width: 22px; height: 22px; padding: 0; color: var(--board); border-radius: 4px }
+  #appearance #glass-color { width: 26px; height: 24px; margin: 0; padding: 1px; cursor: pointer }
   .pair + .toggle { margin-top: 6px }
   .toggle::after {
     content: '';

@@ -1,6 +1,7 @@
 import { mount } from 'svelte'
 import Header from './Header.svelte'
 import { defaultGridVisibility } from '../../canvas/art/themes.js'
+import { defaultLightIntensity } from '../../canvas/glass-settings.ts'
 
 type Action = 'sidebar' | 'file' | 'storage' | 'canvas' | 'code'
   | 'cards' | 'flow' | 'jumps' | 'studio' | 'light' | 'dark'
@@ -12,7 +13,7 @@ export type SetLevel = (key: 'glassIntensity' | 'gridVisibility', value: number)
 
 export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle: SetStyle, onlevel: SetLevel) {
   const state = $state({
-    intensity: 100,
+    intensity: defaultLightIntensity,
     gridVisibility: defaultGridVisibility,
     title: '',
     filename: '',
