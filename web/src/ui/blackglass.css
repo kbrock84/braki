@@ -30,6 +30,10 @@
     rgb(83 12 252 / calc(.05 * var(--glass-power))) 65%,transparent);
 }
 :root[data-style] {
+  /* Shared card presentation values also resolve in standalone SVGs. */
+  --cardFont:Segoe UI, Arial, sans-serif;
+  --glassSky:.6;--glassWindow:1;--glassRim:.83;
+  --glassDye:.055;--glassBody:.4;--glassEdge:.23;
   /* Compute once from the saved level so menus inside the header don't compound it. */
   --menu-power:calc(var(--glass-power) * 1.1);
   & :is(header,#sidebar,#menu,[popover]):hover {--glass-power:var(--menu-power)}

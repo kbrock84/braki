@@ -1,6 +1,6 @@
 import { mount } from 'svelte'
 import Header from './Header.svelte'
-import { defaultGridVisibility } from '../../canvas/art/themes.js'
+import { defaultGridVisibility, defaultTheme } from '../../canvas/art/themes.js'
 import { defaultLightIntensity } from '../../canvas/glass-settings.ts'
 
 type Action = 'sidebar' | 'file' | 'storage' | 'canvas' | 'code'
@@ -19,6 +19,7 @@ export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle
     filename: '',
     code: false,
     dark: false,
+    style: defaultTheme as string,
     running: false,
     saveError: '',
     pending: false,

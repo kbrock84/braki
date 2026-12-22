@@ -25,17 +25,24 @@ export const reflections = `
     <stop offset=".74" stop-color="#bac6ff" stop-opacity=".08"/>
     <stop offset=".93" stop-color="#ffffff" stop-opacity=".86"/>
     <stop offset="1" stop-color="#e6fcff" stop-opacity=".13"/>
-  </linearGradient>`
+  </linearGradient>
+  <pattern id="braki-scan" width="3" height="3" patternUnits="userSpaceOnUse">
+    <rect width="3" height="1" fill="var(--ink)" opacity=".12"/>
+  </pattern>
+  <radialGradient id="braki-tube" r=".68">
+    <stop offset=".45" stop-opacity="0"/>
+    <stop offset="1" stop-opacity=".5"/>
+  </radialGradient>`
 
 // The same surface follows any flowchart outline. Keep text and icons above it.
 export function glassSurface(path, ink, { note = false } = {}) {
   // Give notes the same single 6% tint as a group. Keep the shine on the rim.
   return `<g stroke-linejoin="round">
-    <path d="${path}" fill="none" stroke="${ink}" stroke-width="4" opacity=".23" filter="blur(4px)"/>
-    <path d="${path}" fill="${note ? ink : 'var(--card)'}" fill-opacity="${note ? '.06' : '.4'}" stroke="${ink}" stroke-width="1.8" stroke-opacity=".9"/>
-    ${note ? '' : `<path d="${path}" fill="${ink}" opacity=".055"/>`}
-    <path d="${path}" fill="${note ? 'none' : 'url(#braki-sky)'}" fill-opacity=".6" stroke="url(#braki-rim)" stroke-width="1.15" stroke-opacity=".83"/>
-    <path class="glassSurface" d="${path}" fill="url(#braki-window)" fill-opacity="${note ? '.18' : '1'}"/>
+    <path d="${path}" fill="none" stroke="${ink}" stroke-width="4" opacity="var(--glassEdge)" filter="blur(4px)"/>
+    <path d="${path}" fill="${note ? ink : 'var(--card)'}" fill-opacity="${note ? '.06' : 'var(--glassBody)'}" stroke="${ink}" stroke-width="1.8" stroke-opacity=".9"/>
+    ${note ? '' : `<path d="${path}" fill="${ink}" opacity="var(--glassDye)"/>`}
+    <path d="${path}" fill="${note ? 'none' : 'url(#braki-sky)'}" fill-opacity="var(--glassSky)" stroke="url(#braki-rim)" stroke-width="1.15" stroke-opacity="var(--glassRim)"/>
+    <path class="glassSurface" d="${path}" fill="url(#braki-window)" fill-opacity="${note ? '.18' : 'var(--glassWindow)'}"/>
   </g>`
 }
 
