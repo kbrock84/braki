@@ -27,7 +27,6 @@
   & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,[popover],#appearance .pair,#map,#crumbs,.frame) {
     border-radius:0;
   }
-  & .wordmark path:first-child {stroke-linejoin:miter;filter:drop-shadow(0 0 3px #936bff96)}
   & #sidebar .sectionHead h2 {font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
   & button.primary {
     background:var(--accent);color:var(--board);border-color:transparent;
@@ -57,7 +56,7 @@
     position:absolute;pointer-events:none;inset:-260px auto auto -260px;width:520px;height:520px;
     background:var(--lamp);
   }
-  & .glassLit:not(:where(.frame,.topleft,#trail,#empty)) {
+  & .glassLit:not(:where(.frame,.topleft,#trail,#empty,.wordmark)) {
     --rim-size:180px;--rim-strength:1;--rim-base:var(--border);
     background-image:radial-gradient(var(--rim-size) at var(--glass-at),rgb(var(--shine) / calc(.09 * var(--glass-power))),transparent) !important;
     border-image:radial-gradient(var(--rim-size) at var(--glass-at),

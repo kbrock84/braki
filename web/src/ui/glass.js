@@ -5,7 +5,7 @@ export function glassHighlights() {
     'header, #sidebar, #inspector, #code, [popover], #menu, #map, .topleft, #zoom, #toolbox, #trail, #empty, #problems, #toast'
   )
   const dialogs = document.getElementsByTagName('dialog')
-  const control = 'button:not(.swatch), input, select, textarea, .search, .switch, .bar, [role=option], a, kbd, #brand, #workspace, #explore, #crumbs'
+  const control = 'button:not(.swatch), input, select, textarea, .search, .switch, .bar, [role=option], a, kbd, #brand, .wordmark, #workspace, #explore, #crumbs'
   let lit = new Map()
 
   function paint(next) {
@@ -29,7 +29,9 @@ export function glassHighlights() {
         const r = el.getBoundingClientRect()
         const x = pointer.clientX - r.left, y = pointer.clientY - r.top
         if (!r.width || !r.height || x < -radius || x > r.width+radius || y < -radius || y > r.height+radius) return
-        const scale = scaled ? el.offsetWidth / r.width : 1
+        // SVG highlights use the wordmark's viewBox coordinates at every header size.
+        const width = el.viewBox?.baseVal.width ?? (scaled ? el.offsetWidth : r.width)
+        const scale = width / r.width
         next.set(el, x*scale+'px '+y*scale+'px')
         return true
       }
