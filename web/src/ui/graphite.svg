@@ -10,5 +10,11 @@
       <path d="M28 6l42 -2M75 4h18M12 12l7 -1" stroke-width=".7" opacity=".13"/>
     </g>
     <path d="M852 651Q882 652 926 678M893 661l33 13" stroke-width="11" opacity=".085" filter="url(#rub)"/>
+    <g transform="translate(49 586) rotate(-24)">
+      <path d="M5 7Q77 -7 210 3M27 15Q86 5 174 7M63 23Q110 14 140 15" stroke-width="13" opacity=".135" filter="url(#rub)"/>
+      <path d="M31 3Q88 -1 152 1M58 10Q95 5 125 7" stroke-width="4" opacity=".075" filter="url(#rub)"/>
+      <path d="M-9 7Q51 .5 102 1T228 4Q155 2 101 2.4T-9 7Z" fill="#302c28" stroke="none" opacity=".42"/>
+      <path d="M36 4.8L76 3.3M85 3l18 -.2M169 2.6l42 1" stroke-width=".6" opacity=".21"/>
+    </g>
   </g>
 </svg>
