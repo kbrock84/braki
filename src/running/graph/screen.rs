@@ -5,6 +5,7 @@ use event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use std::io::{self, Write};
 
 pub struct Terminal {
+    paste: bool,
     previous: Vec<String>,
     color: bool,
     pub mouse: bool,
@@ -16,6 +17,7 @@ impl Terminal {
     pub fn open() -> io::Result<Self> {
         terminal::enable_raw_mode()?;
         let screen = Self {
+            paste: false,
             previous: Vec::new(),
             color: std::env::var_os("NO_COLOR").is_none(),
             mouse: true,
@@ -38,6 +40,12 @@ impl Terminal {
         } else {
             execute!(io::stdout(), event::DisableMouseCapture)
         }
+    }
+    pub fn editing() -> io::Result<Self> {
+        let mut screen = Self::open()?;
+        execute!(io::stdout(), event::EnableBracketedPaste)?;
+        screen.paste = true;
+        Ok(screen)
     }
     pub fn cancel_preview(&mut self) {
         if let Some(mut picker) = self.picker.take() {
@@ -106,6 +114,9 @@ pub fn restore() {
 }
 impl Drop for Terminal {
     fn drop(&mut self) {
+        if self.paste {
+            let _ = execute!(io::stdout(), event::DisableBracketedPaste);
+        }
         restore()
     }
 }

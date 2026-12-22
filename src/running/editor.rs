@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 use super::server::{Received, is_same, receive};
 
 mod folders;
+pub(super) mod local;
 use folders::Discovery;
 
 const LIMIT: u64 = 512 * 1024;

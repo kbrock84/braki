@@ -1,5 +1,6 @@
 mod card;
 mod down;
+pub mod edit;
 mod expand;
 mod paint;
 mod scene;

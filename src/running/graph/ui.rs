@@ -138,7 +138,7 @@ impl Explorer {
         info
     }
     pub fn draw(&mut self, w: i32, h: i32, mode: &str, mouse: bool) -> Grid {
-        let compact = h < 19 && mode.contains("VIEW");
+        let compact = h < 19 && (mode.contains("VIEW") || mode.contains("EDIT"));
         let top = if compact { 1 } else { 2 };
         let footer = if compact { 2 } else { 4 };
         let height = (h - top - footer).max(1);

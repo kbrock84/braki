@@ -1,5 +1,14 @@
 use std::process::Command;
 
+#[test]
+fn editing_without_a_terminal_never_starts_a_browser_bridge() {
+    for args in [vec!["edit"], vec!["edit", "--no-open"], vec!["view", "--browser"]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_braki")).args(args).output().unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("--browser"));
+    }
+}
+
 fn snapshot(source: &str) -> String {
     use std::{io::Write, process::Stdio};
     let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))

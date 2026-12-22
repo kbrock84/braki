@@ -19,8 +19,10 @@ const USAGE: &str = "braki - diagrams from brackets
       --plain                  print the graph once (automatic when redirected)
   braki theme [name]           list terminal themes or select one
   braki theme new <name>       copy the current palette into an editable JSON file
-  braki edit                   open braki.dev for this folder, .braki/ and diagrams/
-  braki edit <folder>          connect just that folder (use . for this folder only)
+  braki edit                   build diagrams in the terminal
+  braki edit <file.braki>      open or create a diagram on disk
+  braki edit <folder>          choose a diagram in that folder
+      --browser                connect the folder to braki.dev instead
       --discover               include diagrams recursively under the chosen folder
   braki review <patch>         open a change graph from a patch, e.g. git diff | braki review -
   braki architecture [folder]  investigate the architecture with a read-only agent
@@ -42,7 +44,7 @@ Use - as the file to read from stdin, and -o - to write to stdout.
 When running:
       --live            show it on a page in your browser, and answer there
       --tui             watch and control the workflow in a native terminal graph
-      --no-open         print the address instead of opening it (also for edit, review and architecture)
+      --no-open         print the address instead of opening it (also for edit --browser, review and architecture)
       --plan            only show what would run
       --set name=value  answer an input or a question, instead of being asked
       --agent <name>    claude, gpt or grok, for steps that say prompt
@@ -86,6 +88,7 @@ struct Arguments {
     root: Option<PathBuf>,
     context: Option<PathBuf>,
     discover: bool,
+    browser: bool,
     allow_code: bool,
     safe: bool,
     plain: bool,
@@ -128,6 +131,7 @@ fn read_arguments() -> Result<Arguments, lexopt::Error> {
                 arguments.settings.from_editor = true;
             }
             Long("discover") => arguments.discover = true,
+            Long("browser") => arguments.browser = true,
             Long("no-open") => arguments.settings.open = false,
             Long("plan") => arguments.settings.show_only = true,
             Long("yes") => arguments.settings.yes = true,
@@ -169,6 +173,9 @@ fn run() -> Result<ExitCode, String> {
     }
     let words: Vec<&str> = arguments.words.iter().map(String::as_str).collect();
     let viewing = words.first() == Some(&"view");
+    if arguments.browser && words.first() != Some(&"edit") {
+        return Err("--browser is only for braki edit".into());
+    }
     if arguments.settings.tui {
         if words.first() != Some(&"run")
             || arguments.settings.json
@@ -223,7 +230,14 @@ fn run() -> Result<ExitCode, String> {
             return Ok(ExitCode::SUCCESS);
         }
         ["edit"] | ["edit", _] => {
-            return running::editor::serve(words.get(1).map(Path::new), arguments.settings.open, arguments.discover);
+            let target = words.get(1).map(Path::new);
+            if arguments.browser {
+                return running::editor::serve(target, arguments.settings.open, arguments.discover);
+            }
+            if !arguments.settings.open {
+                return Err("use braki edit --browser --no-open to print a private connection link".into());
+            }
+            return running::graph::edit::start(target, arguments.discover);
         }
         ["review"] => return Err("supply a patch file or pipe a diff with git diff | braki review -".into()),
         ["review", input] => return running::editor::review(input, arguments.settings.open),

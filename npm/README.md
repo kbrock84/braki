@@ -101,7 +101,10 @@ can read project files. Only run an agent on code you can share with its provide
 
 ## Edit visually
 
-Run `braki edit` in a dedicated workflow folder to open [braki.dev](https://braki.dev)
+Run `braki edit` to build diagrams in the terminal, or `braki edit flow.braki` to
+open a specific workflow. Press `e` for source, Ctrl+G to apply and Ctrl+S to save.
+
+Run `braki edit --browser` in a dedicated workflow folder to open [braki.dev](https://braki.dev)
 and edit local `.braki` files. Keep the private connection link secret.
 Stop the CLI with Ctrl+C to disconnect. The editor is hosted separately from
 the live run viewer bundled with the CLI.

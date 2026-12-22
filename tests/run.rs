@@ -442,7 +442,7 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
     let path = env::var_os("PATH").unwrap();
     let path = env::join_paths(std::iter::once(place.0.join("bin")).chain(env::split_paths(&path))).unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
-        .args(["edit", "--no-open"])
+        .args(["edit", "--browser", "--no-open"])
         .current_dir(place.work())
         .env("PATH", &path)
         .env_remove("BRAKI_EDITOR_ORIGIN")

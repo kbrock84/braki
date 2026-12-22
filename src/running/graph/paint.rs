@@ -13,6 +13,7 @@ struct Cell {
     mask: u8,
     continuation: bool,
 }
+#[derive(Clone)]
 pub struct Grid {
     pub w: i32,
     pub h: i32,
