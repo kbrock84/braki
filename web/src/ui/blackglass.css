@@ -2,7 +2,11 @@
   --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#b4bbcc;
   --ink:#141528;--sub:#494e65;--border:#c5cbdb;--edge:#959eb5;--line:#828ba3;
   --accent:#5d36d8;--highlight:#4225af;--chosen:#dad6f5;--wire:#5d599a;--soft:#dfe3ee;
-  --lamp:radial-gradient(closest-side,#ffffffcc,#ffffffa3 28%,#ffffff3d 63%,transparent);
+  --shine:255 255 255;
+  --lamp:radial-gradient(closest-side,
+    rgb(255 255 255 / calc(.8 * var(--glass-power))),
+    rgb(255 255 255 / calc(.64 * var(--glass-power))) 28%,
+    rgb(255 255 255 / calc(.24 * var(--glass-power))) 63%,transparent);
 }
 :root[data-style=blackglass][data-theme=dark] {
   --bg:#09090e;--card:#0b0c14;--board:#020205;--dot:#1b1b2b;
@@ -11,7 +15,11 @@
   --label:#0e0d1a;--labelLine:#565078;--yes:#07251e;--yesLine:#1d9f86;--yesInk:#7affd7;
   --no:#290b21;--noLine:#c53975;--noInk:#ff9bc1;--paper:#302515;
   --lift:0 8px 22px #0008;
-  --lamp:radial-gradient(closest-side,#912cff40,#701dff2a 31%,#530cfc0d 65%,transparent);
+  --shine:167 103 255;
+  --lamp:radial-gradient(closest-side,
+    rgb(145 44 255 / calc(.25 * var(--glass-power))),
+    rgb(112 29 255 / calc(.165 * var(--glass-power))) 31%,
+    rgb(83 12 252 / calc(.05 * var(--glass-power))) 65%,transparent);
 }
 :root[data-style=blackglass] {
   & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,#appearance,#appearance .pair,#map,#crumbs,.frame) {
@@ -50,10 +58,28 @@
     position:absolute;pointer-events:none;inset:-260px auto auto -260px;width:520px;height:520px;
     background:var(--lamp);
   }
-  & .glassGlint {fill-opacity:.42;stroke-width:2.8;pointer-events:none}
+  & .glassLit:not(.frame) {
+    background-image:radial-gradient(180px at var(--glass-at),rgb(var(--shine) / calc(.13 * var(--glass-power))),transparent) !important;
+    border-image:radial-gradient(160px at var(--glass-at),rgb(var(--shine) / calc(.67 * var(--glass-power))),var(--edge)) 1;
+  }
+  /* A narrow wash along the rim keeps even a large group's interior clear. */
+  & .frame.glassLit::before,
+  & .frame.glassLit::after {
+    content:'';position:absolute;inset:-1px;pointer-events:none;
+    border:2px solid transparent;
+    border-image:radial-gradient(180px at var(--glass-at),rgb(var(--shine) / calc(.85 * var(--glass-power))),transparent) 1;
+  }
+  & .frame.glassLit::before {
+    inset:-5px;border-width:10px;opacity:.22;
+    clip-path:circle(180px at var(--glass-at));filter:blur(5px);
+  }
+  & .glassGlint {
+    pointer-events:none;opacity:var(--glass-power);
+    fill-opacity:.42;stroke-width:2.8;
+  }
   & .glassBloom {
     pointer-events:none;stroke:var(--tone);fill:var(--tone);
-    stroke-width:9;fill-opacity:.16;filter:blur(8px);
+    stroke-width:max(9px,calc(9px * var(--glass-power)));fill-opacity:.16;filter:blur(8px);
   }
   &[data-theme=light] {
     & #braki-spot stop {stop-color:white}

@@ -579,6 +579,7 @@ export function canvas(actions) {
     reveal(board.querySelector('.card.selected')?.dataset.id)
   }).observe(board)
   return {
+    setLight: light.setPower,
     draw,fit,keepView,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
     get graph(){return graph},get points(){return points},get autoFit(){return autoFit},

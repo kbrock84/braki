@@ -1,4 +1,5 @@
 import { W, H } from '../../diagram/model.js'
+import { glassHighlights } from '../../ui/glass.js'
 
 // One set of studio lights for the entire drawing, including standalone SVG.
 export const reflections = `
@@ -49,7 +50,8 @@ const spot = `<radialGradient id="braki-spot" gradientUnits="userSpaceOnUse" cx=
 
 export function glassLight(board, cards, screen, inside) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  let targets = [], pointer, frame
+  const highlights = glassHighlights()
+  let targets = [], frames = [], pointer, frame, power = 1
   const pool = document.createElement('div')
   pool.className = 'glassLight'
   function hide(target) {
@@ -62,6 +64,7 @@ export function glassLight(board, cards, screen, inside) {
     frame = null
     const p = screen(pointer)
     const at = inside(p)
+    highlights.project(pointer, at, frames)
     pool.style.transform = `translate(${p.x}px,${p.y}px)`
     // Work in diagram coordinates. Pan and zoom never require a DOM read per node.
     for (const target of targets) {
@@ -95,7 +98,7 @@ export function glassLight(board, cards, screen, inside) {
       target.gradient.setAttribute('gradientTransform',
         `translate(${W/2+dx*sx*.76} ${H/2+dy*sy*.76}) scale(${sx} ${sy}) rotate(20) scale(103 158)`)
       const intensity = Math.max(0,1-Math.hypot(gapX,gapY)/190)**2
-      target.bloom.style.opacity = intensity
+      target.bloom.style.opacity = intensity * power
       if (!target.active) {
         target.bloom.style.display = ''
         target.paint.style.display = ''
@@ -111,29 +114,42 @@ export function glassLight(board, cards, screen, inside) {
     cancelAnimationFrame(frame)
     pointer = frame = null
     pool.remove()
+    highlights.clear()
     targets.forEach(hide)
   }
   function move(event) {
-    if (reduced.matches || event.pointerType === 'touch' || event.buttons) return clear()
+    if (!power || reduced.matches || event.pointerType === 'touch') return clear()
+    if (event.buttons && event.target.id !== 'glass-intensity') return clear()
     if (!pointer) board.insertBefore(pool, board.querySelector('#world'))
     pointer = event
     refresh()
   }
   reduced.addEventListener('change', clear)
-  board.addEventListener('pointerleave', clear)
-  board.addEventListener('pointerdown', clear)
+  window.addEventListener('blur', clear)
+  document.addEventListener('pointerleave', clear)
+  document.addEventListener('pointercancel', clear)
   return {
     refresh,
+    setPower(value) {
+      power = value
+      document.documentElement.style.setProperty('--glass-power', String(value))
+      if (!power) clear()
+      else refresh()
+    },
     mount(points) {
       clear()
       targets = []
-      board.removeEventListener('pointermove', move)
+      frames = []
+      document.removeEventListener('pointermove', move, true)
+      document.removeEventListener('pointerdown', move, true)
       if (!points) return
+      frames = [...board.querySelectorAll('.frame')].map(el => ({el, box: points[el.dataset.id]}))
       cards.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" aria-hidden="true"><defs>${reflections}${spot}</defs></svg>`)
       targets = [...cards.querySelectorAll('.glassSurface')].map((surface, i) => ({
         surface, box: points[surface.closest('.card').dataset.id], id: 'braki-light-' + i
       }))
-      if (targets.length) board.addEventListener('pointermove', move)
+      document.addEventListener('pointermove', move, true)
+      document.addEventListener('pointerdown', move, true)
     }
   }
 }

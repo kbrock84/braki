@@ -8,8 +8,9 @@ export type HeaderAction = (action: Action, anchor: HTMLButtonElement) => void
 
 export type SetStyle = (key: string, preview?: boolean) => void
 
-export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle: SetStyle) {
+export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle: SetStyle, onlight: (value: number) => void) {
   const state = $state({
+    intensity: 100,
     title: '',
     filename: '',
     code: false,
@@ -21,7 +22,7 @@ export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle
     disk: false,
     inMemory: false,
   })
-  mount(Header, { target, props: { state, onaction, onstyle } })
+  mount(Header, { target, props: { state, onaction, onstyle, onlight } })
   return state
 }
 

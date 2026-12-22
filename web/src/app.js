@@ -40,7 +40,10 @@ const layoutControl = mountLayout($('#layout'), choice => {
   if (!file || !model.valid) return
   editStudio(data => setLayoutOptions(data, scope, choice), true)
 })
-const header = mountHeader($('header'), runAction, style)
+const header = mountHeader($('header'), runAction, style, value => {
+  remember('glassIntensity', value)
+  setLight(value)
+})
 const dialog=$('#modal'), sidebar=$('#sidebar'), inspector=$('#inspector')
 const { state: codeState, pane: codePane } = mountCode($('#code'), {
   onaction: runAction,
@@ -73,6 +76,12 @@ const sourceMap=f=>Object.fromEntries((f.disk?disk:browser.files).map(d=>[d.name
 const inspect=text=>compile(file.name,text,{...sourceMap(file),[file.name]:text},isDark())
 function remember(key,value) {try {localStorage.setItem(key,value)} catch {}}
 function recall(key) {try {return localStorage.getItem(key)} catch {}}
+function setLight(value) {
+  header.intensity = value
+  board.setLight(value / 100)
+}
+const savedLight = Number(recall('glassIntensity') || 100)
+setLight(Number.isFinite(savedLight) ? Math.max(0, Math.min(150, savedLight)) : 100)
 function theme(dark,save=true) {
   document.documentElement.dataset.theme=dark?'dark':'light'
   header.dark = dark
@@ -105,7 +114,7 @@ function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
   navigation.blocks.style = value
-  if(model?.valid) board.draw(model,scope,file.source)
+  if (model) drawCanvas()
 }
 function status() {
   if (!file) return
@@ -194,6 +203,9 @@ function toggleCode(value, range) {
   if (small()) sidebar.hidden=true
   if (value) codePane.focus(range)
 }
+function drawCanvas(reset=false) {
+  board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
+}
 function render(reset=false) {
   codeState.source = file.source
   model=inspect(file.source)
@@ -210,7 +222,7 @@ function render(reset=false) {
     if (n.kind==='group') crumbs.unshift(icon('right',15)+`<button data-open="${n.id}">${esc(n.text)}</button>`)
   }
   $('#crumbs').innerHTML=scope?button('root','flow',fileTitle(file))+crumbs.join(''):''
-  board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
+  drawCanvas(reset)
   context()
   const architecture=!!board.graph.data.architecture
   codeState.canNameBlocks = !!(architecture&&model.valid&&!model.hasSteps&&model.nodeNames&&

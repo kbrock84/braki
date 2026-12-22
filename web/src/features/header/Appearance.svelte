@@ -3,8 +3,10 @@
   import { themes, themeName } from '../../canvas/art/themes.js'
   import type { HeaderAction, SetStyle } from './mountHeader.svelte.ts'
 
-  let { dark, onaction, onstyle }: {
+  let { dark, intensity, onlight, onaction, onstyle }: {
     dark: boolean
+    intensity: number
+    onlight: (value: number) => void
     onaction: HeaderAction
     onstyle: SetStyle
   } = $props()
@@ -55,6 +57,15 @@
       {#if current === key}<Icon name="check" size={15} />{/if}
     </button>
   {/each}
+  {#if current === 'blackglass'}
+    <div class="lighting">
+      <label for="glass-intensity">Light intensity</label>
+      <output for="glass-intensity">{intensity ? intensity + '%' : 'Off'}</output>
+      <button aria-label="Reset light intensity" onclick={() => onlight(100)}>Reset</button>
+      <input id="glass-intensity" type="range" min="0" max="150" step="5" value={intensity}
+        aria-valuetext={intensity ? intensity + '%' : 'Off'} oninput={e => onlight(e.currentTarget.valueAsNumber)} />
+    </div>
+  {/if}
   <h2>Shapes</h2>
   <div class="pair" role="group" aria-label="Shapes">
     <button aria-pressed={!flow} onclick={e => { flow = false; onaction('cards', e.currentTarget) }}>
@@ -101,6 +112,10 @@
   .theme[aria-pressed=true] { background: var(--chosen); color: var(--highlight) }
   #appearance .theme svg { width: 26px; height: 18px }
   .theme :global(svg + svg) { margin-left: auto }
+  .lighting { display: grid; grid-template-columns: 1fr auto auto; gap: 0 8px; align-items: center; margin: 8px 8px 0; font-size: 12px }
+  .lighting output { font-variant-numeric: tabular-nums; color: var(--sub) }
+  #appearance .lighting button { height: 24px; padding: 0 4px; font-size: 12px; color: var(--highlight) }
+  #glass-intensity { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent) }
   .pair + .toggle { margin-top: 6px }
   .toggle::after {
     content: '';
