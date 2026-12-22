@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { examples, imageUrl, limit } from './site/format.mjs';
+import { handle } from './handler.mjs';
 
-const origin = 'http://127.0.0.1:8789';
+const origin = new URL(process.env.BRAKI_PREVIEW_ORIGIN || 'http://127.0.0.1:8789').origin;
+// CI exercises the same handler with the real module, without a server or an open port.
+const wasm = process.argv.includes('--in-process')
+  ? await WebAssembly.compile(await readFile(new URL('../target/preview/wasm32-unknown-unknown/release/braki.wasm', import.meta.url)))
+  : null;
+const request = wasm ? (url, init) => handle(new Request(url, init), {}, wasm) : fetch;
 const endpoint = origin + '/render.svg?d=';
-const render = (source, dark) => fetch(imageUrl(origin, source, dark));
+const render = (source, dark) => request(imageUrl(origin, source, dark));
 
 async function svg(response) {
   const data = await response.text();
@@ -16,12 +23,12 @@ async function svg(response) {
 }
 
 test('each example in the agent guide and playground renders', async () => {
-  const guide = await (await fetch(origin + '/llms.txt')).text();
+  const guide = await (await request(origin + '/llms.txt')).text();
   const samples = [...guide.matchAll(/^!\[.+?\]\((.+)\)$/gm)];
   assert.equal(samples.length, 2);
   for (const [, link] of samples) {
     assert.equal(new URL(link).origin, origin);
-    await svg(await fetch(link));
+    await svg(await request(link));
   }
   for (const sample of Object.values(examples)) await svg(await render(sample));
 });
@@ -33,7 +40,7 @@ test('URL encoding preserves labels and the image respects dark mode', async () 
     .map(match => match[1]).join(' ').replaceAll(/&#38;|&amp;/g, '&');
   assert.equal(label, 'C++ & #1 (100%) Café 東京 Inbox');
   assert.notEqual(light, await svg(await render(source, true)));
-  const head = await fetch(imageUrl(origin, source), {method:'HEAD'});
+  const head = await request(imageUrl(origin, source), {method:'HEAD'});
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
 });
@@ -49,9 +56,9 @@ test('renders inert images and returns plain-text diagnostics', async () => {
 
 test('rejects ambiguous URLs and enforces the serialized byte budget', async () => {
   for (const query of ['', '%ZZ', '[A]&d=[B]', '[A]&dark=foo', '[A]&other=value'])
-    assert.equal((await fetch(endpoint + query)).status, 400);
+    assert.equal((await request(endpoint + query)).status, 400);
   const full = endpoint + '[' + 'a'.repeat(limit - endpoint.length - 2) + ']';
-  assert.equal((await fetch(full)).status, 200);
-  assert.equal((await fetch(full + '+')).status, 414);
-  assert.equal((await fetch(full, {method:'POST'})).status, 405);
+  assert.equal((await request(full)).status, 200);
+  assert.equal((await request(full + '+')).status, 414);
+  assert.equal((await request(full, {method:'POST'})).status, 405);
 });

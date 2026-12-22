@@ -5,11 +5,13 @@ markdown = run("GitHub tests", "node --test tools/markdown.test.mjs tools/ci.tes
 previews = run("Check diagrams", "node tools/markdown.mjs --check README.md docs/github.md")
 os       = run("Platform", "node -p process.platform")
 wasm     = run("Install WebAssembly target", "rustup target add wasm32-unknown-unknown")
+image    = run("Build image renderer", "cargo rustc --lib --features url-preview --target-dir target/preview --locked --release --target wasm32-unknown-unknown --crate-type cdylib -- -C link-arg=--max-memory=67108864")
+urls     = run("Test image URLs", "node preview/test.mjs --in-process")
 install  = run("Editor dependencies", "npm --prefix web ci")
 editor   = run("Build and test editor", "npm --prefix web test")
 bench    = run("Benchmarks", "cargo bench --locked")
 
 {tests} > {os}
 {markdown} > {previews} > {os}
-{os:linux} > {wasm} > {install} > {editor} > {bench}
+{os:linux} > {wasm} > {image} > {urls} > {install} > {editor} > {bench}
 {os} > {bench}

@@ -19,6 +19,8 @@ const commands = {
 }
 if (process.platform === 'linux') {
   commands.wasm = 'rustup target add wasm32-unknown-unknown'
+  commands.image = 'cargo rustc --lib --features url-preview --target-dir target/preview --locked --release --target wasm32-unknown-unknown --crate-type cdylib -- -C link-arg=--max-memory=67108864'
+  commands.urls = 'node preview/test.mjs --in-process'
   commands.install = 'npm --prefix web ci'
   commands.editor = 'npm --prefix web test'
 }

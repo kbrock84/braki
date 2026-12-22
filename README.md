@@ -199,7 +199,7 @@ Without anyone there to answer, such as in CI, pass `--yes` for the plan and `--
 
 ### Braki on GitHub
 
-GitHub Actions runs this diagram on Linux, Windows and macOS. The Rust and GitHub integration tests start together. Linux also builds and tests the editor before benchmarking.
+GitHub Actions runs this diagram on Linux, Windows and macOS. The Rust and GitHub integration tests start together. Linux also builds and tests the image renderer and editor before benchmarking.
 
 [![Rust tests and Markdown checks join before platform-specific checks and benchmarks](.github/ci.braki.svg)](.github/ci.braki)
 

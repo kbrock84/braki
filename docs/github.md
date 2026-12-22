@@ -85,7 +85,7 @@ For agents that can generate a complete image URL, the [local renderer](../previ
 
 ## Run this repository's checks
 
-[GitHub Actions](../.github/workflows/release.yml) supplies the OS matrix, Node and example dependencies. It checks licenses on Linux and builds Braki. Then [the launcher](../.github/ci.mjs) runs [the same diagram you see in the README](../.github/ci.braki). The graph orders tests and benchmarks and adds the editor checks on Linux. Packaging and publishing remain separate Actions jobs.
+[GitHub Actions](../.github/workflows/release.yml) supplies the OS matrix, Node and example dependencies. It checks licenses on Linux and builds Braki. Then [the launcher](../.github/ci.mjs) runs [the same diagram you see in the README](../.github/ci.braki). The graph orders tests and benchmarks and tests the image renderer and editor on Linux. Packaging and publishing remain separate Actions jobs.
 
 To reproduce the graph locally, use a trusted checkout with Rust and Node 22.12+ installed. Run from the repository root.
 
