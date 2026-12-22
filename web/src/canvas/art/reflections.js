@@ -28,10 +28,10 @@ export const reflections = `
   </linearGradient>`
 
 // The same surface follows any flowchart outline. Keep text and icons above it.
-export function glassSurface(path, ink) {
+export function glassSurface(path, ink, { base = 'var(--card)', opacity = .70 } = {}) {
   return `<g stroke-linejoin="round">
     <path d="${path}" fill="none" stroke="${ink}" stroke-width="4" opacity=".23" filter="blur(4px)"/>
-    <path d="${path}" fill="var(--card)" fill-opacity=".91" stroke="${ink}" stroke-width="1.8" stroke-opacity=".9"/>
+    <path d="${path}" fill="${base}" fill-opacity="${opacity}" stroke="${ink}" stroke-width="1.8" stroke-opacity=".9"/>
     <path d="${path}" fill="${ink}" opacity=".055"/>
     <path d="${path}" fill="url(#braki-sky)" stroke="url(#braki-rim)" stroke-width="1.15" stroke-opacity=".83"/>
     <path class="glassSurface" d="${path}" fill="url(#braki-window)"/>

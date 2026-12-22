@@ -153,6 +153,24 @@ test('all themes export cards and flowcharts in both modes with custom colors in
   }
 })
 
+test('glass notes export their translucent surface, writing and custom tint in both modes', () => {
+  const m = parse('diagram[Ideas]\nnote[Design & review](#df728e)\n')
+  const graph = view(m,null)
+  try {
+    for (const [theme,paper,opacity] of [['dark','#050e11','.06'],['light','#fff','.22']]) {
+      globalThis.document={documentElement:{dataset:{style:'blackglass',geometry:'flow',theme}}}
+      const css={getPropertyValue:key=>({ '--paper':paper, '--noteOpacity':opacity }[key] || '#223344')}
+      const svg=artworkFile(graph,layout(graph,m.direction),m.direction,css)
+      assert.ok(svg.includes(`fill="${paper}" fill-opacity="${opacity}"`))
+      assert.match(svg,/Design &amp; review/)
+      assert.match(svg,/#df728e/)
+      assert.doesNotMatch(svg,/var\(|undefined|NaN/)
+    }
+  } finally {
+    delete globalThis.document
+  }
+})
+
 test('docking the inspector moves a zoomed block only on clipped axes', () => {
   // A 226px card and its 10px port were visible before a 288px dock opened.
   assert.deepEqual(revealOffset(700,160,1,1048,734),{x:0,y:0})

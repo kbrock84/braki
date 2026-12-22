@@ -12,6 +12,7 @@ import { accentOf, taskColor } from './art/color.js'
 import { anchor, hex, scene, studio } from '../diagram/studio.js'
 import { glass } from './art/glass.js'
 import { reflections } from './art/reflections.js'
+import { glassNote } from './art/glass-note.js'
 
 const trim = (s,n) => [...s].length>n ? [...s].slice(0,n-1).join('') + '…' : s
 
@@ -96,6 +97,7 @@ export function block(node,graph) {
     `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="${mono?'Consolas, monospace':'Segoe UI, Arial, sans-serif'}">${esc(value)}</text>`
   if (node.kind === 'text') return text(12,46,18,600,accent||'var(--ink)',trim(name,21))
   const note = node.kind === 'note'
+  if (note && themeName()==='blackglass') return glassNote(name,accent,box)
   let body = `<rect x="3" y="3" width="${W-4}" height="${H-4}" rx="11" fill="var(--shadow)"/>
     <rect x="1" y="1" width="${W-4}" height="${H-4}" rx="11" stroke="var(--line)" stroke-width="1.7" fill="${note?'var(--paper)':'var(--card)'}"/>`
   if (note) {

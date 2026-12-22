@@ -1,5 +1,6 @@
 :root[data-style=blackglass][data-theme=light] {
   --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#c7cbd8;
+  --paper:#fff;--noteOpacity:.22;--noteEdge:#789eaa;--noteInk:#182d43;
   --ink:#141528;--sub:#494e65;--border:#c5cbdb;--edge:#959eb5;--line:#828ba3;
   --accent:#5d36d8;--highlight:#4225af;--chosen:#dad6f5;--wire:#5d599a;--soft:#dfe3ee;
   --shine:255 255 255;
@@ -13,7 +14,8 @@
   --ink:#f7f7ff;--sub:#b2b2c9;--faint:#85859e;--border:#1b1a23;--edge:#2a2837;--line:#666485;
   --accent:#ad91ff;--highlight:#ccbaff;--chosen:#291e48;--wire:#b2a8f3;--soft:#171620;
   --label:#0e0d1a;--labelLine:#565078;--yes:#07251e;--yesLine:#1d9f86;--yesInk:#7affd7;
-  --no:#290b21;--noLine:#c53975;--noInk:#ff9bc1;--paper:#302515;
+  --no:#290b21;--noLine:#c53975;--noInk:#ff9bc1;
+  --paper:#050e11;--noteOpacity:.06;--noteEdge:#82b5b7;--noteInk:#edf8f5;
   --lift:0 8px 22px #0008;
   --shine:167 103 255;
   --lamp:radial-gradient(closest-side,
@@ -88,6 +90,9 @@
     pointer-events:none;stroke:var(--tone);fill:var(--tone);
     stroke-width:max(9px,calc(9px * var(--glass-power)));fill-opacity:.16;filter:blur(8px);
   }
+  /* Let the rim catch the light without washing out the handwriting. */
+  & .glassNote .glassGlint {fill-opacity:.18}
+  & .glassNote .glassBloom {fill-opacity:.04;stroke-width:5}
   &[data-theme=light] {
     & #braki-spot stop {stop-color:white}
     & .glassGlint {fill-opacity:1;stroke-opacity:.25}
