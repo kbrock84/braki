@@ -142,6 +142,10 @@
     onclick={e => { compact = !compact; onaction('studio', e.currentTarget) }}>
     <Icon name="grid" size={16} />Studio mode
   </button>
+  <h2>About</h2>
+  <a href="https://github.com/kbrock84/braki" target="_blank" rel="noopener noreferrer">
+    <Icon name="code" size={16} />Braki on GitHub<Icon name="open" size={15} />
+  </a>
   {/if}
 </div>
 
@@ -162,6 +166,13 @@
     box-shadow: 0 8px 26px #0002, var(--lift);
   }
   h2 { margin: 12px 8px 5px; color: var(--sub); font-size: 12px; font-weight: 600 }
+  a {
+    display: flex; align-items: center; gap: 8px; padding: 0 9px; min-height: 31px;
+    color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 500;
+  }
+  a :global(svg:last-child) { margin-left: auto; color: var(--sub) }
+  a:hover { background: var(--soft); color: var(--highlight) }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
   #appearance button { height: 31px; width: 100%; gap: 8px; padding: 0 9px; font-size: 13px; border-radius: 6px }
   #appearance button:focus-visible { outline-offset: -2px }
   .pair { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 8px; background: var(--soft) }
