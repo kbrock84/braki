@@ -2,7 +2,7 @@ import { esc } from '../../ui/ui.js'
 import { artwork, subtitle, visual } from '../../diagram/model.js'
 import { colorOf, taskColor } from './color.js'
 import { sprite } from './art.js'
-import { fitLabel, studioMode } from './themes.js'
+import { fitLabel, studioMode, themeName } from './themes.js'
 import { glassSurface } from './reflections.js'
 
 const truncate = (s,max) => esc([...s].length>max?[...s].slice(0,max-1).join('')+'…':s)
@@ -14,6 +14,10 @@ export function layers(body,content,box){
     <g transform="translate(${(box.w-w)/2} ${(box.h-h)/2})">${content}</g>`
 }
 export function cardFrame(ink) {
+  if (themeName()==='plotter') {
+    const outline='M7 1H219Q225 1 225 7V75Q225 81 219 81H7Q1 81 1 75V7Q1 1 7 1Z'
+    return glassSurface(outline,ink)+`<path d="M7 1H8V81H7Q1 81 1 75V7Q1 1 7 1Z" fill="${ink}"/>`
+  }
   return glassSurface('M1 1H225V81H1Z',ink)
 }
 export function card(n,art,box) {

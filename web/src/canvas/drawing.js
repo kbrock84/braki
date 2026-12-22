@@ -7,7 +7,7 @@ import { impactCount, impactDistance } from '../features/review/codebase.js'
 import { sprite } from './art/art.js'
 import { artwork, W, H } from '../diagram/model.js'
 import { esc } from '../ui/ui.js'
-import { defaultGridVisibility, fitLabel, studioMode } from './art/themes.js'
+import { defaultGridVisibility, fitLabel, studioMode, themeName } from './art/themes.js'
 import { layers, flowCard, insets, card, cardFrame, shaped, shape, isShape } from './art/cards.js'
 import { accentOf, taskColor, noteInk } from './art/color.js'
 import { anchor, hex, scene, studio } from '../diagram/studio.js'
@@ -319,9 +319,11 @@ export function artworkFile(graph,points,direction,css) {
   }).join('')
   const visibility=parseFloat(css.getPropertyValue('--grid-visibility'))
   const gridOpacity=(Number.isFinite(visibility)?visibility:defaultGridVisibility/100)*(graph.data?.map ? .68 : 1)
+  const ruling=themeName()==='plotter' ? `<path d="M0 10H20M10 0V20" stroke="var(--dot)" stroke-opacity="${gridOpacity*.21}"/>` : ''
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${box.w+128}" height="${box.h+100}" viewBox="${view}">
     <defs>${reflections}
       <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+        ${ruling}
         <circle cx="10" cy="10" r=".85" fill="var(--dot)" fill-opacity="${gridOpacity}"/>
       </pattern>
     </defs>

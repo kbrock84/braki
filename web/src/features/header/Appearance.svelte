@@ -24,6 +24,7 @@
   const defaults = Object.fromEntries(Object.entries(themes).map(([key, palette]) => [key, palette[2][1]]))
   let colors = $state(Object.fromEntries(Object.entries(defaults).map(([key, ink]) => [key, readGlassColor(key, ink)])))
   let color = $derived(colors[current])
+  let tintLabel = $derived(current === 'plotter' ? 'Ink color' : 'Glass color')
 
   onMount(() => {
     current = themeName()
@@ -105,10 +106,10 @@
       {#if current === key}<Icon name="check" size={15} />{/if}
     </button>
   {/each}
-  <div class="lighting" role="group" aria-label="Glass color">
-    <label for="glass-color">Glass color</label>
+  <div class="lighting" role="group" aria-label={tintLabel}>
+    <label for="glass-color">{tintLabel}</label>
     <output for="glass-color">{glassPalette(color).name}</output>
-    <button aria-label="Reset glass color" onclick={() => selectColor(defaults[current])}>Reset</button>
+    <button aria-label={'Reset ' + tintLabel.toLowerCase()} onclick={() => selectColor(defaults[current])}>Reset</button>
     <div class="colors">
       {#each glassColors as item}
         <button class="swatch" style:--swatch={dark ? item.accent : item.day} aria-label={item.name}
@@ -116,7 +117,7 @@
           {#if color === item.accent}<Icon name="check" size={14} />{/if}
         </button>
       {/each}
-      <input type="color" id="glass-color" title="Custom glass color" aria-label="Custom glass color"
+      <input type="color" id="glass-color" title={'Custom ' + tintLabel.toLowerCase()} aria-label={'Custom ' + tintLabel.toLowerCase()}
         value={color} oninput={e => selectColor(e.currentTarget.value)} />
     </div>
   </div>

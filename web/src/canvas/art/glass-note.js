@@ -84,6 +84,7 @@ export function glassNote(accent, box) {
   const {w,h} = box
   const edge = accent || 'var(--noteEdge)'
   if (themeName()==='crt') return crtNote(edge,w,h)
+  if (themeName()==='plotter') return paperNote(edge,w,h)
   const marker = accent || 'var(--highlight)'
   return `<g class="glassNote" style="--tone:${edge}">
     ${glassSurface(`M2 2H${w-2}V${h-5}H2Z`, edge, {note:true})}
@@ -99,6 +100,18 @@ export function glassNote(accent, box) {
       <path d="M170 73H195" stroke="${marker}" stroke-width="4" stroke-linecap="round"/>
       <path d="M176 71V75M190 71V75" stroke="var(--paper)" stroke-width="1.5"/>
     </g>
+  </g>`
+}
+
+function paperNote(edge,w,h) {
+  const sheet=`M2 2H${w-2}V${h-17}L${w-17} ${h-2}H2Z`
+  const fold=`M${w-17} ${h-2}v-15h15Z`
+  return `<g class="glassNote paperNote" style="--tone:${edge}">
+    <path d="${sheet}" fill="var(--paper)"/>
+    ${glassSurface(sheet,edge,{note:true})}
+    <path d="${fold}" fill="var(--paper)" stroke="${edge}" stroke-linejoin="round"/>
+    <path d="${fold}" fill="${edge}" fill-opacity=".26"/>
+    <path d="M${w/2-22} -2l44 -2v10l-44 2Z" fill="${edge}" opacity=".34"/>
   </g>`
 }
 
