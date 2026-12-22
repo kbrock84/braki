@@ -2,9 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { add, byId, compiler, expression, layout, position, positions, revealOffset, samples, view } from '../src/diagram/model.js'
-import { colorOf, colorPanel, isColor, restyle } from '../src/canvas/art/color.js'
-import { isDark, isShape, shape, shapes, themes } from '../src/canvas/art/themes.js'
+import { colorOf, colorPanel, isColor, restyle, noteInk } from '../src/canvas/art/color.js'
+import { isDark, themes } from '../src/canvas/art/themes.js'
+import { isShape, shape, shapes } from '../src/canvas/art/cards.js'
 import { artworkFile, size } from '../src/canvas/drawing.js'
+import { isNoteSize, sizeLook, noteFont, setNoteFont } from '../src/diagram/notes.js'
+import { annotate, studio, removeHints } from '../src/diagram/studio.js'
+import { renameLabel } from '../src/features/inspector/inline-label.js'
 import { draft, save } from '../src/storage/storage.js'
 
 const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
@@ -139,12 +143,85 @@ test('all themes export cards and flowcharts in both modes with custom colors in
         const css={getPropertyValue:key=>key==='--board'?background:'#223344'}
         const svg = artworkFile(graph,layout(graph,m.direction),m.direction,css)
         assert.match(svg,/^<svg /)
+        assert.match(svg,/class="glassSurface"/)
         assert.ok(svg.includes(`fill="${theme==='dark'?dark[0]:light[0]}"`))
         assert.match(svg,/&lt;script&gt;&amp;/)
         assert.match(svg,/#123abc/)
+        // A standalone file cannot resolve the editor's shared lighting definitions.
+        for (const [,id] of svg.matchAll(/url\(#([\w-]+)\)/g)) assert.ok(svg.includes(`id="${id}"`),id)
         assert.doesNotMatch(svg,/<script>|undefined|NaN|var\(/)
         assert.equal(svg.includes('M113 1 224 41 113 81 2 41Z'),geometry==='flow')
       }
+    }
+  } finally {
+    delete globalThis.document
+  }
+})
+
+test('resizing a note saves native dimensions and keeps its tint and connections', () => {
+  for (const prefix of ['', 'idea = ']) {
+    const source = 'diagram[Sketch]\n'+prefix+'note[Ideas](#df728e) ~ [Next]\n'
+    const note = text => parse(text).nodes.find(n=>n.kind==='note')
+    const box = {w:320,h:160}
+    const resized = restyle(source,note(source),sizeLook(box),isNoteSize)
+    assert.deepEqual(size(note(resized)),box)
+    assert.equal(restyle(resized,note(resized),sizeLook(size(note(source))),isNoteSize),source)
+  }
+})
+
+test('inline editing replaces just the label in an agent step or note', () => {
+  for(const text of ['diagram[Plan]\na = prompt("Title", "Keep this instruction")\n',
+    'diagram[Plan]\na = note[Title | Detail](blue 320x120) ~ [Other]\n']){
+    const name='New "title" [draft]'
+    const next=renameLabel(text,byId(parse(text),'a'),name)
+    const node=byId(parse(next),'a')
+    assert.equal(node.source.label,name)
+    assert.equal(renameLabel(next,node,'Title'),text.replace('[Title |','["Title" |'))
+  }
+})
+
+test('note formatting travels with the source and stays on the right note after deletion', () => {
+  const source='diagram[Sketch]\nnote[First]\nnote[Second]\n// @position #2 30 100\n'
+  const style={family:'Segoe UI',size:23,color:'#33ccff',bold:true,align:'right'}
+  const text=annotate(source,d=>setNoteFont(d,'#2',style))
+  const model=parse(text)
+  const next=removeHints(text.replace('note[First]\n',''),model,new Set(),['#1'])
+  assert.deepEqual(studio(next).noteFonts,{'#1':style})
+  assert.match(next,/@position #1 30 100/)
+  assert.ok(!annotate(next,d=>setNoteFont(d,'#1',{})).includes('@studio'))
+  assert.deepEqual(noteFont({family:'x" onload="bad',color:'url(bad)',size:-10}),{})
+})
+
+test('switching modes recalculates automatic note ink while preserving explicit ink', () => {
+  const node=parse('diagram[Ideas]\nnote[Plan](#df728e)\n').nodes[0]
+  const dataset={style:'blackglass',theme:'dark'}
+  try {
+    globalThis.document={documentElement:{dataset}}
+    const dark=noteInk(node)
+    assert.equal(noteInk(node,'#a05030'),'#a05030')
+    dataset.theme='light'
+    assert.notEqual(noteInk(node),dark)
+    assert.equal(noteInk(node,'#a05030'),'#a05030')
+    dataset.theme='dark'
+    assert.equal(noteInk(node),dark)
+  } finally {
+    delete globalThis.document
+  }
+})
+
+test('glass notes export their translucent surface, writing and custom tint in both modes', () => {
+  const m = parse('diagram[Ideas]\nnote[Design & review](#df728e)\n')
+  const graph = view(m,null)
+  try {
+    for (const [theme,paper] of [['dark','#050e11'],['light','#fff']]) {
+      globalThis.document={documentElement:{dataset:{style:'blackglass',geometry:'flow',theme}}}
+      const css={getPropertyValue:key=>key==='--paper'?paper:'#223344'}
+      const svg=artworkFile(graph,layout(graph,m.direction),m.direction,css)
+      assert.ok(svg.includes('fill="#df728e" fill-opacity=".06"'))
+      assert.doesNotMatch(svg,/fill="url\(#braki-sky\)"/)
+      assert.match(svg,/Design &amp; review/)
+      assert.match(svg,/#df728e/)
+      assert.doesNotMatch(svg,/var\(|undefined|NaN/)
     }
   } finally {
     delete globalThis.document

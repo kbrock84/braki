@@ -20,7 +20,7 @@ export interface SidebarActions {
 
 export function mountSidebar(target: HTMLElement, actions: SidebarActions) {
   const state = $state({
-    blocks: { kinds: [], architecture: false, style: '' } as Catalog,
+    blocks: { kinds: [], architecture: false } as Catalog,
     local: [] as DiagramItem[],
     disk: [] as DiagramItem[],
     scope: null as string | null,

@@ -1,4 +1,4 @@
-import { layoutOptions, layoutView } from './layout.js'
+import { layoutOptions, layoutView, setLayoutOptions } from './layout.js'
 import { arrange } from '../canvas/arrange.js'
 import { view, position, positions, W, H } from './model.js'
 import { anchor, sides, portSpace, preferSides } from '../canvas/routing.js'
@@ -24,6 +24,7 @@ export function studio(text) {
     delete data.architecture
   if(!record(data.layoutOptions))delete data.layoutOptions
   if(!record(data.layouts))delete data.layouts
+  if(!record(data.noteFonts))delete data.noteFonts
   if(record(data.nested)){
     for(const [key,value] of Object.entries(data.nested))data.nested[key]=strings(value)
   }else delete data.nested
@@ -48,6 +49,7 @@ export function annotate(text,edit) {
   }
   if(!data.stories.length)delete data.stories
   if(!Object.keys(data.wires).length)delete data.wires
+  if(data.noteFonts&&!Object.keys(data.noteFonts).length)delete data.noteFonts
   if(data.bends){
     for(const [key,view] of Object.entries(data.bends))if(!Object.keys(view).length)delete data.bends[key]
     if(!Object.keys(data.bends).length)delete data.bends
@@ -69,12 +71,24 @@ export function edgeKeys(model) {
   })
 }
 export function removeHints(text,model,deleted,ids=[]) {
+  // Anonymous blocks are numbered in source order. Keep later notes' hints
+  // with their original text when a preceding block disappears.
+  const removed=ids.filter(id=>id.startsWith('#')).map(id=>Number(id.slice(1)))
+  const shift=id=>{
+    if(!id.startsWith('#'))return id
+    const index=Number(id.slice(1))
+    return '#'+(index-removed.filter(i=>i<index).length)
+  }
+  const survivors=entries=>Object.fromEntries(Object.entries(entries)
+    .filter(([id])=>!ids.includes(id)).map(([id,value])=>[shift(id),value]))
+  if(removed.length)text=text.replace(/^\/\/ @position (#\d+) /gm,(_,id)=>'// @position '+shift(id)+' ')
   if(!line.test(text))return text
   const before=edgeKeys(model),after=edgeKeys({edges:model.edges.filter((_,i)=>!deleted.has(i))})
   const keys=new Map()
   let j=0
   before.forEach((k,i)=>{if(!deleted.has(i))keys.set(k,after[j++])})
   return annotate(text,data=>{
+    if(data.noteFonts)data.noteFonts=survivors(data.noteFonts)
     for(const field of ['paths','notes','reviewed','diff'])if(data[field]&&typeof data[field]==='object'){
       for(const id of ids)delete data[field][id]
     }
@@ -93,7 +107,7 @@ export function removeHints(text,model,deleted,ids=[]) {
     }
     for(const [key,layout] of Object.entries(data.layouts||{})){
       if(!record(layout))continue
-      for(const id of ids)delete layout[id]
+      data.layouts[key]=survivors(layout)
       let state
       try{state=JSON.parse(key)}catch{continue}
       if(Array.isArray(state)&&state.some(id=>ids.includes(id)))delete data.layouts[key]
@@ -221,8 +235,8 @@ export function extent(points) {
 
 // Saved positions describe the user's collapsed layout. Reflow only when a
 // growing frame runs into a sibling, without rewriting the saved coordinates.
-function makeRoom(boxes,frames){
-  const ids=Object.keys(boxes)
+function makeRoom(boxes,frames,fixed){
+  const ids=Object.keys(boxes).filter(id=>!fixed.has(id))
   const overlaps=(a,b)=>a.x<b.x+b.w+16&&b.x<a.x+a.w+16&&a.y<b.y+b.h+16&&b.y<a.y+a.h+16
   if(!frames.some(id=>ids.some(other=>id!==other&&overlaps(boxes[id],boxes[other]))))return
   const base=Object.fromEntries(ids.map(id=>[id,{...boxes[id]}]))
@@ -268,6 +282,44 @@ export function setExpansion(data,ids,expanded,graph){
   }
 }
 
+// Sweep across the flow. Nudge automatic placements past obstacles without
+// pulling a note into a rank or disturbing the user's other manual positions.
+function avoidNotes(boxes,moving,hints,direction) {
+  const [axis,span,cross,width]=['Right','Left'].includes(direction)?['y','h','x','w']:['x','w','y','h']
+  const obstacles=Object.keys(boxes).filter(id=>Object.hasOwn(hints,id)).map(id=>boxes[id])
+  const automatic=moving.filter(n=>!Object.hasOwn(hints,n.id)).map(n=>boxes[n.id])
+  obstacles.sort((a,b)=>a[axis]-b[axis])
+  automatic.sort((a,b)=>a[axis]-b[axis])
+  for(const p of automatic){
+    for(const other of obstacles){
+      if(p[cross]+p[width]+20<=other[cross]||p[cross]>=other[cross]+other[width]+20)continue
+      if(p[axis]+p[span]+20>other[axis]&&p[axis]<other[axis]+other[span]+20)
+        p[axis]=other[axis]+other[span]+36
+    }
+    const before=obstacles.findIndex(b=>b[axis]>p[axis])
+    obstacles.splice(before<0?obstacles.length:before,0,p)
+  }
+}
+
+function loosePositions(graph) {
+  return Object.fromEntries(Object.entries(graph.local).filter(([id])=>graph.loose.has(id)))
+}
+
+// Changing the algorithm also changes the layout key. Carry only loose notes
+// into the target view, preserving that view's other saved placements.
+export function switchLayout(text,nodes,graph,choice) {
+  const {layoutKey}=layoutView(graph.scope,graph.frames.map(n=>n.id),choice)
+  const notes=loosePositions(graph)
+  const next=annotate(text,data=>{
+    setLayoutOptions(data,graph.scope,choice)
+    if(layoutKey&&Object.keys(notes).length){
+      data.layouts??={}
+      data.layouts[layoutKey]={...data.layouts[layoutKey],...notes}
+    }
+  })
+  return !layoutKey&&Object.keys(notes).length?position(next,nodes,notes):next
+}
+
 // Keep the base layout in @position for older clients. An expanded view has
 // its own positions, keyed by scope and the set of visible frames (order-free).
 // An empty override asks for automatic layout even if the base has hints.
@@ -284,16 +336,17 @@ export function saveLayout(text,nodes,graph,points){
       }
     })
   }
+  const keep=points||loosePositions(graph)
   if(!graph.layoutKey){
-    const clear=()=>Object.fromEntries(Object.keys(graph.local).map(id=>[id,null]))
-    return position(text,nodes,points||clear())
+    const clear=points?{}:Object.fromEntries(Object.keys(graph.local).map(id=>[id,null]))
+    return position(text,nodes,{...clear,...keep})
   }
   return annotate(text,data=>{
     data.layouts??={}
     const previous=data.layouts[graph.layoutKey]
     const layout=Object.assign(Object.create(null),record(previous)?previous:{})
     for(const id of Object.keys(graph.local))delete layout[id]
-    for(const [id,p] of Object.entries(points||{}))layout[id]={x:Math.round(p.x),y:Math.round(p.y)}
+    for(const [id,p] of Object.entries(keep))layout[id]={x:Math.round(p.x),y:Math.round(p.y)}
     data.layouts[graph.layoutKey]=layout
   })
 }
@@ -326,6 +379,8 @@ export function scene(model,scope,text,options={}) {
   const local=Object.create(null),points=Object.create(null),parents=new Map(),frames=[],nodes=[]
   const keys=edgeKeys(model)
   const byId=new Map(model.nodes.map(n=>[n.id,n]))
+  const loose=new Set(model.nodes.filter(n=>n.kind==='note').map(n=>n.id))
+  for(const edge of model.edges){loose.delete(edge.from);loose.delete(edge.to)}
   const children=new Map()
   for(const node of model.nodes)if(node.group)children.set(node.group,(children.get(node.group)||0)+1)
   let room
@@ -371,12 +426,14 @@ export function scene(model,scope,text,options={}) {
     // systems does not multiply the width of the overview by their depth.
     const compact=group!==scope&&!!data.architecture
     const direction=compact&&['Left','Right'].includes(flow)?'Down':flow
-    const initial=arrange(graph,sizes,direction,{
+    const fixed=new Set(graph.nodes.filter(n=>loose.has(n.id)&&Object.hasOwn(hints,n.id)).map(n=>n.id))
+    const moving=fixed.size?graph.nodes.filter(n=>!fixed.has(n.id)):graph.nodes
+    const initial=arrange({nodes:moving,edges:graph.edges},sizes,direction,{
       isMap:!!data.map,architecture:!!data.architecture,compact,expanded:opened.size>0,
       method:group===scope?layout.method:'auto'
     })
     // Within an expanded frame, reserve empty space left by an intentional drag.
-    if(group!==scope&&graph.nodes.length){
+    if(group!==scope&&moving.length){
       const x=Math.min(...Object.values(initial).map(p=>p.x))
       const y=Math.min(...Object.values(initial).map(p=>p.y))
       // Leave a routing lane below the frame header. Put it in the
@@ -390,7 +447,8 @@ export function scene(model,scope,text,options={}) {
       parents.set(id,group)
       boxes[id]={x:Math.round(at.x),y:Math.round(at.y),...sizes[id]}
     }
-    if(!custom&&opened.size&&grown.length&&graph.nodes.some(n=>Object.hasOwn(hints,n.id)))makeRoom(boxes,grown)
+    if(!custom&&opened.size&&grown.length&&graph.nodes.some(n=>Object.hasOwn(hints,n.id)))makeRoom(boxes,grown,fixed)
+    if(fixed.size)avoidNotes(boxes,moving,hints,direction)
     for(const [id,p] of Object.entries(boxes))local[id]={x:p.x,y:p.y}
     if(group!==scope){
       const b=extent(boxes)
@@ -454,7 +512,7 @@ export function scene(model,scope,text,options={}) {
     edges.push(info)
   })
   const toggles=new Set([...frames,...nodes].filter(canExpand).map(n=>n.id))
-  const result={nodes,edges,workflow,frames,points,local,parents,byId,scope,data,inset,expandable,toggles,layoutKey,portKey,layout,direction:flow}
+  const result={nodes,edges,workflow,frames,points,local,parents,byId,scope,data,inset,expandable,toggles,layoutKey,portKey,layout,direction:flow,loose}
   Object.assign(result,preferSides(result))
   // A second placement pass uses visible port counts. Reuse the projected
   // edges and views and leave the saved coordinates untouched.

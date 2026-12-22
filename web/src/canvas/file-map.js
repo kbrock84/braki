@@ -1,6 +1,6 @@
 import { esc } from '../ui/ui.js'
 import { accentOf } from './art/color.js'
-import { themeName, shaped, layers } from './art/themes.js'
+import { shaped, layers } from './art/cards.js'
 import { extent } from '../diagram/studio.js'
 import { impactLabel, impactDistance } from '../features/review/codebase.js'
 
@@ -14,14 +14,11 @@ function tone(graph,id){
   return ink[statusOf(graph,id)]||'var(--sub)'
 }
 
-// File metadata belongs inside the card. Keep the same geometry for all
-// palettes so changing themes never shifts the reviewer's spatial reference.
 export function fileCard(n,g){
   const {id}=n,info=g.impact?.affected.get(id)
   const {incoming,outgoing}=g.degrees?.get(id)||{incoming:0,outgoing:0}
   const status=info?.status,active=g.pivot===id
   const accent=accentOf(n)||tone(g,id)
-  const mono=themeName()==='terminal'
   const name=n.text,ext=name.includes('.')?name.split('.').pop().toUpperCase():''
   const note=typeof g.data.notes?.[id]==='string'?g.data.notes[id]:''
   const checked=g.data.reviewed?.[id]===true
@@ -33,10 +30,10 @@ export function fileCard(n,g){
     (incoming+' in · '+outgoing+' out')
   const title=trim(name,note||checked?19:22)
   return layers(`<title>${esc(g.data.paths[id])}${note?' — '+esc(note):''}</title>
-    <rect x="1" y="1" width="220" height="54" rx="${mono?3:8}" fill="var(--card)" stroke="${border}" stroke-width="${active?2:1}"/>`,`
+    <rect x="1" y="1" width="220" height="54" rx="8" fill="var(--card)" stroke="${border}" stroke-width="${active?2:1}"/>`,`
     <rect x="11" y="15" width="28" height="26" rx="5" fill="${accent}" fill-opacity=".1"/>
     <text x="25" y="32" text-anchor="middle" font-family="Consolas,monospace" font-size="11" font-weight="600" fill="${accent}">${esc(trim(ext,4)||'·')}</text>
-    <text x="49" y="23" font-family="${mono?'Consolas,monospace':'Segoe UI,sans-serif'}" font-size="13" font-weight="600" fill="var(--ink)">${esc(title)}</text>
+    <text x="49" y="23" font-family="Segoe UI,sans-serif" font-size="13" font-weight="600" fill="var(--ink)">${esc(title)}</text>
     <text x="49" y="40" font-family="Consolas,monospace" font-size="11" fill="${status?accent:'var(--sub)'}" xml:space="preserve">${esc(meta)}</text>
     ${note?`<path transform="translate(193 13)" d="M1 1H14V10H8L4 14V10H1Z" fill="none" stroke="var(--sub)" stroke-width="1.3" stroke-linejoin="round"/>`:''}
     ${checked?'<path d="M194 37l4 4 8-9" fill="none" stroke="var(--yesInk)" stroke-width="2"/>':''}`,g.points[id])
