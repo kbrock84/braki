@@ -27,22 +27,35 @@ export function glassHighlights(refresh) {
   new MutationObserver(observeSidebar).observe(sidebar, {childList:true, subtree:true})
   observeSidebar()
 
-  function paint(next) {
+  // Reuse the last measured bounds between frames. The pointer can move
+  // a highlight without reading layout or scanning the rest of the menu.
+  function place(el, bounds, pointer) {
+    const {left, top, scale} = bounds
+    const x = (pointer.clientX-left)*scale, y = (pointer.clientY-top)*scale
+    if (bounds.x === x && bounds.y === y) return
+    bounds.x = x
+    bounds.y = y
+    el.style.setProperty('--glass-at', x+'px '+y+'px')
+  }
+  function paint(next, pointer) {
     for (const el of lit.keys()) {
       if (next.has(el)) continue
       el.classList.remove('glassLit')
       el.style.removeProperty('--glass-at')
     }
-    for (const [el, position] of next) {
-      if (lit.get(el) === position) continue
+    for (const [el, bounds] of next) {
       if (!lit.has(el)) el.classList.add('glassLit')
-      el.style.setProperty('--glass-at', position)
+      if (bounds.frame) el.style.setProperty('--glass-at', bounds.frame)
+      else place(el, bounds, pointer)
     }
     lit = next
   }
 
   return {
     clear: () => paint(new Map()),
+    track(pointer) {
+      for (const [el, bounds] of lit) if (!bounds.frame) place(el, bounds, pointer)
+    },
     project(pointer, at, frames) {
       const next = new Map()
       function light(el, radius, scaled = false) {
@@ -52,7 +65,11 @@ export function glassHighlights(refresh) {
         // SVG highlights use the wordmark's viewBox coordinates at every header size.
         const width = el.viewBox?.baseVal.width ?? (scaled ? el.offsetWidth : r.width)
         const scale = width / r.width
-        next.set(el, x*scale+'px '+y*scale+'px')
+        const bounds = lit.get(el) ?? {}
+        bounds.left = r.left
+        bounds.top = r.top
+        bounds.scale = scale
+        next.set(el, bounds)
         return true
       }
       // Light adjacent edges before the pointer enters a button. Only inspect
@@ -74,9 +91,9 @@ export function glassHighlights(refresh) {
       for (const {el, box} of frames) {
         const x = at.x - box.x, y = at.y - box.y
         const edge = Math.min(x, y, box.w-x, box.h-y)
-        if (Math.abs(edge) < 180) next.set(el, x+'px '+y+'px')
+        if (Math.abs(edge) < 180) next.set(el, {frame:x+'px '+y+'px'})
       }
-      paint(next)
+      paint(next, pointer)
     }
   }
 }

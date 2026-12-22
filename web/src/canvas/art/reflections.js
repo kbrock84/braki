@@ -133,10 +133,11 @@ export function glassLight(board, cards, screen, inside) {
     place(position.x, position.y)
   }
   // Some browsers hold pointermove until the next frame. Use earlier samples
-  // only for the composited halo, without measuring layout or walking the scene.
+  // for the halo and active menu highlights, without reading layout.
   function track(event) {
-    if (!position || event.buttons || event.pointerId !== pointer.pointerId) return
-    place(position.x + event.clientX - pointer.clientX, position.y + event.clientY - pointer.clientY)
+    if (!pointer || event.buttons || event.pointerId !== pointer.pointerId) return
+    if (position) place(position.x + event.clientX - pointer.clientX, position.y + event.clientY - pointer.clientY)
+    else highlights.track(event)
   }
   function move(event) {
     if (!power || reduced.matches || event.pointerType === 'touch') return clear()
@@ -150,10 +151,11 @@ export function glassLight(board, cards, screen, inside) {
       align()
     } else {
       leaveCanvas()
+      highlights.track(event)
     }
     queueProjection()
   }
-  if ('onpointerrawupdate' in window) board.addEventListener('pointerrawupdate', track, {passive:true})
+  if ('onpointerrawupdate' in window) document.addEventListener('pointerrawupdate', track, {passive:true})
   reduced.addEventListener('change', () => {
     if (reduced.matches) clear()
   })
