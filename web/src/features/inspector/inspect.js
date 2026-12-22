@@ -6,6 +6,7 @@ import { byId, connection, expression, label, named, quoted, replace, steps, tit
 import { sprite } from '../../canvas/art/art.js'
 import { bindColor, colorPanel, isColor, resolvedColor } from '../../canvas/art/color.js'
 import { shapes, isShape } from '../../canvas/art/themes.js'
+import { isNoteSize, minNote, maxSide, noteSize, sizeLook } from '../../diagram/notes.js'
 
 const panel=$('#inspector')
 const field=(caption,name,value,extra='')=>`<label>${caption}<input name="${name}" value="${esc(value)}" ${extra}></label>`
@@ -21,7 +22,9 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded) {
   const insert=chips.map(a=>`<button type="button" data-result="${a.id}">\${${a.id}}</button>`).join('')
   const agent=['prompt','claude','gpt','grok'].includes(kind) && s.step
   const canEdit=s.looks.join(' ').includes('can edit')
-  const styled=visual(w=>isColor(w)||isShape(w))
+  const note=kind==='note'
+  const dimensions=note&&noteSize(n)
+  const styled=visual(w=>isColor(w)||isShape(w)||(note&&isNoteSize(w)))
   const looks=s.looks.filter((w,i)=>!styled(w,i,s.looks)).join(' ').replace(/\bcan edit\b/,'').trim()
   panel.hidden=false
   panel.innerHTML=`<div class="heading">${sprite(n.file?'group':kind)}<h2>${esc(title(n.file?'group':kind))}</h2>${close}</div>
@@ -33,6 +36,10 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded) {
       `<option value="${value}" ${s.looks.findLast(visual(isShape))===value?'selected':''}>${name}</option>`).join('')}</select></label>
     <form>
       ${kind==='note' || kind==='text' ? `<label>Text<textarea name="label" rows="4">${esc(s.label)}</textarea></label>` : field('Label','label',s.label,'required')}
+      ${note?`<div class="duo">
+        ${field('Width','width',dimensions.w,`type="number" required min="${minNote.w}" max="${maxSide}"`)}
+        ${field('Height','height',dimensions.h,`type="number" required min="${minNote.h}" max="${maxSide}"`)}
+      </div>`:''}
       ${system?`<label>Architecture role<select name="role">${Object.entries(roles).map(([type,[label]])=>
         `<option value="${type}" ${type===info.type?'selected':''}>${label}</option>`).join('')}</select></label>
         <label>Responsibility<textarea name="responsibility" maxlength="1000" rows="3">${esc(info.description)}</textarea></label>`:
@@ -82,13 +89,23 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded) {
       })
     }
     const options=data.looks.trim().split(/[\s,]+/).filter(Boolean)
+    const nextKind=system?roles[data.role][1]:data.kind||kind
+    if(note&&nextKind==='note'&&!options.some(visual(isNoteSize))){
+      const size=sizeLook({w:+data.width,h:+data.height})
+      if(size)options.push(size)
+    }
     if (!options.some(visual(isColor))) options.push(...s.looks.filter(visual(isColor)))
     if (!options.some(visual(isShape))) options.push(...s.looks.filter(visual(isShape)))
     if (data.write) options.push('can','edit')
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'
-    const nextKind=system?roles[data.role][1]:data.kind||kind
     const text=expression(nextKind,name,data.work,options,s.step,data.details?.trim()?data.details.split('\n'):[])
     apply(source=>replace(source,s.range,text))
+  }
+  // A resize commits immediately, without replacing pending text in this form.
+  if(note)return (next,box)=>{
+    Object.assign(s,next.source)
+    form.elements.width.value=box.w
+    form.elements.height.value=box.h
   }
 }
 export function inspectEdge(edge,model,commit,key,look={},automatic,portKey) {

@@ -5,6 +5,7 @@ import { add, byId, compiler, expression, layout, position, positions, revealOff
 import { colorOf, colorPanel, isColor, restyle } from '../src/canvas/art/color.js'
 import { isDark, isShape, shape, shapes, themes } from '../src/canvas/art/themes.js'
 import { artworkFile, size } from '../src/canvas/drawing.js'
+import { isNoteSize, sizeLook } from '../src/diagram/notes.js'
 import { draft, save } from '../src/storage/storage.js'
 
 const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
@@ -150,6 +151,17 @@ test('all themes export cards and flowcharts in both modes with custom colors in
     }
   } finally {
     delete globalThis.document
+  }
+})
+
+test('resizing a note saves native dimensions and keeps its tint and connections', () => {
+  for (const prefix of ['', 'idea = ']) {
+    const source = 'diagram[Sketch]\n'+prefix+'note[Ideas](#df728e) ~ [Next]\n'
+    const note = text => parse(text).nodes.find(n=>n.kind==='note')
+    const box = {w:320,h:160}
+    const resized = restyle(source,note(source),sizeLook(box),isNoteSize)
+    assert.deepEqual(size(note(resized)),box)
+    assert.equal(restyle(resized,note(resized),sizeLook(size(note(source))),isNoteSize),source)
   }
 })
 

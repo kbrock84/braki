@@ -92,11 +92,11 @@ export function glassLight(board, cards, screen, inside) {
         target.gradient = gradient
         target.paint = paint
       }
-      // The apparent light lies between the viewer and the pointer. Convert
-      // from world units to the unscaled 226 × 82 face, including Studio cards.
-      const sx = W/box.w, sy = H/box.h
+      // Notes draw at their actual dimensions. Cards scale a 226 × 82 face.
+      const w = target.note ? box.w : W, h = target.note ? box.h : H
+      const sx = w/box.w, sy = h/box.h
       target.gradient.setAttribute('gradientTransform',
-        `translate(${W/2+dx*sx*.76} ${H/2+dy*sy*.76}) scale(${sx} ${sy}) rotate(20) scale(103 158)`)
+        `translate(${w/2+dx*sx*.76} ${h/2+dy*sy*.76}) scale(${sx} ${sy}) rotate(20) scale(103 158)`)
       const intensity = Math.max(0,1-Math.hypot(gapX,gapY)/190)**2
       target.bloom.style.opacity = intensity * power
       if (!target.active) {
@@ -149,7 +149,7 @@ export function glassLight(board, cards, screen, inside) {
       frames = [...board.querySelectorAll('.frame')].map(el => ({el, box: points[el.dataset.id]}))
       cards.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" aria-hidden="true"><defs>${reflections}${spot}</defs></svg>`)
       targets = [...cards.querySelectorAll('.glassSurface')].map((surface, i) => ({
-        surface, box: points[surface.closest('.card').dataset.id], id: 'braki-light-' + i
+        surface, note: !!surface.closest('.glassNote'), box: points[surface.closest('.card').dataset.id], id: 'braki-light-' + i
       }))
       document.addEventListener('pointermove', move, true)
       document.addEventListener('pointerdown', move, true)

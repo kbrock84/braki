@@ -182,6 +182,15 @@
 #handles rect {fill:var(--card);stroke:var(--accent);stroke-width:2;pointer-events:all}
 #handles rect:hover {fill:var(--accent)}
 #board.bending #handles rect {display:none}
+.card .resizeNote {
+  display:none;position:absolute;right:-6px;bottom:-6px;z-index:1;
+  width:18px;height:18px;padding:0;cursor:nwse-resize;touch-action:none;
+  background:var(--bg);border:1px solid var(--accent);border-radius:4px;
+}
+.resizeNote::after {
+  content:'';width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;
+}
+#board[data-tool=select] .card:is(:hover,:focus-within,.selected) .resizeNote {display:inline-flex}
 .wire:is(:hover,.selected) {opacity:1}
 /* Leave intentionally muted trace and review edges at their existing opacity. */
 #wires.following .wire[opacity="1"]:not(.incident,.selected) {opacity:var(--wire-dim)}

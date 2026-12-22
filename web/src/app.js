@@ -4,6 +4,7 @@ import { add, append, byId, compiler, connection, ident, label, named, position,
 import factory from './diagram/software-factory.braki?raw'
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
+import { isNoteSize, sizeLook } from './diagram/notes.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
 import { mountLayout } from './features/layout/mountLayout.svelte.ts'
 import { mountPalette } from './features/palette/mountPalette.svelte.ts'
@@ -66,7 +67,7 @@ const board=canvas({select,embedded:name=>{
     const files=sourceMap(file)
     return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
   },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,moveLine,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
-  refresh:()=>render(),position:points=>moveLayout(points)})
+  refresh:()=>render(),position:points=>moveLayout(points),resize:resizeNote})
 const files=()=>[...browser.files,...disk]
 const workspace=()=>file.disk ? disk : browser.files
 const basename = name => name.slice(directory(name).length)
@@ -254,7 +255,9 @@ function goIssue(i) {
 }
 
 const deferInspector=inspectorDelay(inspector,window)
+let updateNoteFields
 function deselect() {
+  updateNoteFields=undefined
   selected=edge=null
   board.handles(null)
   inspector.hidden=true
@@ -304,6 +307,21 @@ function commit(edit) {
   deselect()
   return true
 }
+function resizeNote(id,box) {
+  const node=byId(model,id)
+  if(file.pending){render();return warnPending()}
+  const next=restyle(file.source,node,sizeLook(box),isNoteSize)
+  if(next===file.source)return render()
+  const check=inspect(next)
+  if(!check.valid){render();return toast(check.issues.find(d=>d.error).message)}
+  const keepSelection=selected?.id===id
+  board.keepView([id],()=>change(next,{keepSelection}))
+  if(keepSelection){
+    selected=byId(model,id)
+    updateNoteFields?.(selected,box)
+    $$('.card').find(el=>el.dataset.id===id)?.classList.add('selected')
+  }
+}
 function select(id,{focus=false,pointer=false}={}) {
   const waitForDoubleClick=pointer && (inspector.hidden || inspector.classList.contains('opening'))
   deselect()
@@ -319,7 +337,7 @@ function select(id,{focus=false,pointer=false}={}) {
   const card=$$('.card,.frame').find(el=>el.dataset.id===id)
   card?.classList.add('selected')
   if (waitForDoubleClick) deferInspector(true)
-  inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
+  updateNoteFields=inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
     if (file.pending) return warnPending()
     const next=restyle(file.source,node,value,shape?isShape:isColor)
     const check=inspect(next)

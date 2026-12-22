@@ -5,6 +5,7 @@ import { themeName } from './art/themes.js'
 import { glassLight } from './art/reflections.js'
 import { wireHover } from './wire-light.js'
 import { named, revealOffset } from '../diagram/model.js'
+import { noteBounds } from '../diagram/notes.js'
 import { slots, lanes, crossings, frameObstacles } from './routing.js'
 import { nearestSegment, turns } from './bends.js'
 import { scene, extent, dropPoint, connectionTarget, nearestAnchor, studio } from '../diagram/studio.js'
@@ -228,8 +229,9 @@ export function canvas(actions) {
       const p=points[n.id]
       return `<div class="card" data-id="${esc(n.id)}" style="${style(n)}">
         <button class="face" aria-label="${esc(n.text)}" title="${esc(n.text)}${n.kind==='group'||n.file?' · Double-click to open':''}">
-          <svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(n,graph)}</svg>
+          ${cardFace(n,p)}
         </button>
+        ${n.kind==='note'&&!graph.columns?.length?'<button class="resizeNote" aria-label="Resize note" title="Drag to resize note"></button>':''}
         ${graph.toggles.has(n.id)?toggle(n,false):''}${badge(n)}
         <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
       </div>`
@@ -243,6 +245,9 @@ export function canvas(actions) {
     windowRect=map.querySelector('#miniWindow')
     if (reset || (reset===undefined&&autoFit)) fit()
     else transform()
+  }
+  function cardFace(node,p){
+    return `<svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(node,graph,p)}</svg>`
   }
   const atId = el => el?.closest('.card,.frame')?.dataset.id
   function quick(id,at){
@@ -330,7 +335,7 @@ export function canvas(actions) {
     board.classList.remove('bending')
   }
   function cancelLine(){
-    if(!gesture?.bend)return false
+    if(!gesture?.bend&&!gesture?.resize)return false
     board.onpointercancel()
     return true
   }
@@ -354,6 +359,7 @@ export function canvas(actions) {
       return
     }
     const move=el && !pan && !linking && !graph.columns?.length
+    const resize=move && e.target.closest('.resizeNote')
     const end=e.target.dataset.end
     const line=!pan&&!end&&tool==='select'&&paths.get(+edge)
     const bend=line&&{...line,segment:e.target.dataset.segment===undefined?null:+e.target.dataset.segment}
@@ -364,7 +370,7 @@ export function canvas(actions) {
         if(parent===id){moving.push({key,child,origin:points[key]});break}
       }
     }
-    gesture={start,x,y,id,el,edge,bend,linking,pan,move,moving,end,port:!!e.target.closest('.port'),origin:id && points[id]}
+    gesture={start,x,y,id,el,edge,bend,linking,pan,move,resize,moving,end,port:!!e.target.closest('.port'),origin:id && points[id]}
   }
   board.onpointermove=e=>{
     if(!gesture&&tool==='select'){
@@ -419,7 +425,7 @@ export function canvas(actions) {
       }
       g.preview.setAttribute('d',`M${a.x} ${a.y} L${b.x} ${b.y}`)
     } else if (g.move) {
-      if (!named(graph.byId.get(g.id))) return
+      if (!g.resize && !named(graph.byId.get(g.id))) return
       autoFit=false
       g.delta=point(dx/scale,dy/scale)
       if(!g.affected){
@@ -432,13 +438,21 @@ export function canvas(actions) {
       }
       const translation=`translate(${g.delta.x}px,${g.delta.y}px)`
       for(const {key,origin,child} of g.moving){
+        if(g.resize){
+          const size=noteBounds(origin.w+g.delta.x,origin.h+g.delta.y)
+          points[key]={...origin,...size}
+          child.style.width=size.w+'px'
+          child.style.height=size.h+'px'
+          child.querySelector('.face').innerHTML=cardFace(graph.byId.get(key),points[key])
+          continue
+        }
         points[key]={...origin,x:origin.x+g.delta.x,y:origin.y+g.delta.y}
         child.style.transform=translation
       }
       // Interior wires ride with the frame. Only its boundary links change
       // shape until the drop recomputes all obstacle detours.
       for(const w of g.affected){
-        if(w.internal)w.el.style.transform=translation
+        if(w.internal&&!g.resize)w.el.style.transform=translation
         else{
           w.el.insertAdjacentHTML('afterend',wire(w.edge,points,graph,direction,g.routing))
           const old=w.el
@@ -499,6 +513,7 @@ export function canvas(actions) {
         quick(g.id,g.drag?inside(screen(e)):null)
       } else setTool('link',g.id)
     } else if (g.drag && g.move) {
+      if(g.resize)return actions.resize(g.id,points[g.id])
       if (points[g.id]===g.origin) return toast('Give this block a name in Code to position it.')
       const local=graph.local[g.id]
       const snap=value=>Math.round(value/5)*5
@@ -521,7 +536,7 @@ export function canvas(actions) {
   // Captured mouse events target the board. Resolve double clicks by location.
   board.ondblclick=e=>{
     const target=document.elementFromPoint(e.clientX,e.clientY)
-    if(target?.closest('[data-toggle],[data-open],[data-inside],.port'))return
+    if(target?.closest('[data-toggle],[data-open],[data-inside],.port,.resizeNote'))return
     const id=atId(target)
     if (id) actions.open(id)
     else if (target===board) actions.browse(inside(screen(e)))

@@ -33,6 +33,8 @@ Choose **Software factory** under **Start with** to make a fresh copy. Expand **
 ## Sketch first
 Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, scripts and questions do work. Drag a block from the library to put it exactly where you want. Double-click empty space for the library at that point. Drag the background to pan, scroll to zoom and press F to fit.
 
+Drag the lower-right corner of a note to resize it. Press Esc during a drag to cancel. For an exact size, select the note, enter **Width** and **Height** and choose **Apply**. In Code, ¦note[Ideas](320x160)¦ makes a note 320 pixels wide and 160 pixels tall.
+
 Use the arrow beside **Auto layout** to choose a layout for this graph. **Auto** adapts to workflows, architecture diagrams and file maps. **Layered** follows dependency levels without wrapping. **Compact** wraps long chains into shorter rows or columns. **Grid** follows source order. Use **Source** to follow the diagram’s direction or choose an arrow to override it on the canvas.
 
 Each combination remembers its own positions, pins and bends. Switch back to **Auto** and **Source** to see your original layout. Open a sub-diagram to change its own layout independently. On a dense file map choose **All links** first. Press the main layout button to reset the current view. The editor saves these settings in ¦// @studio¦ and keeps the original collapsed positions in ¦// @position¦ comments. Braki's own SVG renderer lays out from the language, including rows, columns and grids. Use Export → Canvas SVG for the illustrated view, or Braki SVG for that renderer's precise placement, sequence diagrams and shapes.`,

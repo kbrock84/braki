@@ -12,7 +12,8 @@ import { accentOf, taskColor } from './art/color.js'
 import { anchor, hex, scene, studio } from '../diagram/studio.js'
 import { glass } from './art/glass.js'
 import { reflections } from './art/reflections.js'
-import { glassNote } from './art/glass-note.js'
+import { glassNote, noteWriting } from './art/glass-note.js'
+import { noteSize } from '../diagram/notes.js'
 
 const trim = (s,n) => [...s].length>n ? [...s].slice(0,n-1).join('') + '…' : s
 
@@ -44,8 +45,9 @@ function system(node,data){
     globalThis.document?.documentElement.dataset.geometry!=='flow'
 }
 export function size(node,data,inside=false){
+  if(node.kind==='note')return noteSize(node)
   if(system(node,data))return inside?compactCard:{w:W,h:H}
-  if(!studioMode()||shaped(node)||['note','text'].includes(node.kind))return {w:W,h:H}
+  if(!studioMode()||shaped(node)||node.kind==='text')return {w:W,h:H}
   return node.kind==='group'?{w:208,h:60}:{w:178,h:44}
 }
 
@@ -78,9 +80,8 @@ export function tabPosition({x,y,w},paths,width,review=false){
   return {left:at,maxScale:Math.max(.8,Math.min(1.9,best/width))}
 }
 
-export function block(node,graph) {
+export function block(node,graph,box=graph?.points?.[node.id]) {
   if(fileNode(node,graph?.data))return fileCard(node,graph)
-  const box=graph?.points?.[node.id]
   const tone=taskColor(node,graph?.data)
   if(system(node,graph?.data)){
     const info=graph.data.architecture.nodes[node.id]
@@ -91,20 +92,23 @@ export function block(node,graph) {
   const name = node.text || 'Untitled'
   if (shaped(node)) {
     const role=roleOf(graph?.data?.architecture?.nodes?.[node.id])
-    return flowCard(node,sprite(role?.[1]||type,24,tone),tone,box)
+    const bounds=node.kind==='note'&&box ? {...box,natural:{w:W,h:H}} : box
+    return flowCard(node,sprite(role?.[1]||type,24,tone),tone,bounds)
   }
   const text = (x,y,size,weight,fill,value,mono=false) =>
     `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="${mono?'Consolas, monospace':'Segoe UI, Arial, sans-serif'}">${esc(value)}</text>`
   if (node.kind === 'text') return text(12,46,18,600,accent||'var(--ink)',trim(name,21))
-  const note = node.kind === 'note'
-  if (note && themeName()==='blackglass') return glassNote(name,accent,box)
-  let body = `<rect x="3" y="3" width="${W-4}" height="${H-4}" rx="11" fill="var(--shadow)"/>
-    <rect x="1" y="1" width="${W-4}" height="${H-4}" rx="11" stroke="var(--line)" stroke-width="1.7" fill="${note?'var(--paper)':'var(--card)'}"/>`
-  if (note) {
-    if (accent) body=body.replace('var(--paper)','var(--card)')+`<rect x="1" y="1" width="222" height="78" rx="11" stroke="${accent}" stroke-width="2" fill="${accent}" fill-opacity=".23"/>`
-    const lines = name.match(/.{1,25}(?:\s|$)|.{1,25}/g) || []
-    return layers(body,lines.slice(0,3).map((s,i)=>text(14,26+i*18,14,500,'var(--ink)',s)).join(''),box)
+  if (node.kind==='note') {
+    const bounds=box||noteSize(node)
+    if(themeName()==='blackglass')return glassNote(name,accent,bounds)
+    const rect=`width="${bounds.w-4}" height="${bounds.h-4}" rx="11"`
+    return `<rect x="3" y="3" ${rect} fill="var(--shadow)"/>
+      <rect x="1" y="1" ${rect} stroke="var(--line)" stroke-width="1.7" fill="${accent?'var(--card)':'var(--paper)'}"/>
+      ${accent?`<rect x="1" y="1" ${rect} stroke="${accent}" stroke-width="2" fill="${accent}" fill-opacity=".23"/>`:''}
+      ${noteWriting(name,bounds,false)}`
   }
+  let body = `<rect x="3" y="3" width="${W-4}" height="${H-4}" rx="11" fill="var(--shadow)"/>
+    <rect x="1" y="1" width="${W-4}" height="${H-4}" rx="11" stroke="var(--line)" stroke-width="1.7" fill="var(--card)"/>`
   if(studioMode()){
     const {w,h}=size(node)
     const group=node.kind==='group'
