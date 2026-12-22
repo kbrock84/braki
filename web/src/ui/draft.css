@@ -30,7 +30,7 @@
   }
   &[data-theme=dark] .draftPaper {filter:invert(1);mix-blend-mode:screen;opacity:.42}
   & #world::before {
-    content:'';pointer-events:none;position:absolute;left:-100px;top:-80px;width:1140px;height:740px;
+    content:'';pointer-events:none;position:absolute;left:-440px;top:-80px;width:1480px;height:740px;
     background:url('./graphite.svg') no-repeat;
     opacity:var(--draft-wear,1);
   }
