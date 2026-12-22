@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { add, byId, compiler, expression, layout, position, positions, revealOffset, samples, view } from '../src/diagram/model.js'
 import { colorOf, colorPanel, isColor, restyle, noteInk } from '../src/canvas/art/color.js'
-import { isDark, themes } from '../src/canvas/art/themes.js'
+import { division } from '../src/canvas/art/draft.js'
+import { initialAppearance, isDark, themes } from '../src/canvas/art/themes.js'
 import { isShape, shape, shapes } from '../src/canvas/art/cards.js'
 import { artworkFile, block, size } from '../src/canvas/drawing.js'
 import { isNoteSize, sizeLook, noteFont, setNoteFont } from '../src/diagram/notes.js'
@@ -140,6 +141,22 @@ test('compact CRT labels leave room for the connector without losing the last le
     assert.ok(Number(label[1])+Number(label[2]) <= size(node).w-12)
   } finally {
     delete globalThis.document
+  }
+})
+
+test('the OS supplies the initial pair and saved choices survive OS changes', () => {
+  assert.deepEqual(initialAppearance(null,null,true),{style:'draft',dark:false})
+  assert.deepEqual(initialAppearance(null,null,false),{style:'blackglass',dark:true})
+  assert.deepEqual(initialAppearance('plotter','dark',true),{style:'plotter',dark:true})
+  assert.deepEqual(initialAppearance('crt','light',false),{style:'crt',dark:false})
+  assert.deepEqual(initialAppearance('crt',null,true),{style:'crt',dark:true})
+  assert.deepEqual(initialAppearance(null,'light',false),{style:'blackglass',dark:false})
+})
+
+test('Draft keeps ruler labels spaced across zoom levels', () => {
+  for (const scale of [.1,.25,.5,1,1.75,2.5]) {
+    const spacing = division(scale) * scale
+    assert.ok(spacing >= 72 && spacing <= 180)
   }
 })
 

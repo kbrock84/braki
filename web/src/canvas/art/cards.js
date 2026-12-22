@@ -14,6 +14,11 @@ export function layers(body,content,box){
     <g transform="translate(${(box.w-w)/2} ${(box.h-h)/2})">${content}</g>`
 }
 export function cardFrame(ink) {
+  if (themeName()==='draft') {
+    return glassSurface('M1 1H225V81H1Z',ink)+`
+      <path d="M-4 1H230M1 -5V87M225 -4V86M-5 81H231" fill="none" stroke="var(--accent)" opacity=".74" stroke-width="1"/>
+      <path d="M0 3L227 1.8M2 83L224 81.8M3 0L2 83" fill="none" stroke="var(--accent)" opacity=".29"/>`
+  }
   if (themeName()==='plotter') {
     const outline='M7 1H219Q225 1 225 7V75Q225 81 219 81H7Q1 81 1 75V7Q1 1 7 1Z'
     return glassSurface(outline,ink)+`<path d="M7 1H8V81H7Q1 81 1 75V7Q1 1 7 1Z" fill="${ink}"/>`
@@ -74,7 +79,8 @@ export function flowCard(n,art,ink=taskColor(n),box,writing) {
   const baseline={diamond:50,cylinder:65,window:64,page:51,bubble:54,triangle:65,circle:56}[kind]||58
   const iconSize=narrow?22:29
   const iconY={diamond:17,triangle:23,circle:15,cylinder:24,window:21,page:6,bubble:9}[kind]||11
-  return layers(glassSurface(d[kind],ink),writing?`<g class="flowIcon" transform="translate(104 ${iconY}) scale(.75)">${art}</g>`:`
+  const pencil=themeName()==='draft' ? `<path d="${d[kind]}" transform="translate(.7 .8)" fill="none" stroke="var(--accent)" opacity=".56"/>` : ''
+  return layers(glassSurface(d[kind],ink)+pencil,writing?`<g class="flowIcon" transform="translate(104 ${iconY}) scale(.75)">${art}</g>`:`
     <g class="flowIcon" transform="translate(${113-iconSize/2} ${iconY}) scale(${iconSize/24})">${art||sprite(artwork(n),24,ink)}</g>
     <text x="113" y="${baseline}" fill="var(--ink)" font-size="${size}" font-family="var(--cardFont)" font-weight="600" text-anchor="middle"${fitLabel(label,size,available)}>${truncate(label,max)}</text>`,box)+(writing||'')
 }

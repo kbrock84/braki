@@ -1,12 +1,13 @@
 <script lang="ts">
   import Icon from '../../ui/Icon.svelte'
-  import { onMount, tick } from 'svelte'
+  import { tick } from 'svelte'
   import { applyGlassColor, defaultLightIntensity, glassColorKey, glassColors, glassPalette, readGlassColor } from '../../canvas/glass-settings.ts'
   import ConnectionEffects from './ConnectionEffects.svelte'
-  import { defaultGridVisibility, defaultTheme, themes, themeName } from '../../canvas/art/themes.js'
+  import { defaultGridVisibility, themes, themeName } from '../../canvas/art/themes.js'
   import type { HeaderAction, SetStyle, SetLevel } from './mountHeader.svelte.ts'
 
-  let { dark, intensity, gridVisibility, onlevel, onaction, onstyle }: {
+  let { current, dark, intensity, gridVisibility, onlevel, onaction, onstyle }: {
+    current: string
     dark: boolean
     intensity: number
     gridVisibility: number
@@ -16,7 +17,6 @@
   } = $props()
 
   let trigger: HTMLButtonElement
-  let current = $state(defaultTheme)
   let flow = $state(false)
   let jumps = $state(true)
   let compact = $state(false)
@@ -24,15 +24,11 @@
   const defaults = Object.fromEntries(Object.entries(themes).map(([key, palette]) => [key, palette[2][1]]))
   let colors = $state(Object.fromEntries(Object.entries(defaults).map(([key, ink]) => [key, readGlassColor(key, ink)])))
   let color = $derived(colors[current])
-  let tintLabel = $derived(current === 'plotter' ? 'Ink color' : 'Glass color')
+  let tintLabel = $derived(current === 'draft' ? 'Pencil color' : current === 'plotter' ? 'Ink color' : 'Glass color')
 
-  onMount(() => {
-    current = themeName()
-    applyGlassColor(current, colors[current])
-  })
+  $effect(() => applyGlassColor(current, color))
 
   function showTheme(key: string, preview = false) {
-    if (!preview) current = key
     applyGlassColor(key, colors[key])
     onstyle(key, preview)
   }
@@ -59,7 +55,6 @@
       return restore()
     }
     const { geometry, jumps: lines, studioMode } = document.documentElement.dataset
-    current = themeName()
     flow = geometry === 'flow'
     jumps = lines !== 'off'
     compact = studioMode === 'on'
@@ -92,7 +87,7 @@
   <h2>Theme</h2>
   {#each Object.entries(themes) as [key, palette]}
     {@const [bg] = palette[dark ? 2 : 1]}
-    {@const ink = glassPalette(colors[key])[dark ? 'accent' : 'day']}
+    {@const ink = glassPalette(colors[key], key)[dark ? 'accent' : 'day']}
     <button class="theme" aria-pressed={current === key}
       onpointerenter={e => { if (e.pointerType === 'mouse' && key !== current) showTheme(key, true) }}
       onpointerleave={restore}
@@ -108,7 +103,7 @@
   {/each}
   <div class="lighting" role="group" aria-label={tintLabel}>
     <label for="glass-color">{tintLabel}</label>
-    <output for="glass-color">{glassPalette(color).name}</output>
+    <output for="glass-color">{glassPalette(color, current).name}</output>
     <button aria-label={'Reset ' + tintLabel.toLowerCase()} onclick={() => selectColor(defaults[current])}>Reset</button>
     <div class="colors">
       {#each glassColors as item}

@@ -25,7 +25,8 @@ export function readGlassColor(theme: string, fallback: string) {
   return fallback
 }
 
-export function glassPalette(hex: string) {
+export function glassPalette(hex: string, theme: string) {
+  if (theme === 'draft' && hex === '#dedacf') return {name:'Graphite',accent:hex,day:'#383a3c',shine:'79 79 75'}
   const preset = glassColors.find(color => color.accent === hex)
   if (preset) return preset
   const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
@@ -38,7 +39,7 @@ export function glassPalette(hex: string) {
 
 export function applyGlassColor(theme: string, hex: string) {
   const root = document.documentElement
-  const palette = glassPalette(hex)
+  const palette = glassPalette(hex, theme)
   root.style.setProperty('--glass-night', palette.accent)
   root.style.setProperty('--glass-day', palette.day)
   root.style.setProperty('--glass-rgb', palette.shine)
