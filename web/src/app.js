@@ -43,9 +43,10 @@ const layoutControl = mountLayout($('#layout'), choice => {
   try {change(switchLayout(file.source,model.nodes,board.graph,choice),{reset:true})}
   catch(error){toast(error.message,6000)}
 })
-const header = mountHeader($('header'), runAction, style, value => {
-  remember('glassIntensity', value)
-  setLight(value)
+const header = mountHeader($('header'), runAction, style, (key,value) => {
+  remember(key,value)
+  if(key==='gridVisibility')setGrid(value)
+  else setLight(value)
 })
 const dialog=$('#modal'), sidebar=$('#sidebar'), inspector=$('#inspector')
 const { state: codeState, pane: codePane } = mountCode($('#code'), {
@@ -85,6 +86,12 @@ function setLight(value) {
 }
 const savedLight = Number(recall('glassIntensity') || 100)
 setLight(Number.isFinite(savedLight) ? Math.max(0, Math.min(150, savedLight)) : 100)
+function setGrid(value) {
+  header.gridVisibility=value
+  $('#board').style.setProperty('--grid-visibility',String(value/100))
+}
+const savedGrid=Number(recall('gridVisibility')||header.gridVisibility)
+setGrid(Number.isFinite(savedGrid)?Math.max(0,Math.min(100,savedGrid)):header.gridVisibility)
 function theme(dark,save=true) {
   document.documentElement.dataset.theme=dark?'dark':'light'
   header.dark = dark

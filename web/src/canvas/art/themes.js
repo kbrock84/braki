@@ -4,6 +4,7 @@ import { colorOf, taskColor, typeColor } from './color.js'
 import { glass, clips } from './glass.js'
 import { glassSurface } from './reflections.js'
 
+export const defaultGridVisibility = 45
 export const themes = {
   studio:['Cobalt',['#f6f8fc','#415ddc'],['#10141e','#87a4ff']],
   modern:['Modern',['#f8f9fc','#6052df'],['#131520','#9888ff']],

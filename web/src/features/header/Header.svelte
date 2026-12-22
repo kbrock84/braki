@@ -3,13 +3,13 @@
   import Icon from '../../ui/Icon.svelte'
   import Appearance from './Appearance.svelte'
   import Wordmark from './Wordmark.svelte'
-  import type { HeaderAction, HeaderState, SetStyle } from './mountHeader.svelte.ts'
+  import type { HeaderAction, HeaderState, SetStyle, SetLevel } from './mountHeader.svelte.ts'
 
-  let { state, onaction, onstyle, onlight }: {
+  let { state, onaction, onstyle, onlevel }: {
     state: HeaderState
     onaction: HeaderAction
     onstyle: SetStyle
-    onlight: (value: number) => void
+    onlevel: SetLevel
   } = $props()
 
   const saveLabel = $derived.by(() => {
@@ -41,7 +41,7 @@
     onpress={el => onaction('code', el)} />
 </div>
 <div class="actions">
-  <Appearance dark={state.dark} intensity={state.intensity} {onaction} {onstyle} {onlight} />
+  <Appearance dark={state.dark} intensity={state.intensity} gridVisibility={state.gridVisibility} {onaction} {onstyle} {onlevel} />
   <IconButton icon="book" title="Documentation" label="Docs" onpress={el => onaction('docs', el)} />
   <i></i>
   <IconButton icon="export" title="Export diagram" label="Export" class="border"

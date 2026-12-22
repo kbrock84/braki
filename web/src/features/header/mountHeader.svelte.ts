@@ -1,5 +1,6 @@
 import { mount } from 'svelte'
 import Header from './Header.svelte'
+import { defaultGridVisibility } from '../../canvas/art/themes.js'
 
 type Action = 'sidebar' | 'file' | 'storage' | 'canvas' | 'code'
   | 'cards' | 'flow' | 'jumps' | 'studio' | 'light' | 'dark'
@@ -7,10 +8,12 @@ type Action = 'sidebar' | 'file' | 'storage' | 'canvas' | 'code'
 export type HeaderAction = (action: Action, anchor: HTMLButtonElement) => void
 
 export type SetStyle = (key: string, preview?: boolean) => void
+export type SetLevel = (key: 'glassIntensity' | 'gridVisibility', value: number) => void
 
-export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle: SetStyle, onlight: (value: number) => void) {
+export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle: SetStyle, onlevel: SetLevel) {
   const state = $state({
     intensity: 100,
+    gridVisibility: defaultGridVisibility,
     title: '',
     filename: '',
     code: false,
@@ -22,7 +25,7 @@ export function mountHeader(target: HTMLElement, onaction: HeaderAction, onstyle
     disk: false,
     inMemory: false,
   })
-  mount(Header, { target, props: { state, onaction, onstyle, onlight } })
+  mount(Header, { target, props: { state, onaction, onstyle, onlevel } })
   return state
 }
 

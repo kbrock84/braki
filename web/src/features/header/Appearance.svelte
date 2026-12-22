@@ -2,13 +2,14 @@
   import Icon from '../../ui/Icon.svelte'
   import { tick } from 'svelte'
   import ConnectionEffects from './ConnectionEffects.svelte'
-  import { themes, themeName } from '../../canvas/art/themes.js'
-  import type { HeaderAction, SetStyle } from './mountHeader.svelte.ts'
+  import { defaultGridVisibility, themes, themeName } from '../../canvas/art/themes.js'
+  import type { HeaderAction, SetStyle, SetLevel } from './mountHeader.svelte.ts'
 
-  let { dark, intensity, onlight, onaction, onstyle }: {
+  let { dark, intensity, gridVisibility, onlevel, onaction, onstyle }: {
     dark: boolean
     intensity: number
-    onlight: (value: number) => void
+    gridVisibility: number
+    onlevel: SetLevel
     onaction: HeaderAction
     onstyle: SetStyle
   } = $props()
@@ -44,6 +45,16 @@
   }
 </script>
 
+{#snippet level(id: string, name: string, value: number, max: number, initial: number, set: (n: number) => void)}
+  <div class="lighting">
+    <label for={id}>{name}</label>
+    <output for={id}>{value ? value + '%' : 'Off'}</output>
+    <button aria-label={'Reset ' + name.toLowerCase()} onclick={() => set(initial)}>Reset</button>
+    <input {id} type="range" min="0" {max} step="5" {value}
+      aria-valuetext={value ? value + '%' : 'Off'} oninput={e => set(e.currentTarget.valueAsNumber)} />
+  </div>
+{/snippet}
+
 <button class="icon" title="Appearance" aria-label="Appearance" popovertarget="appearance" bind:this={trigger}>
   <Icon name="gear" />
 </button>
@@ -73,14 +84,9 @@
     </button>
   {/each}
   {#if current === 'blackglass'}
-    <div class="lighting">
-      <label for="glass-intensity">Light intensity</label>
-      <output for="glass-intensity">{intensity ? intensity + '%' : 'Off'}</output>
-      <button aria-label="Reset light intensity" onclick={() => onlight(100)}>Reset</button>
-      <input id="glass-intensity" type="range" min="0" max="150" step="5" value={intensity}
-        aria-valuetext={intensity ? intensity + '%' : 'Off'} oninput={e => onlight(e.currentTarget.valueAsNumber)} />
-    </div>
+    {@render level('glass-intensity', 'Light intensity', intensity, 150, 100, v => onlevel('glassIntensity', v))}
   {/if}
+  {@render level('grid-visibility', 'Grid visibility', gridVisibility, 100, defaultGridVisibility, v => onlevel('gridVisibility', v))}
   <h2>Shapes</h2>
   <div class="pair" role="group" aria-label="Shapes">
     <button aria-pressed={!flow} onclick={e => { flow = false; onaction('cards', e.currentTarget) }}>
@@ -136,7 +142,7 @@
   .lighting output { font-variant-numeric: tabular-nums; color: var(--sub) }
   .lighting label { margin: 0; font-size: 12px }
   #appearance .lighting button { height: 24px; padding: 0 4px; font-size: 12px; color: var(--highlight) }
-  #glass-intensity { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent) }
+  #appearance .lighting input { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent) }
   .pair + .toggle { margin-top: 6px }
   .toggle::after {
     content: '';

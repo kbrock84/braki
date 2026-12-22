@@ -30,15 +30,22 @@ export function canvas(actions) {
   const center = () => point(board.clientWidth/2,board.clientHeight/2)
   const world=$('#world'),grid=$('#grid'),map=$('#map'),scaleText=$('#scale')
   const light=glassLight(board,$('#cards'),screen,inside)
-  let miniBounds,windowRect,lastScale
+  let miniBounds,windowRect,lastScale,lastStep
   function transform() {
     light.refresh()
     // Only the viewport changes while panning. Keep the map and grid layers.
     const width=board.clientWidth,height=board.clientHeight
     world.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`
-    const step=20*scale*(scale<0.55?2:1)
-    if(lastScale!==scale){
+    // Dots scale continuously with the world. Only fixed-width line grids
+    // need a coarser interval to stay legible at overview zoom.
+    const lines=!graph?.data.map && ['blueprint','terminal'].includes(themeName())
+    const step=20*scale*(lines&&scale<.55?2:1)
+    if(lastStep!==step){
       grid.style.backgroundSize=`${step}px ${step}px`
+      lastStep=step
+    }
+    if(lastScale!==scale){
+      grid.style.setProperty('--grid-scale',scale)
       scaleText.textContent=Math.round(scale*100)+'%'
       // Keep the disclosure readable when Fit shrinks a large architecture.
       // Bound its footprint so the button never swallows the card.

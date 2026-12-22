@@ -89,7 +89,15 @@ main {height:calc(100dvh - var(--header));align-items:stretch;position:relative}
 #cli {flex:none;margin:0 14px 14px;border:1px solid var(--border);justify-content:flex-start;font-size:13.5px;gap:9px;height:42px;background:var(--soft)}
 #cli svg:last-child,#cli small {margin-left:auto}
 #board {position:relative;min-width:0;min-height:0;flex:1;container-type:inline-size;isolation:isolate;overflow:clip;touch-action:none;user-select:none;outline:none;background-color:var(--board)}
-#grid {position:absolute;inset:-64px;pointer-events:none;will-change:transform;background-image:radial-gradient(circle,var(--dot) 1px,transparent 1.15px);background-size:20px 20px}
+#grid {
+  position:absolute;inset:-64px;pointer-events:none;will-change:transform;
+  /* The radius is 8.5% of half a tile. Feather the edge over one screen
+     pixel, then fade subpixel dots so they can't shimmer at overview zoom. */
+  --grid-scale:1;
+  --dots:radial-gradient(circle closest-side,var(--dot) calc(8.5% - .5px),transparent calc(8.5% + .5px));
+  --dot-opacity:calc(var(--grid-visibility,.45) * clamp(0,(var(--grid-scale) - .1) * 4,1));
+  background-image:var(--dots);background-size:20px 20px;opacity:var(--dot-opacity)
+}
 #world,#wires,#cards,.card {position:absolute;left:0;top:0;transform-origin:0 0}
 #world {z-index:0}
 #board[data-tool=hand],#board[data-tool=hand] .face {cursor:grab}
@@ -355,6 +363,7 @@ tr:first-child {background:var(--soft);font-weight:600}
   --highlight:#9cdeff;--ink:#f6fcff;--sub:#b9d2f5;--wire:#b8e0ff;
 }
 :root:is([data-style=blueprint],[data-style=terminal]) #grid {
+  opacity:var(--grid-visibility,.45);
   background-image:linear-gradient(to right,var(--dot) .7px,transparent .7px),linear-gradient(to bottom,var(--dot) .7px,transparent .7px)
 }
 :root[data-style=terminal] #board::after {
@@ -387,7 +396,7 @@ tr:first-child {background:var(--soft);font-weight:600}
   --no:#340f27;--noLine:#ff5188;--noInk:#ffcfdd
 }
 :root[data-style=glass][data-theme=dark] #grid {
-  background-image:radial-gradient(circle,var(--dot) .9px,transparent 1.1px),linear-gradient(145deg,#15152527,transparent)
+  background-image:var(--dots),linear-gradient(145deg,#15152527,transparent)
 }
 :root[data-style=glass] #board:before {
   position:absolute;inset:0;content:'';pointer-events:none;

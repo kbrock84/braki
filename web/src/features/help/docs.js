@@ -150,6 +150,8 @@ Open **Appearance** in the header. Choose **Cards** to see illustrations and ste
 
 Pick Cobalt, Modern, Blueprint, Terminal, Neon, Neon glass, Black Glass or Pixel art. **Studio mode** gives you smaller controls, a single-column block list and compact cards in any theme. Switch it off for a roomier workspace. Flowchart symbols keep their shape and size. Hover over a theme to preview it. Click to keep it. Light and Dark change the whole editor, including the canvas, controls and exported Canvas SVG. The editor starts in dark mode. Your choice stays in effect when you switch themes or reopen the editor. Flowchart shapes keep their icons across themes. Named colors adapt to the palette and light or dark mode. Custom hex colors stay exact.
 
+Use **Appearance → Grid visibility** to adjust the grid in any theme. Set it to 0% to hide it or choose Reset to restore 45%. This browser remembers the setting and applies it to Canvas SVG exports. Dots scale with the diagram and fade at the widest views.
+
 In Black Glass, move the pointer across nodes, group edges and editor controls. Dark mode uses violet light to bring out the node color. Light mode casts white light across frosted glass. Adjust **Light intensity** in Appearance from 0% (off) to 150%. Reset restores 100%. This browser remembers one setting for both modes. Canvas SVG exports and reduced-motion mode use fixed reflections.
 
 ## Follow a connection

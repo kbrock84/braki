@@ -1,5 +1,5 @@
 :root[data-style=blackglass][data-theme=light] {
-  --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#c7cbd8;
+  --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#a3a7b8;
   --paper:#fff;--noteEdge:#789eaa;--noteInk:#182d43;
   --ink:#141528;--sub:#494e65;--border:#c5cbdb;--edge:#959eb5;--line:#828ba3;
   --accent:#5d36d8;--highlight:#4225af;--chosen:#dad6f5;--wire:#5d599a;--soft:#dfe3ee;
@@ -10,7 +10,7 @@
     rgb(255 255 255 / calc(.24 * var(--glass-power))) 63%,transparent);
 }
 :root[data-style=blackglass][data-theme=dark] {
-  --bg:#050507;--card:#08090f;--board:#000;--dot:#0e0e15;
+  --bg:#050507;--card:#08090f;--board:#000;--dot:#303043;
   --ink:#f7f7ff;--sub:#b2b2c9;--faint:#85859e;--border:#1b1a23;--edge:#2a2837;--line:#666485;
   --accent:#ad91ff;--highlight:#ccbaff;--chosen:#291e48;--wire:#b2a8f3;--soft:#171620;
   --label:#0e0d1a;--labelLine:#565078;--yes:#07251e;--yesLine:#1d9f86;--yesInk:#7affd7;

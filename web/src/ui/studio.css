@@ -66,7 +66,7 @@
 }
 /* In a map, fine grid lines and full-strength outlines compete with imports. */
 :root[data-style] #board.mapping #grid {
-  background-image:radial-gradient(circle,color-mix(in srgb,var(--dot) 68%,transparent) .85px,transparent 1px);
+  background-image:var(--dots);opacity:calc(var(--dot-opacity) * .68)
 }
 :root[data-style=terminal] #board.mapping::after {display:none}
 #board.mapping .face {filter:none;border-radius:7px}
