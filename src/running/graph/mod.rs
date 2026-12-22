@@ -1,9 +1,10 @@
+mod down;
 mod paint;
 mod scene;
 
 use paint::Grid;
 use scene::{Graph, Layout};
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 
 pub fn view(d: &braki::Diagram, _plain: bool) -> io::Result<()> {
     let g = Graph::new(d);
@@ -11,35 +12,47 @@ pub fn view(d: &braki::Diagram, _plain: bool) -> io::Result<()> {
     if l.cards.is_empty() {
         return Err(io::Error::other("this diagram is empty"));
     }
+    let size = io::stdout().is_terminal().then(|| crossterm::terminal::size().unwrap_or((80, 24)));
+    let (width, height) =
+        size.map(|(w, h)| (i32::from(w).saturating_sub(1).max(1), i32::from(h) - 4)).unwrap_or((i32::MAX, i32::MAX));
+    let l = l.fit(&g, width, height);
     if l.w.saturating_mul(l.h) > 1_000_000 {
         return Err(io::Error::other("diagram too large for a plain snapshot"));
     }
     let mut grid = Grid::new(l.w, l.h);
     grid.draw(&g, &l, (0, 0), None, &[], &[]);
     let mut out = io::stdout().lock();
-    match snapshot(&mut out, &g, &l, grid) {
+    match snapshot(&mut out, &g, &l, grid, width) {
         Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
         result => result,
     }
 }
 
-fn snapshot(out: &mut impl Write, g: &Graph, l: &Layout, grid: Grid) -> io::Result<()> {
-    writeln!(out, "[braki]  {}", g.title)?;
-    for line in grid.lines(false) {
-        writeln!(out, "{line}")?
+fn snapshot(out: &mut impl Write, g: &Graph, l: &Layout, grid: Grid, width: i32) -> io::Result<()> {
+    let columns = width as usize;
+    writeln!(out, "{}", paint::clip(&format!("[braki]  {}", g.title), columns))?;
+    if l.w <= width {
+        for line in grid.lines(false) {
+            writeln!(out, "{line}")?
+        }
+    } else {
+        // An entire fan-out may be wider than the console even at minimum size.
+        for &i in &l.cards {
+            wrapped(out, &format!("• {}", g.nodes[i].title), columns)?;
+        }
     }
     // Shared terminal cells cannot distinguish a crossing from a junction.
     // Keep simple chains compact and spell out every ambiguous connection.
     let mut sources = std::collections::HashSet::new();
     let mut targets = std::collections::HashSet::new();
-    if l.edges.iter().any(|&(a, b, k)| {
-        !sources.insert(a)
-            || !targets.insert(b)
-            || l.pos[&b].0 <= l.pos[&a].0
-            || l.pos[&a].1 != l.pos[&b].1
-            || !g.links[k].label.is_empty()
-    }) {
-        writeln!(out, "Connections")?;
+    if l.w > width
+        || l.edges.iter().any(|&(a, b, k)| {
+            let ((x, y), (u, v)) = (l.pos[&a], l.pos[&b]);
+            let direct = if l.vertical { x == u && v > y } else { y == v && u > x };
+            !direct || !sources.insert(a) || !targets.insert(b) || !g.links[k].label.is_empty()
+        })
+    {
+        wrapped(out, "Connections", columns)?;
         for &(a, b, k) in &l.edges {
             let edge = &g.links[k];
             let arrow = match (edge.back, edge.forward) {
@@ -48,12 +61,68 @@ fn snapshot(out: &mut impl Write, g: &Graph, l: &Layout, grid: Grid) -> io::Resu
                 (false, true) => "→",
                 _ => "─",
             };
-            write!(out, "  {} {arrow} {}", g.nodes[a].title, g.nodes[b].title)?;
+            let mut line = format!("  {} {arrow} {}", g.nodes[a].title, g.nodes[b].title);
             if !edge.label.is_empty() {
-                write!(out, "  [{}]", edge.label)?;
+                line.push_str(&format!("  [{}]", edge.label));
             }
-            writeln!(out)?;
+            wrapped(out, &line, columns)?;
         }
     }
     Ok(())
+}
+
+fn wrapped(out: &mut impl Write, line: &str, width: usize) -> io::Result<()> {
+    use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthStr;
+    let mut used = 0;
+    for word in line.split_inclusive(' ') {
+        if used > 0 && used + word.trim_end().width() > width {
+            writeln!(out)?;
+            used = 0;
+        }
+        for c in word.graphemes(true) {
+            let n = c.width();
+            if n > width {
+                continue;
+            }
+            if used + n > width {
+                if c == " " {
+                    continue;
+                }
+                writeln!(out)?;
+                used = 0;
+            }
+            write!(out, "{c}")?;
+            used += n;
+        }
+    }
+    writeln!(out)
+}
+
+#[cfg(test)]
+mod responsive {
+    use super::*;
+    use unicode_width::UnicodeWidthStr;
+
+    #[test]
+    fn checkout_fits_a_split_terminal_and_keeps_the_retry_path() {
+        let (d, _) = braki::diagram(include_str!("../../../examples/checkout.braki"), &braki::Options::default());
+        let graph = Graph::new(&d);
+        for width in [36, 60, 80, 95, 144] {
+            let layout = Layout::new(&graph, None).fit(&graph, width, 18);
+            let mut grid = Grid::new(layout.w, layout.h);
+            grid.draw(&graph, &layout, (0, 0), None, &[], &[]);
+            let mut bytes = Vec::new();
+            snapshot(&mut bytes, &graph, &layout, grid, width).unwrap();
+            let output = String::from_utf8(bytes).unwrap();
+            assert!(output.lines().all(|line| line.width() <= width as usize));
+            if width >= 80 {
+                let diagram = output.split("Connections").next().unwrap();
+                for label in ["yes place order", "try again", "Show what's wrong", "Retries 3 times"] {
+                    assert!(diagram.contains(label), "{diagram}");
+                }
+                assert!(diagram.lines().any(|l| l.contains("Retries") && l.contains("Backend")));
+            }
+        }
+    }
 }

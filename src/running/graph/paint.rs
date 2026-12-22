@@ -48,7 +48,7 @@ impl Grid {
             x += n;
         }
     }
-    fn wire(&mut self, a: (i32, i32), b: (i32, i32), color: u8) {
+    pub(super) fn wire(&mut self, a: (i32, i32), b: (i32, i32), color: u8) {
         let ((x, y), (u, v)) = (a, b);
         if a == b {
             return;
@@ -119,6 +119,9 @@ impl Grid {
         status: &[String],
         active: &[bool],
     ) {
+        if l.vertical {
+            return self.draw_down(g, l, origin, focus, status, active);
+        }
         let pos = |i| {
             let (x, y) = l.pos[&i];
             (x + origin.0, y + origin.1)
