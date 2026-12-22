@@ -4,13 +4,16 @@ import { crossings, lanes, sidesFor, slots } from './routing.js'
 import { roleOf } from '../features/architecture/architecture.js'
 import { fileNode, fileSize, fileCard, headingSVG, mapBounds } from './file-map.js'
 import { impactCount, impactDistance } from '../features/review/codebase.js'
-import { sprite, pixels } from './art/art.js'
-import { artwork, subtitle, W, H } from '../diagram/model.js'
+import { sprite } from './art/art.js'
+import { artwork, W, H } from '../diagram/model.js'
 import { esc } from '../ui/ui.js'
-import { layers, flowCard, insets, technical, technicalCard, technicalFrame, studioMode, themeName, shaped, shape, isShape } from './art/themes.js'
-import { accentOf, taskColor } from './art/color.js'
+import { defaultGridVisibility, studioMode } from './art/themes.js'
+import { layers, flowCard, insets, card, cardFrame, shaped, shape, isShape } from './art/cards.js'
+import { accentOf, taskColor, noteInk } from './art/color.js'
 import { anchor, hex, scene, studio } from '../diagram/studio.js'
-import { glass } from './art/glass.js'
+import { reflections } from './art/reflections.js'
+import { glassNote, noteWriting } from './art/glass-note.js'
+import { noteSize } from '../diagram/notes.js'
 
 const trim = (s,n) => [...s].length>n ? [...s].slice(0,n-1).join('') + '…' : s
 
@@ -42,8 +45,9 @@ function system(node,data){
     globalThis.document?.documentElement.dataset.geometry!=='flow'
 }
 export function size(node,data,inside=false){
+  if(node.kind==='note')return noteSize(node)
   if(system(node,data))return inside?compactCard:{w:W,h:H}
-  if(!studioMode()||shaped(node)||['note','text'].includes(node.kind))return {w:W,h:H}
+  if(!studioMode()||shaped(node)||node.kind==='text')return {w:W,h:H}
   return node.kind==='group'?{w:208,h:60}:{w:178,h:44}
 }
 
@@ -76,60 +80,41 @@ export function tabPosition({x,y,w},paths,width,review=false){
   return {left:at,maxScale:Math.max(.8,Math.min(1.9,best/width))}
 }
 
-export function block(node,graph) {
+export function block(node,graph,box=graph?.points?.[node.id],draft) {
   if(fileNode(node,graph?.data))return fileCard(node,graph)
-  const box=graph?.points?.[node.id]
   const tone=taskColor(node,graph?.data)
   if(system(node,graph?.data)){
     const info=graph.data.architecture.nodes[node.id]
     return systemCard(node,info,roleOf(info),node.inside&&(box?.natural||box)?.w===compactCard.w,tone,box)
   }
-  const type = artwork(node), sub = node.kind === 'group' || node.file
+  const type = artwork(node)
   const accent=accentOf(node)
-  const name = node.text || 'Untitled'
+  const name = (draft?.name ?? node.text) || 'Untitled'
+  const settings = draft?.font ?? graph?.data?.noteFonts?.[node.id]
+  const font = node.kind==='note'?{...settings,color:noteInk(node,settings?.color)}:null
   if (shaped(node)) {
     const role=roleOf(graph?.data?.architecture?.nodes?.[node.id])
-    return flowCard(node,sprite(role?.[1]||type,24,tone),tone,box)
+    const bounds=node.kind==='note'&&box ? {...box,natural:{w:W,h:H}} : box
+    const writing=node.kind==='note'?noteWriting(name,bounds||noteSize(node),false,font,true):null
+    return flowCard(node,sprite(role?.[1]||type,24,tone),tone,bounds,writing)
   }
-  const text = (x,y,size,weight,fill,value,mono=false) =>
-    `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="${mono?'Consolas, monospace':'Segoe UI, Arial, sans-serif'}">${esc(value)}</text>`
+  const text = (x,y,size,weight,fill,value) =>
+    `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="Segoe UI, Arial, sans-serif">${esc(value)}</text>`
   if (node.kind === 'text') return text(12,46,18,600,accent||'var(--ink)',trim(name,21))
-  const note = node.kind === 'note'
-  let body = `<rect x="3" y="3" width="${W-4}" height="${H-4}" rx="11" fill="var(--shadow)"/>
-    <rect x="1" y="1" width="${W-4}" height="${H-4}" rx="11" stroke="var(--line)" stroke-width="1.7" fill="${note?'var(--paper)':'var(--card)'}"/>`
-  if (note) {
-    if (accent) body=body.replace('var(--paper)','var(--card)')+`<rect x="1" y="1" width="222" height="78" rx="11" stroke="${accent}" stroke-width="2" fill="${accent}" fill-opacity=".23"/>`
-    const lines = name.match(/.{1,25}(?:\s|$)|.{1,25}/g) || []
-    return layers(body,lines.slice(0,3).map((s,i)=>text(14,26+i*18,14,500,'var(--ink)',s)).join(''),box)
+  if (node.kind==='note') {
+    const bounds=box||noteSize(node)
+    return glassNote(accent,bounds)+noteWriting(name,bounds,true,font)
   }
   if(studioMode()){
     const {w,h}=size(node)
     const group=node.kind==='group'
-    const mono=['terminal','blueprint','pixel'].includes(themeName())
-    const frame=technical()
-      ? `<g transform="scale(${w/W} ${h/H})">${technicalFrame(tone)}</g>`
-      : `<rect x="1" y="1" rx="7" width="${w-2}" height="${h-2}" fill="var(--card)" stroke="${accent||'var(--line)'}"/>
-         <rect x="2" y="2" rx="6" width="${w-4}" height="${h-4}" fill="${tone}" fill-opacity="${accent ? .12 : group ? .065 : 0}"/>`
+    const frame=`<g transform="scale(${w/W} ${h/H})">${cardFrame(tone)}</g>`
     return layers(frame,`
       <g transform="translate(10 ${h/2-11})">${sprite(type,22,tone)}</g>
-      ${text(39,26,13,600,'var(--ink)',trim(name,mono?16:group?18:19),mono)}
+      ${text(39,26,13,600,'var(--ink)',trim(name,group?18:19))}
       ${group?text(39,43,11,400,'var(--sub)',(node.count??0)+' items · Open ↗'):''}`,box)
   }
-  if (technical()) return technicalCard(node,sprite(type,48,tone),box)
-  if (!pixels()) {
-    body = `<rect x="1" y="1" width="${W-3}" height="${H-3}" rx="14" stroke="var(--line)" stroke-width="1.25" fill="var(--card)"/>`
-  }
-  if (accent) {
-    body+=`<rect x="1" y="1" width="222" height="78" rx="${pixels()?11:14}" stroke="${accent}" stroke-width="2.2" fill="${accent}" fill-opacity=".16"/>
-      <rect x="7" y="22" width="4" height="36" rx="2" fill="${accent}"/>`
-  }
-  const art = sprite(type, pixels()?48:47)
-  let contents = `<g transform="translate(14 16)">${art}</g>`
-  const long = name.length>16
-  contents += text(74,37,long?14:16,600,'var(--ink)',trim(name,sub?15:19))
-  contents += text(74,57,pixels()?13:14,400,'var(--sub)',trim(subtitle(node),18),pixels())
-  if (sub) contents += '<path stroke="var(--sub)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" d="M199 15h10v10m0-10-10 10"/>'
-  return layers(body,contents,box)
+  return card(node,sprite(type,48,tone),box)
 }
 
 function curve(a,b,horizontal,mid) {
@@ -168,7 +153,7 @@ export function wire(edge,points,graph,direction,routing){
   const color=edge.trace||(hex(look.color)?look.color:taskColor(source,graph.data))
   const {start,end,offsets}=routing?.ports?.get(edge)||terminals(edge,points,graph,direction,routing)
   const [x,y,i,j]=start,[u,v,k,l]=end
-  let path,backing='',cx=(x+u)/2,cy=(y+v)/2
+  let path,jump,cx=(x+u)/2,cy=(y+v)/2
   const plan=routing===undefined?lanes(graph,points):routing?.plan
   const saved=edge.bend&&!graph.pivot&&rebase(edge.bend,start,end)
   const manual=routing?.manual||(saved&&!plan?.blocked(edge,saved,true)?saved:null)
@@ -211,9 +196,7 @@ export function wire(edge,points,graph,direction,routing){
       cy=(p[mid-1][1]+p[mid][1])/2
       const original=()=>`M${x} ${y}`+p.slice(1).map(([a,b],n)=>p[n][0]===a?'V'+b:'H'+a).join('')
       if(routing?.jumps){
-        const jump=routing.jumps(p)
-        path=jump.path
-        backing=jump.backing
+        jump=routing.jumps(p)
       }else if(route.offset===undefined)path=original()
       else path=i?curve([y,x],[v,u],true,cx):curve([x,y],[u,v],false,cy)
     }else if(i===-k&&j===-l&&(u-x)*i+(v-y)*j>0){
@@ -235,6 +218,7 @@ export function wire(edge,points,graph,direction,routing){
     routing.paths.set(edge.index,{edge,start,end,pairs:pairs&&turns(pairs),offsets,labelBox})
   }
   function paint(){
+    if(jump)path=jump.path
     if(labelBox)({cx,cy,width}=labelBox)
     const tag = /^(yes|ok|true)$/i.test(caption) ? 'yes' : /^(no|failed|false)$/i.test(caption) ? 'no' : 'label'
     const subdued=labelBox?.detail||graph.data?.architecture&&graph.frames?.length&&!edge.hit
@@ -244,16 +228,15 @@ export function wire(edge,points,graph,direction,routing){
     </g>` : ''
     const dash=look.pattern==='dots'?'2 5':edge.dashed?'6 5':''
     const marker='arrow'+edge.index
+    const forward=look.tip==='both'||(edge.arrow&&look.tip!=='none')
+    const backward=look.tip==='both'||(edge.back&&look.tip!=='none')
     const thick=edge.hit?3:1.7
     return `<g data-edge="${edge.index}" opacity="${edge.muted ? .14 : 1}" class="wire">
       <defs><marker id="${marker}" viewBox="0 0 10 10" refX="9.4" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path fill="${color}" d="M0 0 10 5 0 10z"/></marker></defs>
-      ${backing?`<path d="${backing}" fill="none" stroke="var(--board)" stroke-width="6"/>`:''}
       <path fill="none" stroke="transparent" stroke-width="15" d="${path}"/>
-      ${themeName()==='glass'&&!dash?glass(path,color,2.35):''}
-      ${themeName()==='neon'?`<path fill="none" stroke="${color}" stroke-width="5" opacity=".52" filter="blur(3px)" d="${path}"/>`:''}
-      <path class="stroke" fill="none" stroke="${color}" stroke-opacity="${themeName()==='glass'&&!dash?0:1}" stroke-width="${thick}" d="${path}" stroke-linejoin="round" stroke-dasharray="${dash||'none'}"
-        ${edge.arrow&&look.tip!=='none'?'marker-end="url(#'+marker+')"':''} ${edge.back||look.tip==='both'?'marker-start="url(#'+marker+')"':''}/>
+      <path class="stroke" fill="none" stroke="${color}" stroke-width="${thick}" d="${path}" stroke-linejoin="round" stroke-dasharray="${dash||'none'}"
+        ${forward?'marker-end="url(#'+marker+')"':''} ${backward?'marker-start="url(#'+marker+')"':''}/>
       ${tagText}
       <circle data-end="start" display="none" cx="${x}" cy="${y}" r="7"/>
       <circle data-end="end" display="none" cx="${u}" cy="${v}" r="7"/></g>`
@@ -334,8 +317,14 @@ export function artworkFile(graph,points,direction,css) {
       <rect width="${badge.text.length*6.5+13}" height="18" rx="5" fill="var(--bg)" stroke="${ink}"/>
       <text x="6" y="13" font-size="11" font-family="sans-serif" fill="var(--ink)">${esc(badge.text)}</text></g>`
   }).join('')
+  const visibility=parseFloat(css.getPropertyValue('--grid-visibility'))
+  const gridOpacity=(Number.isFinite(visibility)?visibility:defaultGridVisibility/100)*(graph.data?.map ? .68 : 1)
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${box.w+128}" height="${box.h+100}" viewBox="${view}">
-    <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--dot)"/></pattern></defs>
+    <defs>${reflections}
+      <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+        <circle cx="10" cy="10" r=".85" fill="var(--dot)" fill-opacity="${gridOpacity}"/>
+      </pattern>
+    </defs>
     <g transform="translate(${box.x-64} ${box.y-50})"><rect width="100%" height="100%" fill="var(--board)"/><rect width="100%" height="100%" fill="url(#dots)"/></g>
     ${headings}${frames}${lines}${cards}${badges}</svg>`
   return svg.replace(/var\((--\w+)\)/g,(_,name)=>css.getPropertyValue(name).trim())

@@ -46,10 +46,8 @@
   {#each results as block (block.kind)}
     <button type="button" title={'Add ' + block.label} onclick={() => onchoose(block.kind)}
       draggable={!all} ondragstart={e => e.dataTransfer?.setData('application/braki', block.kind)}>
-      {#key catalog.style}
-        <!-- Only compiler-registered block kinds reach the local SVG renderer. -->
-        {@html sprite(block.kind, 32, undefined)}
-      {/key}
+      <!-- Only compiler-registered block kinds reach the local SVG renderer. -->
+      {@html sprite(block.kind, 32, undefined)}
       <span>{block.label}</span>
     </button>
   {:else}
