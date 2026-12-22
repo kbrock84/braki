@@ -148,11 +148,13 @@ Open **Review** to jump to a changed file, inspect added and removed line counts
   'Shapes and color': `## Change the whole canvas
 Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
 
-The editor opens in **Black Glass** and dark mode. Open the **Appearance** gear and hover over a theme to preview it. Select **CRT Terminal** for monospaced lettering, glowing outlines and a faint reflection on the glass. Click a theme to keep it.
+The editor follows your system appearance until you choose a theme or color mode. Light starts in **Draft** and dark starts in **Black Glass**. Open the **Appearance** gear and hover over a theme to preview it. Click a theme or mode to save the pair in this browser. Try **CRT Terminal** for monospaced lettering, glowing outlines and a faint reflection on the glass.
 
 In CRT Terminal, each note looks like a miniature monitor. The ¦>¦ prompt follows the last visible line as you type or resize the note. Use Shift+Enter for a new line. The prompt is part of the theme and stays out of your text.
 
 Choose **Plotter** and **Light** for a warm drafting sheet, colored card edges and folded paper notes. Switching to Dark gives the same drawing a navy background. Use **Ink color** to change the accent. Reset restores Cobalt.
+
+Choose **Draft** and **Light** for graphite on graph paper. **Pencil color** changes the construction lines and controls. Blocks and arrows keep their task colors. On wide canvases the rulers show diagram coordinates and adjust as you zoom. Set **Grid visibility** to Off to hide the grid and rulers together. SVG exports include the grid and leave out the rulers and paper smudges.
 
 Every theme supports Light and Dark across the editor, canvas and exported Canvas SVG. **Studio mode** gives you smaller controls, a single-column block list and compact cards. Switch it off for a roomier workspace. Flowchart symbols keep their shape, size and icons. Named colors adapt to the mode. Custom hex colors stay exact.
 

@@ -1,6 +1,8 @@
 import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.js'
 import { $, $$, esc, toast, button, icon } from '../ui/ui.js'
 import { glassLight } from './art/reflections.js'
+import { draftGuides } from './art/draft.js'
+import { themeName } from './art/themes.js'
 import { wireHover } from './wire-light.js'
 import { named, revealOffset } from '../diagram/model.js'
 import { noteBounds } from '../diagram/notes.js'
@@ -28,7 +30,7 @@ export function canvas(actions) {
   const center = () => point(board.clientWidth/2,board.clientHeight/2)
   const world=$('#world'),grid=$('#grid'),map=$('#map'),scaleText=$('#scale')
   const light=glassLight(board,$('#cards'),screen,inside)
-  let miniBounds,windowRect,lastScale
+  let miniBounds,windowRect,lastScale,guides
   function transform() {
     light.refresh()
     // Only the viewport changes while panning. Keep the map and grid layers.
@@ -45,7 +47,12 @@ export function canvas(actions) {
       world.style.setProperty('--fold-scale',Math.max(1,Math.min(scale<.36?3:2,.85/scale)))
       lastScale=scale
     }
-    grid.style.transform=`translate3d(${(x+64)%step}px,${(y+64)%step}px,0)`
+    if(themeName()==='draft'){
+      guides ??= draftGuides(world,grid)
+      guides(x,y,scale,width,height)
+    }else{
+      grid.style.transform=`translate3d(${(x+64)%step}px,${(y+64)%step}px,0)`
+    }
     if(windowRect){
       const rect=miniWindow(miniBounds,{...inside(point(0,0)),w:width/scale,h:height/scale})
       for(const [key,value] of Object.entries(rect))windowRect.setAttribute(key,value)
