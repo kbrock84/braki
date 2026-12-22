@@ -2,7 +2,7 @@ import { esc } from '../../ui/ui.js'
 import { artwork, subtitle, visual } from '../../diagram/model.js'
 import { colorOf, taskColor } from './color.js'
 import { sprite } from './art.js'
-import { studioMode } from './themes.js'
+import { fitLabel, studioMode, themeName } from './themes.js'
 import { glassSurface } from './reflections.js'
 
 const truncate = (s,max) => esc([...s].length>max?[...s].slice(0,max-1).join('')+'…':s)
@@ -14,13 +14,23 @@ export function layers(body,content,box){
     <g transform="translate(${(box.w-w)/2} ${(box.h-h)/2})">${content}</g>`
 }
 export function cardFrame(ink) {
+  if (themeName()==='draft') {
+    return glassSurface('M1 1H225V81H1Z',ink)+`
+      <path d="M-4 1H230M1 -5V87M225 -4V86M-5 81H231" fill="none" stroke="var(--accent)" opacity=".74" stroke-width="1"/>
+      <path d="M0 3L227 1.8M2 83L224 81.8M3 0L2 83" fill="none" stroke="var(--accent)" opacity=".29"/>`
+  }
+  if (themeName()==='plotter') {
+    const outline='M7 1H219Q225 1 225 7V75Q225 81 219 81H7Q1 81 1 75V7Q1 1 7 1Z'
+    return glassSurface(outline,ink)+`<path d="M7 1H8V81H7Q1 81 1 75V7Q1 1 7 1Z" fill="${ink}"/>`
+  }
   return glassSurface('M1 1H225V81H1Z',ink)
 }
 export function card(n,art,box) {
   const ink=taskColor(n)
+  const size=n.text.length>15?14:16
   return layers(cardFrame(ink),`
     <g transform="translate(10 17)">${art}</g>
-    <text x="64" y="37" fill="var(--ink)" font-family="Segoe UI, sans-serif" font-weight="600" font-size="${n.text.length>15?14:16}">${truncate(n.text,18)}</text>
+    <text x="64" y="37" fill="var(--ink)" font-family="var(--cardFont)" font-weight="600" font-size="${size}"${fitLabel(n.text,size,145)}>${truncate(n.text,18)}</text>
     <text x="64" y="58" font-size="13" font-family="Consolas, monospace" fill="${colorOf(n)?'var(--sub)':ink}">${truncate(subtitle(n),17)}</text>`,box)
 }
 
@@ -64,12 +74,15 @@ export function flowCard(n,art,ink=taskColor(n),box,writing) {
   const narrow=['circle','diamond','triangle'].includes(kind)
   const max=kind==='circle'?8:narrow?16:21
   const label=n.text||'Untitled'
+  const size=narrow?13:label.length>15?14:16
+  const available=kind==='circle'?62:narrow?126:174
   const baseline={diamond:50,cylinder:65,window:64,page:51,bubble:54,triangle:65,circle:56}[kind]||58
   const iconSize=narrow?22:29
   const iconY={diamond:17,triangle:23,circle:15,cylinder:24,window:21,page:6,bubble:9}[kind]||11
-  return layers(glassSurface(d[kind],ink),writing?`<g class="flowIcon" transform="translate(104 ${iconY}) scale(.75)">${art}</g>`:`
+  const pencil=themeName()==='draft' ? `<path d="${d[kind]}" transform="translate(.7 .8)" fill="none" stroke="var(--accent)" opacity=".56"/>` : ''
+  return layers(glassSurface(d[kind],ink)+pencil,writing?`<g class="flowIcon" transform="translate(104 ${iconY}) scale(.75)">${art}</g>`:`
     <g class="flowIcon" transform="translate(${113-iconSize/2} ${iconY}) scale(${iconSize/24})">${art||sprite(artwork(n),24,ink)}</g>
-    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${narrow?13:label.length>15?14:16}" font-family="Segoe UI, sans-serif" font-weight="600" text-anchor="middle">${truncate(label,max)}</text>`,box)+(writing||'')
+    <text x="113" y="${baseline}" fill="var(--ink)" font-size="${size}" font-family="var(--cardFont)" font-weight="600" text-anchor="middle"${fitLabel(label,size,available)}>${truncate(label,max)}</text>`,box)+(writing||'')
 }
 
 // Insets keep incoming and outgoing arrowheads on sloped boundaries.

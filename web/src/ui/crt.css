@@ -1,0 +1,97 @@
+/* CRT is a phosphor display on the shared glass surface. Keep screen
+   texture stationary behind the drawing so fine text and lines stay crisp. */
+:root[data-style=crt] {
+  --mono:Consolas, Menlo, "Liberation Mono", monospace;
+  --cardFont:Consolas, Menlo, monospace;
+  --glassSky:.16;
+  --glassWindow:.32;
+  --glassRim:.32;
+  --glassDye:.018;
+  --glassBody:.72;
+  --glassEdge:.38;
+  font-family:var(--mono);
+
+  &[data-theme=dark] {
+    --bg:#060f0b;--card:#05100b;--board:#020906;--dot:#447259;
+    --ink:#dcffe5;--sub:#94bda4;--faint:#799e88;--border:#1b392b;--edge:#335442;
+    --chosen:#113921;--soft:#10251b;
+    --label:#08170f;--labelLine:#356048;--line:#627d6d;--wire:#91cca3;
+    --noteEdge:#70ff9f;--noteInk:#acffbd;--paper:#07140d;
+    --taskGray:#b0c9bc;--taskRed:#ff777b;--taskOrange:#ffad69;--taskYellow:#ffe076;--taskGreen:#6aff95;
+    --taskTeal:#49efbc;--taskBlue:#74b9ff;--taskPurple:#cba0ff;--taskPink:#ff8dca;--taskCyan:#68ecff;
+    --scan:#8affe306;
+    --haze:rgb(var(--shine) / .043);
+    --halo:0 0 7px rgb(var(--shine) / .34);
+    --phosphor:38%;
+    --lift:0 4px 20px #0009;
+  }
+  &[data-theme=light] {
+    --bg:#eff6ee;--board:#dce9df;--card:#f3faf4;--dot:#719482;
+    --ink:#10281b;--sub:#365844;--faint:#56705f;--border:#b4cdbb;--edge:#7e9d8a;
+    --chosen:#c6e8ce;--soft:#dcece0;
+    --line:#688170;--wire:#28583d;--noteEdge:#006436;--noteInk:#003d24;--paper:#deebe1;
+    --taskGray:#485d55;--taskRed:#b2273f;--taskOrange:#a84404;--taskYellow:#825700;--taskGreen:#006436;
+    --taskTeal:#00685d;--taskBlue:#1556aa;--taskPurple:#6833a8;--taskPink:#a41666;--taskCyan:#005f7a;
+    --scan:#15392c08;
+    --haze:#fcfff844;
+    --halo:0 1px 1px white;
+    --phosphor:14%;
+    --glassEdge:.24;
+  }
+
+  & #board {
+    background-image:repeating-linear-gradient(transparent 0 2px,var(--scan) 2px 3px),
+      radial-gradient(ellipse at center,var(--haze),transparent 74%);
+  }
+  /* Concentrate the glow along the rim and keep the reflection faint. */
+  & .glassLight {opacity:.32}
+  & #board .card:has(.crtNote) textarea.inlineLabel {
+    padding:3px 7px 0 21px;line-height:1.2;height:calc(100% - 18px);
+  }
+  & .editingLabel .notePrompt {visibility:visible}
+  & .noteWriting {
+    text-shadow:0 0 5px color-mix(in srgb,currentColor var(--phosphor),transparent);
+  }
+  & .glassBloom {fill:none;stroke-width:6;filter:blur(5px)}
+  & .glassGlint {fill-opacity:.09;stroke-width:2.25}
+  &[data-theme=light] .glassBloom {fill:none;stroke:var(--tone);stroke-opacity:.62}
+  &[data-theme=light] .glassGlint {fill-opacity:.26;stroke-opacity:.68}
+  & .frame {
+    background:color-mix(in srgb,var(--tone) 3%,transparent);
+    box-shadow:inset 0 0 10px color-mix(in srgb,var(--tone) 7%,transparent);
+  }
+  & .frameHeader .grip, & .face text:not(.noteWriting text) {
+    text-shadow:0 0 6px color-mix(in srgb,var(--tone) var(--phosphor),transparent);
+  }
+  & .card:hover .face text:not(.noteWriting text) {
+    text-shadow:0 0 6px color-mix(in srgb,var(--tone) calc(var(--phosphor) + 28% * var(--glass-power)),transparent);
+  }
+  & .face text[font-weight="600"], & .face text[font-weight="650"] {letter-spacing:-.35px}
+  & .wire text {font-family:var(--mono);letter-spacing:-.35px}
+  & .wordmark {
+    --mark-accent:var(--accent);--mark-opacity:.35;
+    filter:drop-shadow(0 0 4px rgb(var(--glass-rgb) / .25));
+  }
+  & #sidebar .sectionHead h2 {
+    display:flex;align-items:center;gap:7px;
+    color:var(--accent);text-shadow:var(--halo);letter-spacing:.14em;
+  }
+  & #sidebar .sectionHead h2::before {
+    content:'';width:5px;height:5px;transform:rotate(45deg);
+    border:solid currentColor;border-width:1.5px 1.5px 0 0;
+  }
+  & #sidebar .chosen {
+    border-radius:0;box-shadow:inset 3px 0 var(--accent);text-shadow:var(--halo);
+  }
+  & #name, & .switch .active, & #appearance .theme[aria-pressed=true] {
+    color:var(--highlight);text-shadow:var(--halo);
+  }
+  & #name::after {
+    content:'';width:.52em;height:1em;flex:none;background:var(--accent);
+    box-shadow:0 0 7px rgb(var(--glass-rgb) / .4);
+  }
+  & #name svg {order:1}
+  & button.primary {box-shadow:0 0 10px rgb(var(--glass-rgb) / .19)}
+  & button:hover:not(.face,.swatch,.primary), & input:focus {text-shadow:var(--halo)}
+  & :is(input,textarea) {caret-color:var(--accent)}
+}
