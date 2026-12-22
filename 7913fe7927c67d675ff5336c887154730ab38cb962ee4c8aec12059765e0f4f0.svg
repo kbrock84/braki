@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 890" width="276" height="890" role="img" aria-label="Change graph" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<title>Change graph</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="138" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">Change graph</text>
+<g transform="translate(24 464.5)">
+<rect x="0" y="-401.5" width="228" height="803" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="12" y="-380.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">web</text>
+<rect x="16" y="-286.5" width="196" height="672" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="28" y="-265.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">src</text>
+<rect x="33" y="-249.5" width="162" height="148" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="45" y="-228.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">canvas</text>
+<rect x="42" y="-65.5" width="144" height="148" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="54" y="-44.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">features</text>
+<rect x="32" y="118.5" width="164" height="251" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="44" y="139.25" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">ui</text>
+<rect x="49" y="-212.5" width="130" height="95" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="61" y="-191.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">art</text>
+<rect x="58" y="-28.5" width="112" height="95" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="70" y="-7.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">help</text>
+<g transform="translate(63 -364.5)"><path d="M8,0H94A8,8 0 0 1 102,8V34A8,8 0 0 1 94,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="51" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">index.html</text></g>
+<g transform="translate(65 -175.5)"><path d="M8,0H90A8,8 0 0 1 98,8V34A8,8 0 0 1 90,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="49" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">themes.js</text></g>
+<g transform="translate(74 8.5)"><path d="M8,0H72A8,8 0 0 1 80,8V34A8,8 0 0 1 72,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="40" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">docs.js</text></g>
+<g transform="translate(48 155.5)"><path d="M8,0H124A8,8 0 0 1 132,8V34A8,8 0 0 1 124,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="66" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">blackglass.css</text></g>
+<g transform="translate(61.5 233.5)"><path d="M8,0H97A8,8 0 0 1 105,8V34A8,8 0 0 1 97,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="52.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">shards.svg</text></g>
+<g transform="translate(67.5 311.5)"><path d="M8,0H85A8,8 0 0 1 93,8V34A8,8 0 0 1 85,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="46.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">style.css</text></g>
+</g>
+</svg>
