@@ -123,6 +123,12 @@ mod responsive {
     use unicode_width::UnicodeWidthStr;
 
     #[test]
+    fn an_explicit_gray_edge_keeps_the_default_route_style() {
+        let (d, _) = braki::diagram("a = [A]\n{a} > [B]\n{a} >(gray) [C]", &Default::default());
+        assert_eq!(d.edges[0].look, d.edges[1].look);
+    }
+
+    #[test]
     fn only_inherited_colors_follow_the_terminal_palette() {
         let (d, _) = braki::diagram("if[Ready?] > [Next](red) > [Done](#00abcc)", &Default::default());
         let graph = Graph::new(&d);
