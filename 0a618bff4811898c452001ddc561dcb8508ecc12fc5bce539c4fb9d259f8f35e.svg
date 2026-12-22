@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 275 809" width="275" height="809" role="img" aria-label="Change graph" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<title>Change graph</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="137.5" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">Change graph</text>
+<g transform="translate(24 84)">
+<rect x="0" y="57" width="227" height="644" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="12" y="77.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">src</text>
+<rect x="16" y="250" width="195" height="435" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="28" y="270.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">running</text>
+<rect x="32" y="287" width="163" height="382" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="44" y="307.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">graph</text>
+<rect x="48" y="402" width="131" height="173" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="60" y="422.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">edit</text>
+<g transform="translate(54.5 -21)"><path d="M8,0H110A8,8 0 0 1 118,8V34A8,8 0 0 1 110,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="59" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">README.md</text></g>
+<g transform="translate(66 94)"><path d="M8,0H87A8,8 0 0 1 95,8V34A8,8 0 0 1 87,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="47.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">editing.rs</text></g>
+<g transform="translate(79.5 172)"><path d="M8,0H60A8,8 0 0 1 68,8V34A8,8 0 0 1 60,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="34" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">lib.rs</text></g>
+<g transform="translate(76 324)"><path d="M8,0H67A8,8 0 0 1 75,8V34A8,8 0 0 1 67,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="37.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">edit.rs</text></g>
+<g transform="translate(64 439)"><path d="M8,0H91A8,8 0 0 1 99,8V34A8,8 0 0 1 91,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="49.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">actions.rs</text></g>
+<g transform="translate(70.5 517)"><path d="M8,0H78A8,8 0 0 1 86,8V34A8,8 0 0 1 78,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="43" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">menu.rs</text></g>
+<g transform="translate(79.5 611)"><path d="M8,0H60A8,8 0 0 1 68,8V34A8,8 0 0 1 60,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="34" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">ui.rs</text></g>
+</g>
+</svg>
