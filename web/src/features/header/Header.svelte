@@ -41,7 +41,7 @@
     onpress={el => onaction('code', el)} />
 </div>
 <div class="actions">
-  <Appearance dark={state.dark} intensity={state.intensity} gridVisibility={state.gridVisibility} {onaction} {onstyle} {onlevel} />
+  <Appearance current={state.style} dark={state.dark} intensity={state.intensity} gridVisibility={state.gridVisibility} {onaction} {onstyle} {onlevel} />
   <IconButton icon="book" title="Documentation" label="Docs" onpress={el => onaction('docs', el)} />
   <i></i>
   <IconButton icon="export" title="Export diagram" label="Export" class="border"

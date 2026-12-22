@@ -84,7 +84,7 @@ export function glassNote(accent, box) {
   const {w,h} = box
   const edge = accent || 'var(--noteEdge)'
   if (themeName()==='crt') return crtNote(edge,w,h)
-  if (themeName()==='plotter') return paperNote(edge,w,h)
+  if (['draft','plotter'].includes(themeName())) return paperNote(edge,w,h)
   const marker = accent || 'var(--highlight)'
   return `<g class="glassNote" style="--tone:${edge}">
     ${glassSurface(`M2 2H${w-2}V${h-5}H2Z`, edge, {note:true})}

@@ -319,12 +319,16 @@ export function artworkFile(graph,points,direction,css) {
   }).join('')
   const visibility=parseFloat(css.getPropertyValue('--grid-visibility'))
   const gridOpacity=(Number.isFinite(visibility)?visibility:defaultGridVisibility/100)*(graph.data?.map ? .68 : 1)
+  const draft=themeName()==='draft'
   const ruling=themeName()==='plotter' ? `<path d="M0 10H20M10 0V20" stroke="var(--dot)" stroke-opacity="${gridOpacity*.21}"/>` : ''
+  const sheet=draft ? `<g stroke="var(--dot)">
+    <path d="M.5 0V100M0 .5H100" stroke-opacity="${gridOpacity*.72}"/>
+    <path d="M20 0V100M40 0V100M60 0V100M80 0V100M0 20H100M0 40H100M0 60H100M0 80H100" stroke-opacity="${gridOpacity*.28}"/>
+  </g>` : ruling+`<circle cx="10" cy="10" r=".85" fill="var(--dot)" fill-opacity="${gridOpacity}"/>`
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${box.w+128}" height="${box.h+100}" viewBox="${view}">
     <defs>${reflections}
-      <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
-        ${ruling}
-        <circle cx="10" cy="10" r=".85" fill="var(--dot)" fill-opacity="${gridOpacity}"/>
+      <pattern id="dots" width="${draft?100:20}" height="${draft?100:20}" patternUnits="userSpaceOnUse">
+        ${sheet}
       </pattern>
     </defs>
     <g transform="translate(${box.x-64} ${box.y-50})"><rect width="100%" height="100%" fill="var(--board)"/><rect width="100%" height="100%" fill="url(#dots)"/></g>
