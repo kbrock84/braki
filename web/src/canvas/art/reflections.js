@@ -31,11 +31,11 @@ export const reflections = `
 export function glassSurface(path, ink, { note = false } = {}) {
   // Give notes the same single 6% tint as a group. Keep the shine on the rim.
   return `<g stroke-linejoin="round">
-    <path d="${path}" fill="none" stroke="${ink}" stroke-width="4" opacity=".23" filter="blur(4px)"/>
-    <path d="${path}" fill="${note ? ink : 'var(--card)'}" fill-opacity="${note ? '.06' : '.4'}" stroke="${ink}" stroke-width="1.8" stroke-opacity=".9"/>
-    ${note ? '' : `<path d="${path}" fill="${ink}" opacity=".055"/>`}
-    <path d="${path}" fill="${note ? 'none' : 'url(#braki-sky)'}" fill-opacity=".6" stroke="url(#braki-rim)" stroke-width="1.15" stroke-opacity=".83"/>
-    <path class="glassSurface" d="${path}" fill="url(#braki-window)" fill-opacity="${note ? '.18' : '1'}"/>
+    <path d="${path}" fill="none" stroke="${ink}" stroke-width="4" opacity="var(--glassEdge)" filter="blur(4px)"/>
+    <path d="${path}" fill="${note ? ink : 'var(--card)'}" fill-opacity="${note ? '.06' : 'var(--glassBody)'}" stroke="${ink}" stroke-width="1.8" stroke-opacity=".9"/>
+    ${note ? '' : `<path d="${path}" fill="${ink}" opacity="var(--glassDye)"/>`}
+    <path d="${path}" fill="${note ? 'none' : 'url(#braki-sky)'}" fill-opacity="var(--glassSky)" stroke="url(#braki-rim)" stroke-width="1.15" stroke-opacity="var(--glassRim)"/>
+    <path class="glassSurface" d="${path}" fill="url(#braki-window)" fill-opacity="${note ? '.18' : 'var(--glassWindow)'}"/>
   </g>`
 }
 

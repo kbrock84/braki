@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from '../../ui/Icon.svelte'
   import { onMount, tick } from 'svelte'
-  import { applyGlassColor, defaultLightIntensity, glassColors, readGlassColor, violet } from '../../canvas/glass-settings.ts'
+  import { applyGlassColor, defaultLightIntensity, glassColorKey, glassColors, glassPalette, readGlassColor } from '../../canvas/glass-settings.ts'
   import ConnectionEffects from './ConnectionEffects.svelte'
   import { defaultGridVisibility, defaultTheme, themes, themeName } from '../../canvas/art/themes.js'
   import type { HeaderAction, SetStyle, SetLevel } from './mountHeader.svelte.ts'
@@ -21,15 +21,25 @@
   let jumps = $state(true)
   let compact = $state(false)
   let effects = $state(false)
-  let color = $state(readGlassColor())
-  let preset = $derived(glassColors.find(item => item.accent === color))
+  const defaults = Object.fromEntries(Object.entries(themes).map(([key, palette]) => [key, palette[2][1]]))
+  let colors = $state(Object.fromEntries(Object.entries(defaults).map(([key, ink]) => [key, readGlassColor(key, ink)])))
+  let color = $derived(colors[current])
 
-  onMount(() => applyGlassColor(color))
+  onMount(() => {
+    current = themeName()
+    applyGlassColor(current, colors[current])
+  })
+
+  function showTheme(key: string, preview = false) {
+    if (!preview) current = key
+    applyGlassColor(key, colors[key])
+    onstyle(key, preview)
+  }
 
   function selectColor(value: string) {
-    color = value
-    applyGlassColor(value)
-    try { localStorage.setItem('glassColor', value) } catch { /* Keep the session color. */ }
+    colors[current] = value
+    applyGlassColor(current, value)
+    try { localStorage.setItem(glassColorKey(current), value) } catch { /* Keep the session color. */ }
   }
 
   async function showEffects(open: boolean) {
@@ -39,7 +49,7 @@
   }
 
   function restore() {
-    if (themeName() !== current) onstyle(current, true)
+    if (themeName() !== current) showTheme(current, true)
   }
 
   function opening(event: ToggleEvent & { currentTarget: HTMLDivElement }) {
@@ -80,12 +90,12 @@
   </div>
   <h2>Theme</h2>
   {#each Object.entries(themes) as [key, palette]}
-    {@const [bg, fg] = palette[dark ? 2 : 1]}
-    {@const ink = key === 'blackglass' ? (dark ? 'var(--glass-night)' : 'var(--glass-day)') : fg}
+    {@const [bg] = palette[dark ? 2 : 1]}
+    {@const ink = glassPalette(colors[key])[dark ? 'accent' : 'day']}
     <button class="theme" aria-pressed={current === key}
-      onpointerenter={e => { if (e.pointerType === 'mouse' && key !== current) onstyle(key, true) }}
+      onpointerenter={e => { if (e.pointerType === 'mouse' && key !== current) showTheme(key, true) }}
       onpointerleave={restore}
-      onclick={() => { current = key; onstyle(key) }}>
+      onclick={() => showTheme(key)}>
       <svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true">
         <rect x=".5" y=".5" width="25" height="17" rx="4" fill={bg} stroke="var(--edge)" />
         <path d="M6 6h7v6h7" fill="none" stroke={ink} stroke-width="1.5" />
@@ -97,8 +107,8 @@
   {/each}
   <div class="lighting" role="group" aria-label="Glass color">
     <label for="glass-color">Glass color</label>
-    <output for="glass-color">{preset?.name ?? color.toUpperCase()}</output>
-    <button aria-label="Reset glass color" onclick={() => selectColor(violet)}>Reset</button>
+    <output for="glass-color">{glassPalette(color).name}</output>
+    <button aria-label="Reset glass color" onclick={() => selectColor(defaults[current])}>Reset</button>
     <div class="colors">
       {#each glassColors as item}
         <button class="swatch" style:--swatch={dark ? item.accent : item.day} aria-label={item.name}
