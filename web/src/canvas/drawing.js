@@ -7,7 +7,7 @@ import { impactCount, impactDistance } from '../features/review/codebase.js'
 import { sprite } from './art/art.js'
 import { artwork, W, H } from '../diagram/model.js'
 import { esc } from '../ui/ui.js'
-import { defaultGridVisibility, studioMode } from './art/themes.js'
+import { defaultGridVisibility, fitLabel, studioMode, themeName } from './art/themes.js'
 import { layers, flowCard, insets, card, cardFrame, shaped, shape, isShape } from './art/cards.js'
 import { accentOf, taskColor, noteInk } from './art/color.js'
 import { anchor, hex, scene, studio } from '../diagram/studio.js'
@@ -25,19 +25,19 @@ function systemCard(node,info,role,compact,color,box) {
   if(compact)return layers(`<title>${esc(node.text)} · ${esc(info.description)}</title>
     <rect x="1" y="1" rx="8" width="${compactCard.w-2}" height="${compactCard.h-2}" fill="var(--card)" stroke="${color}" ${inferred?'stroke-dasharray="5 4"':''}/>`,`
     <g transform="translate(10 8)">${sprite(kind,16,color)}</g>
-    <g font-family="Segoe UI, Arial, sans-serif">
+    <g font-family="var(--cardFont)">
       <text x="32" y="20" font-size="11" fill="var(--sub)">${label}${origin}</text>
-      <text x="11" y="41" font-size="14" font-weight="650" fill="var(--ink)">${esc(trim(node.text,21))}</text>
+      <text x="11" y="41" font-size="14" font-weight="650" fill="var(--ink)"${fitLabel(node.text,14,150)}>${esc(trim(node.text,21))}</text>
     </g>`,box)
   const detail=node.kind==='group'?node.count+' components · Open ↗':String(info.description||'')
   return layers(`<title>${esc(node.text)} · ${esc(info.description)}</title>
     <rect x="1" y="1" rx="9" width="224" height="80" fill="var(--card)" stroke="${color}" stroke-opacity=".8" ${inferred?'stroke-dasharray="5 4"':''}/>
     <rect x="2" y="2" rx="8" width="222" height="78" fill="${color}" fill-opacity=".055"/>`,`
     <g transform="translate(11 8)">${sprite(kind,19,color)}</g>
-    <g font-family="Segoe UI, Arial, sans-serif">
+    <g font-family="var(--cardFont)">
       <text x="37" y="22" font-size="11" font-weight="600" fill="var(--sub)">${label}${origin}</text>
-      <text x="13" y="45" font-size="15" font-weight="650" fill="var(--ink)">${esc(trim(node.text,24))}</text>
-      <text x="13" y="66" font-size="11.5" fill="var(--sub)">${esc(trim(detail,33))}</text>
+      <text x="13" y="45" font-size="15" font-weight="650" fill="var(--ink)"${fitLabel(node.text,15,195)}>${esc(trim(node.text,24))}</text>
+      <text x="13" y="66" font-size="11.5" fill="var(--sub)"${fitLabel(detail,11.5,198)}>${esc(trim(detail,33))}</text>
     </g>`,box)
 }
 function system(node,data){
@@ -98,8 +98,8 @@ export function block(node,graph,box=graph?.points?.[node.id],draft) {
     const writing=node.kind==='note'?noteWriting(name,bounds||noteSize(node),false,font,true):null
     return flowCard(node,sprite(role?.[1]||type,24,tone),tone,bounds,writing)
   }
-  const text = (x,y,size,weight,fill,value) =>
-    `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="Segoe UI, Arial, sans-serif">${esc(value)}</text>`
+  const text = (x,y,size,weight,fill,value,width=W) =>
+    `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" font-family="var(--cardFont)"${fitLabel(value,size,width-x-17)}>${esc(value)}</text>`
   if (node.kind === 'text') return text(12,46,18,600,accent||'var(--ink)',trim(name,21))
   if (node.kind==='note') {
     const bounds=box||noteSize(node)
@@ -111,7 +111,7 @@ export function block(node,graph,box=graph?.points?.[node.id],draft) {
     const frame=`<g transform="scale(${w/W} ${h/H})">${cardFrame(tone)}</g>`
     return layers(frame,`
       <g transform="translate(10 ${h/2-11})">${sprite(type,22,tone)}</g>
-      ${text(39,26,13,600,'var(--ink)',trim(name,group?18:19))}
+      ${text(39,26,13,600,'var(--ink)',trim(name,group?18:19),w)}
       ${group?text(39,43,11,400,'var(--sub)',(node.count??0)+' items · Open ↗'):''}`,box)
   }
   return card(node,sprite(type,48,tone),box)
@@ -302,7 +302,7 @@ export function artworkFile(graph,points,direction,css) {
     const {x,y,w,h}=points[n.id]
     const ink=taskColor(n,graph.data)
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${ink}" fill-opacity=".06" stroke="${ink}"/>
-    <text x="${x+16}" y="${y+25}" font-family="sans-serif" font-size="13" fill="var(--ink)">${esc(n.text)}</text>${n.preview?`<g transform="translate(${x} ${y})">${n.preview.content}</g>`:''}`
+    <text x="${x+16}" y="${y+25}" font-family="var(--cardFont)" font-size="13" fill="var(--ink)">${esc(n.text)}</text>${n.preview?`<g transform="translate(${x} ${y})">${n.preview.content}</g>`:''}`
   }).join('')
   const view=`${box.x-64} ${box.y-50} ${box.w+128} ${box.h+100}`
   const cards = graph.nodes.map(n=>`<g transform="translate(${points[n.id].x} ${points[n.id].y})">${block(n,graph)}</g>`).join('')
@@ -315,19 +315,26 @@ export function artworkFile(graph,points,direction,css) {
     const ink=badge.status==='Potential'?'#ce8e3d':'var(--highlight)'
     return `<g transform="translate(${x+9} ${y-13})"><title>${esc(badge.note)}</title>
       <rect width="${badge.text.length*6.5+13}" height="18" rx="5" fill="var(--bg)" stroke="${ink}"/>
-      <text x="6" y="13" font-size="11" font-family="sans-serif" fill="var(--ink)">${esc(badge.text)}</text></g>`
+      <text x="6" y="13" font-size="11" font-family="var(--cardFont)" fill="var(--ink)">${esc(badge.text)}</text></g>`
   }).join('')
   const visibility=parseFloat(css.getPropertyValue('--grid-visibility'))
   const gridOpacity=(Number.isFinite(visibility)?visibility:defaultGridVisibility/100)*(graph.data?.map ? .68 : 1)
+  const draft=themeName()==='draft'
+  const ruling=themeName()==='plotter' ? `<path d="M0 10H20M10 0V20" stroke="var(--dot)" stroke-opacity="${gridOpacity*.21}"/>` : ''
+  const sheet=draft ? `<g stroke="var(--dot)">
+    <path d="M.5 0V100M0 .5H100" stroke-opacity="${gridOpacity*.72}"/>
+    <path d="M20 0V100M40 0V100M60 0V100M80 0V100M0 20H100M0 40H100M0 60H100M0 80H100" stroke-opacity="${gridOpacity*.28}"/>
+  </g>` : ruling+`<circle cx="10" cy="10" r=".85" fill="var(--dot)" fill-opacity="${gridOpacity}"/>`
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${box.w+128}" height="${box.h+100}" viewBox="${view}">
     <defs>${reflections}
-      <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
-        <circle cx="10" cy="10" r=".85" fill="var(--dot)" fill-opacity="${gridOpacity}"/>
+      <pattern id="dots" width="${draft?100:20}" height="${draft?100:20}" patternUnits="userSpaceOnUse">
+        ${sheet}
       </pattern>
     </defs>
     <g transform="translate(${box.x-64} ${box.y-50})"><rect width="100%" height="100%" fill="var(--board)"/><rect width="100%" height="100%" fill="url(#dots)"/></g>
     ${headings}${frames}${lines}${cards}${badges}</svg>`
-  return svg.replace(/var\((--\w+)\)/g,(_,name)=>css.getPropertyValue(name).trim())
+  // A production stylesheet can serialize font names with double quotes.
+  return svg.replace(/var\((--\w+)\)/g,(_,name)=>esc(css.getPropertyValue(name).trim()))
 }
 
 export function miniWindow(box,viewport){

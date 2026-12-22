@@ -1,12 +1,13 @@
 <script lang="ts">
   import Icon from '../../ui/Icon.svelte'
-  import { onMount, tick } from 'svelte'
-  import { applyGlassColor, defaultLightIntensity, glassColors, readGlassColor, violet } from '../../canvas/glass-settings.ts'
+  import { tick } from 'svelte'
+  import { applyGlassColor, defaultLightIntensity, glassColorKey, glassColors, glassPalette, readGlassColor } from '../../canvas/glass-settings.ts'
   import ConnectionEffects from './ConnectionEffects.svelte'
-  import { defaultGridVisibility, defaultTheme, themes, themeName } from '../../canvas/art/themes.js'
+  import { defaultGridVisibility, themes, themeName } from '../../canvas/art/themes.js'
   import type { HeaderAction, SetStyle, SetLevel } from './mountHeader.svelte.ts'
 
-  let { dark, intensity, gridVisibility, onlevel, onaction, onstyle }: {
+  let { current, dark, intensity, gridVisibility, onlevel, onaction, onstyle }: {
+    current: string
     dark: boolean
     intensity: number
     gridVisibility: number
@@ -16,20 +17,26 @@
   } = $props()
 
   let trigger: HTMLButtonElement
-  let current = $state(defaultTheme)
   let flow = $state(false)
   let jumps = $state(true)
   let compact = $state(false)
   let effects = $state(false)
-  let color = $state(readGlassColor())
-  let preset = $derived(glassColors.find(item => item.accent === color))
+  const defaults = Object.fromEntries(Object.entries(themes).map(([key, palette]) => [key, palette[2][1]]))
+  let colors = $state(Object.fromEntries(Object.entries(defaults).map(([key, ink]) => [key, readGlassColor(key, ink)])))
+  let color = $derived(colors[current])
+  let tintLabel = $derived(current === 'draft' ? 'Pencil color' : current === 'plotter' ? 'Ink color' : 'Glass color')
 
-  onMount(() => applyGlassColor(color))
+  $effect(() => applyGlassColor(current, color))
+
+  function showTheme(key: string, preview = false) {
+    applyGlassColor(key, colors[key])
+    onstyle(key, preview)
+  }
 
   function selectColor(value: string) {
-    color = value
-    applyGlassColor(value)
-    try { localStorage.setItem('glassColor', value) } catch { /* Keep the session color. */ }
+    colors[current] = value
+    applyGlassColor(current, value)
+    try { localStorage.setItem(glassColorKey(current), value) } catch { /* Keep the session color. */ }
   }
 
   async function showEffects(open: boolean) {
@@ -39,7 +46,7 @@
   }
 
   function restore() {
-    if (themeName() !== current) onstyle(current, true)
+    if (themeName() !== current) showTheme(current, true)
   }
 
   function opening(event: ToggleEvent & { currentTarget: HTMLDivElement }) {
@@ -48,7 +55,6 @@
       return restore()
     }
     const { geometry, jumps: lines, studioMode } = document.documentElement.dataset
-    current = themeName()
     flow = geometry === 'flow'
     jumps = lines !== 'off'
     compact = studioMode === 'on'
@@ -80,12 +86,12 @@
   </div>
   <h2>Theme</h2>
   {#each Object.entries(themes) as [key, palette]}
-    {@const [bg, fg] = palette[dark ? 2 : 1]}
-    {@const ink = key === 'blackglass' ? (dark ? 'var(--glass-night)' : 'var(--glass-day)') : fg}
+    {@const [bg] = palette[dark ? 2 : 1]}
+    {@const ink = glassPalette(colors[key], key)[dark ? 'accent' : 'day']}
     <button class="theme" aria-pressed={current === key}
-      onpointerenter={e => { if (e.pointerType === 'mouse' && key !== current) onstyle(key, true) }}
+      onpointerenter={e => { if (e.pointerType === 'mouse' && key !== current) showTheme(key, true) }}
       onpointerleave={restore}
-      onclick={() => { current = key; onstyle(key) }}>
+      onclick={() => showTheme(key)}>
       <svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true">
         <rect x=".5" y=".5" width="25" height="17" rx="4" fill={bg} stroke="var(--edge)" />
         <path d="M6 6h7v6h7" fill="none" stroke={ink} stroke-width="1.5" />
@@ -95,10 +101,10 @@
       {#if current === key}<Icon name="check" size={15} />{/if}
     </button>
   {/each}
-  <div class="lighting" role="group" aria-label="Glass color">
-    <label for="glass-color">Glass color</label>
-    <output for="glass-color">{preset?.name ?? color.toUpperCase()}</output>
-    <button aria-label="Reset glass color" onclick={() => selectColor(violet)}>Reset</button>
+  <div class="lighting" role="group" aria-label={tintLabel}>
+    <label for="glass-color">{tintLabel}</label>
+    <output for="glass-color">{glassPalette(color, current).name}</output>
+    <button aria-label={'Reset ' + tintLabel.toLowerCase()} onclick={() => selectColor(defaults[current])}>Reset</button>
     <div class="colors">
       {#each glassColors as item}
         <button class="swatch" style:--swatch={dark ? item.accent : item.day} aria-label={item.name}
@@ -106,7 +112,7 @@
           {#if color === item.accent}<Icon name="check" size={14} />{/if}
         </button>
       {/each}
-      <input type="color" id="glass-color" title="Custom glass color" aria-label="Custom glass color"
+      <input type="color" id="glass-color" title={'Custom ' + tintLabel.toLowerCase()} aria-label={'Custom ' + tintLabel.toLowerCase()}
         value={color} oninput={e => selectColor(e.currentTarget.value)} />
     </div>
   </div>
@@ -132,6 +138,10 @@
     onclick={e => { compact = !compact; onaction('studio', e.currentTarget) }}>
     <Icon name="grid" size={16} />Studio mode
   </button>
+  <h2>About</h2>
+  <a href="https://github.com/kbrock84/braki" target="_blank" rel="noopener noreferrer">
+    <Icon name="code" size={16} />Braki on GitHub<Icon name="open" size={15} />
+  </a>
   {/if}
 </div>
 
@@ -152,6 +162,13 @@
     box-shadow: 0 8px 26px #0002, var(--lift);
   }
   h2 { margin: 12px 8px 5px; color: var(--sub); font-size: 12px; font-weight: 600 }
+  a {
+    display: flex; align-items: center; gap: 8px; padding: 0 9px; min-height: 31px;
+    color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 500;
+  }
+  a :global(svg:last-child) { margin-left: auto; color: var(--sub) }
+  a:hover { background: var(--soft); color: var(--highlight) }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
   #appearance button { height: 31px; width: 100%; gap: 8px; padding: 0 9px; font-size: 13px; border-radius: 6px }
   #appearance button:focus-visible { outline-offset: -2px }
   .pair { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 8px; background: var(--soft) }
