@@ -1,4 +1,4 @@
-.draftRulers {display:none}
+.draftRulers,.draftPaper {display:none}
 /* Graphite on warm stock. Only the paper carries texture, never the text. */
 :root[data-style=draft] {
   --cardFont:Consolas, Menlo, monospace;
@@ -23,12 +23,18 @@
     --soft:#303530;--wire:#cecbbf;--label:#242825;--labelLine:#565b55;
     --paper:#34332d;--noteEdge:#e1cb98;--noteInk:#efe4c4;
   }
-  & #board::before {
-    content:'';position:absolute;inset:0;pointer-events:none;
-    background:url('./graphite.svg') center/1040px 740px repeat;
+  & .draftPaper {
+    display:block;position:absolute;top:0;left:0;pointer-events:none;transform-origin:0 0;
+    background:url('./paper-grain.svg') repeat;
     mix-blend-mode:multiply;
   }
-  &[data-theme=dark] #board::before {filter:invert(1);mix-blend-mode:screen;opacity:.42}
+  &[data-theme=dark] .draftPaper {filter:invert(1);mix-blend-mode:screen;opacity:.42}
+  & #world::before {
+    content:'';pointer-events:none;position:absolute;left:0;top:-80px;width:1040px;height:740px;
+    background:url('./graphite.svg') no-repeat;
+    opacity:var(--draft-wear,1);
+  }
+  &[data-theme=dark] #world::before {filter:invert(1)}
   & #grid {
     --cell:calc(var(--pitch)/5);
     inset:0 calc(-1 * var(--pitch)) calc(-1 * var(--pitch)) 0;

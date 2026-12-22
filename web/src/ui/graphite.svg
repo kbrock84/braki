@@ -1,30 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="740" viewBox="0 0 1040 740">
-  <defs>
-    <filter id="tooth" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency=".65" numOctaves="3" stitchTiles="stitch"/>
-      <feColorMatrix type="saturate" values="0"/>
-    </filter>
-    <filter id="soft" x="-30%" y="-100%" width="160%" height="300%">
-      <feGaussianBlur stdDeviation="6 2.5"/>
-    </filter>
-    <g id="rub" fill="none" stroke="#302c28" stroke-linecap="round">
-      <g filter="url(#soft)" opacity=".12">
-        <path d="M1 6Q24 2 108 8M-7 14Q35 13 88 11" stroke-width="9"/>
-        <path d="M12 25Q60 20 78 16M40 32L72 27" stroke-width="4"/>
-      </g>
-      <path d="M-29 14L16 12M37 11L90 9M64 7l16 -1M90 5l35 1M39 22l-33 3M-2 18L15 16" opacity=".13" stroke-width=".65"/>
-      <path d="M18 10l39 -1M34 18l35 -5" stroke="#fff" stroke-width="3" opacity=".44"/>
+  <filter id="rub" x="-20%" y="-100%" width="140%" height="300%" color-interpolation-filters="sRGB">
+    <feGaussianBlur stdDeviation="5 2" result="soft"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".06 .22" numOctaves="2"/>
+    <feDisplacementMap in="soft" scale="8" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <g fill="none" stroke="#302c28" stroke-linecap="round">
+    <g transform="translate(58 69) rotate(-9)">
+      <path d="M4 8Q50 -2 139 5M20 15Q46 10 96 9M52 19L74 16" stroke-width="7" opacity=".105" filter="url(#rub)"/>
+      <path d="M28 6l42 -2M75 4h18M12 12l7 -1" stroke-width=".7" opacity=".13"/>
     </g>
-  </defs>
-  <g opacity=".75">
-    <use href="#rub" transform="translate(46 95) rotate(-24) scale(1.2 .88)"/>
-    <use href="#rub" transform="translate(888 525) rotate(32) scale(.9 1.2)"/>
-    <use href="#rub" transform="translate(261 633) rotate(-7) scale(-1.35 .8)" opacity=".7"/>
-    <use href="#rub" transform="translate(674 78) rotate(13) scale(.64)" opacity=".5"/>
+    <path d="M852 651Q882 652 926 678M893 661l33 13" stroke-width="11" opacity=".085" filter="url(#rub)"/>
   </g>
-  <g stroke="#363734" stroke-width=".65" fill="none" opacity=".14">
-    <path d="M24 94l197 .6M60 112V63M163 91v7M61 94a99 99 0 0 1 56 35M754 550l230 -.6M944 490v104"/>
-    <path d="M866 583A121 121 0 0 1 974 465M173 643l162 -.4M194 604v51" stroke-dasharray="21 5 3 6"/>
-  </g>
-  <rect width="1040" height="740" filter="url(#tooth)" opacity=".15"/>
 </svg>

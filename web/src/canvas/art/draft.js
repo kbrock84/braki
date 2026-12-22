@@ -29,20 +29,31 @@ function axis(vertical) {
 }
 
 export function draftGuides(world,grid){
+  const paper=document.createElement('div')
+  paper.className='draftPaper'
+  paper.setAttribute('aria-hidden','true')
+  grid.before(paper)
   const rulers=document.createElement('div')
   rulers.className='draftRulers'
   rulers.setAttribute('aria-hidden','true')
   const horizontal=axis(false), vertical=axis(true)
   rulers.append(horizontal.rail,vertical.rail)
+  world.after(rulers)
+  // Only the fine paper grain repeats. Rub marks live once on #world.
+  const tile=384
+  const phase=(offset,period)=>offset-Math.ceil(offset/period)*period
   return (x,y,scale,width,height)=>{
-    if(!rulers.isConnected)world.after(rulers)
+    world.style.setProperty('--draft-wear',Math.min(1,scale*1.65))
+    paper.style.width=Math.ceil(width/scale)+tile+'px'
+    paper.style.height=Math.ceil(height/scale)+tile+'px'
+    const left=phase(x,tile*scale), top=phase(y,tile*scale)
+    paper.style.transform=`translate3d(${left}px,${top}px,0) scale(${scale})`
     const unit=division(scale), pitch=unit*scale
     rulers.style.setProperty('--pitch',pitch+'px')
     grid.style.setProperty('--pitch',pitch+'px')
     horizontal.move(x,width,unit,pitch)
     vertical.move(y,height,unit,pitch)
     // Keep the sheet and ruler ticks on the same origin for negative pans too.
-    const phase=v=>v-Math.ceil(v/pitch)*pitch
-    grid.style.transform=`translate3d(${phase(x)}px,${phase(y)}px,0)`
+    grid.style.transform=`translate3d(${phase(x,pitch)}px,${phase(y,pitch)}px,0)`
   }
 }
