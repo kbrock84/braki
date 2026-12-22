@@ -8,6 +8,8 @@
 mod arrange;
 mod components;
 mod diagnostics;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod editing;
 #[cfg(any(target_arch = "wasm32", test))]
 mod editor;
 mod files;
@@ -35,13 +37,13 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 
-use diagnostics::{Reporter, Span};
+use diagnostics::Reporter;
 use icons::BUILT_IN_ICONS;
 use looks::{COLORS, DARK, LIGHT, Theme};
 use render::{Drawing, RenderContext, draw};
 use resolve::{Vocabulary, resolve};
 
-pub use diagnostics::{Diagnostic, Severity, Source};
+pub use diagnostics::{Diagnostic, Severity, Source, Span};
 pub use files::{FileOpener, plain as plain_path};
 pub use layout::{Layout, LayoutEdge, LayoutGroup, LayoutInput, LayoutNode, PlacedEdge, Placement, Rect};
 pub use looks::{Color, Paint};

@@ -135,9 +135,22 @@ Open [braki.dev](https://braki.dev/) and choose a sample or start a blank diagra
 Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable copy.
 
 Run `braki edit` for the terminal builder. Choose a file, press `n` to create one,
-or go straight to `braki edit diagrams/checkout.braki`. Press `a` to add a statement
-or `e` to edit source at the selected node. Ctrl+G applies the buffer to the graph.
-Use `u` and `U` for undo and redo. Ctrl+S saves to disk. Close with `q`.
+or go straight to `braki edit diagrams/checkout.braki`. Space opens graph actions.
+
+| Key | Action |
+| --- | --- |
+| `a`, `b` | Add a block or branch from the selection |
+| `g`, Enter | Create a group, then enter it to add children |
+| `r`, `v`, `d` | Rename, recolor or delete the selection |
+| `c` | Connect named blocks |
+| Shift+L | Save the layout direction in the diagram |
+| `e`, `:` | Edit source at the selected block or insert a statement |
+| Ctrl+G, Esc | Apply or cancel source changes |
+| `u`, `U` | Undo or redo |
+| Ctrl+S, `q` | Save to disk or close |
+
+Use Source to edit compound chains and unnamed endpoints. Direct edits preserve
+the surrounding source. The editor checks for changes on disk before saving.
 
 Run `braki edit --browser` to open a connected tab on [braki.dev](https://braki.dev/).
 Keep the terminal open while editing. Press Ctrl+C to disconnect.

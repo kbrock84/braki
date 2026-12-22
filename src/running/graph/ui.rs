@@ -62,6 +62,15 @@ impl Explorer {
         self.selected = i;
         self.scroll = 0;
     }
+    pub(super) fn restore_view(&mut self, old: Self) {
+        self.hide_panel = old.hide_panel;
+        self.viewport = old.viewport;
+        let locate = |i: usize| self.graph.nodes.iter().position(|n| n.group && n.title == old.graph.nodes[i].title);
+        self.scope = old.scope.and_then(locate);
+        self.expanded =
+            old.expanded.into_iter().filter_map(locate).filter(|&i| self.graph.nodes[i].parent == self.scope).collect();
+        self.reflow();
+    }
     fn reflow(&mut self) {
         self.layout = Layout::arrange(&self.graph, self.scope, self.viewport, self.direction, &self.expanded);
     }

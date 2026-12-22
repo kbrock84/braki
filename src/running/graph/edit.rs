@@ -1,4 +1,6 @@
 //! Source is authoritative. Only explicit Save writes to the project.
+mod actions;
+mod menu;
 mod text;
 use super::{
     Graph, Grid, Layout,
@@ -123,11 +125,16 @@ fn compile(project: &Project, name: &str, source: &str) -> Result<braki::Diagram
 }
 
 fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &mut Terminal) -> io::Result<()> {
-    let mut source = before.clone().unwrap_or_else(|| "diagram[Untitled](down)\n\n".into());
+    let mut source = before.clone().unwrap_or_else(|| {
+        let title = Path::new(name).file_stem().unwrap_or_default().to_string_lossy().replace(['_', '-'], " ");
+        format!("diagram[{title}](down)\n\n")
+    });
     let mut undo = Vec::new();
     let mut redo = Vec::new();
     let mut message = String::new();
     let mut selection = 0;
+    let mut focus = None::<String>;
+    let mut previous = None;
     'rebuild: loop {
         let result = compile(project, name, &source);
         let mut view = result.as_ref().ok().and_then(|d| {
@@ -137,6 +144,14 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                 return None;
             }
             let mut v = Explorer::new(graph, layout);
+            if let Some(id) = focus.take()
+                && let Some(i) = actions::targets(d).iter().position(|t| t.id == id)
+            {
+                selection = i
+            }
+            if let Some(old) = previous.take() {
+                v.restore_view(old);
+            }
             v.select(selection.min(v.graph.nodes.len() - 1));
             Some(v)
         });
@@ -166,7 +181,7 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                     1,
                     h - 1,
                     w - 2,
-                    "a Add   e Source   Ctrl+S Save   q Close   x Expand   L Layout   u Undo   t Theme",
+                    "Space Actions   a Add   b Branch   Ctrl+S Save   q Close   x Expand   L Layout   e Source   t Theme",
                     ACCENT,
                 );
                 if !message.is_empty() {
@@ -176,7 +191,13 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                 }
             }
             screen.paint(&mut grid)?;
-            let ev = next()?;
+            let mut ev = next()?;
+            if navigating
+                && matches!(ev,Event::Key(k) if k.code==Char(' ') || k.code==Char('?') || k.code==Char('p') && k.modifiers.contains(KeyModifiers::CONTROL))
+            {
+                let Some(i) = menu::pick(screen, &grid, "Graph actions", actions::ACTIONS)? else { continue };
+                ev = Event::Key(event::KeyEvent::from(Char(actions::ACTIONS[i].chars().next().unwrap())));
+            }
             if navigating && screen.preview(&ev) {
                 continue;
             }
@@ -195,8 +216,9 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                 }
                 if navigating {
                     message.clear();
+                    let code = if k.code == Delete { Char('d') } else { k.code };
                     let mut change = None;
-                    match k.code {
+                    match code {
                         Char('s') if ctrl => {
                             message = match &result {
                                 Err(e) => e.clone(),
@@ -247,7 +269,7 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                                 at,
                             )?;
                         }
-                        Char('a') => {
+                        Char(':') => {
                             if let Some(line) = input(
                                 screen,
                                 Some(&grid),
@@ -260,9 +282,38 @@ fn edit(project: &mut Project, name: &str, mut before: Option<String>, screen: &
                                 change = Some(format!("{source}{eol}{line}{eol}"));
                             }
                         }
+                        Char(key @ ('a' | 'b' | 'g' | 'r' | 'v' | 'c' | 'd' | 'L')) if !ctrl => {
+                            let Ok(d) = &result else {
+                                message = "Fix the source with e before editing the canvas".into();
+                                continue;
+                            };
+                            let mut action = actions::Actions {
+                                screen,
+                                grid: &grid,
+                                source: &source,
+                                document: d,
+                                selected: selection,
+                                notice: String::new(),
+                                focus: None,
+                            };
+                            if let Some(next) = action.apply(key)? {
+                                match compile(project, name, &next) {
+                                    Ok(_) => {
+                                        change = Some(next);
+                                        focus = action
+                                            .focus
+                                            .or_else(|| actions::targets(d).get(selection).map(|n| n.id.to_owned()));
+                                    }
+                                    Err(e) => message = format!("Unchanged   {e}"),
+                                }
+                            } else {
+                                message = action.notice;
+                            }
+                        }
                         _ => {}
                     }
                     if let Some(next) = change.filter(|s| *s != source) {
+                        previous = view.take();
                         if undo.len() == 64 {
                             undo.remove(0);
                         }
