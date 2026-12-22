@@ -4,7 +4,8 @@
 export const defaultTheme = 'blackglass'
 export const themes = {
   blackglass:['Black Glass',['#d8dce7','#5d36d8'],['#000000','#ad91ff']],
-  crt:['CRT Terminal',['#dce9df','#006436'],['#020906','#70ff9f']]
+  crt:['CRT Terminal',['#dce9df','#006436'],['#020906','#70ff9f']],
+  plotter:['Plotter',['#f5f3ec','#254fd3'],['#101827','#739bff']]
 }
 export const themeName = () => globalThis.document?.documentElement.dataset.style || defaultTheme
 export const studioMode = () => globalThis.document?.documentElement.dataset.studioMode === 'on'

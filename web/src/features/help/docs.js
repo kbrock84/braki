@@ -152,11 +152,13 @@ The editor opens in **Black Glass** and dark mode. Open the **Appearance** gear 
 
 In CRT Terminal, each note looks like a miniature monitor. The ¦>¦ prompt follows the last visible line as you type or resize the note. Use Shift+Enter for a new line. The prompt is part of the theme and stays out of your text.
 
-Both themes support Light and Dark across the editor, canvas and exported Canvas SVG. **Studio mode** gives you smaller controls, a single-column block list and compact cards. Switch it off for a roomier workspace. Flowchart symbols keep their shape, size and icons. Named colors adapt to the mode. Custom hex colors stay exact.
+Choose **Plotter** and **Light** for a warm drafting sheet, colored card edges and folded paper notes. Switching to Dark gives the same drawing a navy background. Use **Ink color** to change the accent. Reset restores Cobalt.
+
+Every theme supports Light and Dark across the editor, canvas and exported Canvas SVG. **Studio mode** gives you smaller controls, a single-column block list and compact cards. Switch it off for a roomier workspace. Flowchart symbols keep their shape, size and icons. Named colors adapt to the mode. Custom hex colors stay exact.
 
 Use **Appearance → Grid visibility** to adjust the grid in either mode. Set it to 0% to hide it or choose Reset to restore 45%. This browser remembers the setting and applies it to Canvas SVG exports. Dots scale with the diagram and fade at the widest views.
 
-In **Appearance → Glass color**, choose a preset or a custom color for the logo, controls and dark-mode light. This browser remembers a separate color for each theme. Reset restores Violet for Black Glass and Phosphor for CRT Terminal. Light mode keeps the white light and uses a darker accent.
+Use **Glass color** in Black Glass or CRT Terminal to choose a preset or a custom color for the logo, controls and dark-mode light. This browser remembers a separate accent for each theme. Reset restores Violet for Black Glass and Phosphor for CRT Terminal. Light mode keeps the white light and uses a darker accent.
 
 **Light intensity** applies across themes and ranges from 0% (off) to 150%. Reset restores 50%. Hovering over the header, logo, sidebar or a menu temporarily boosts the light there by 10%. Canvas SVG exports and reduced-motion mode use fixed reflections.
 

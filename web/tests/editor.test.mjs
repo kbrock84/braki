@@ -153,7 +153,7 @@ test('all themes export cards and flowcharts in both modes with custom colors in
         globalThis.document={documentElement:{dataset:{style,geometry,theme}}}
         const background=(isDark()?dark:light)[0]
         const properties = {
-          '--board':background, '--cardFont':'Example Mono, monospace',
+          '--board':background, '--cardFont':'"Example Mono", monospace',
           '--glassBody':'.72', '--glassEdge':'.38', '--glassDye':'.018',
           '--glassRim':'.32', '--glassSky':'.16', '--glassWindow':'.32'
         }
@@ -161,7 +161,7 @@ test('all themes export cards and flowcharts in both modes with custom colors in
         const svg = artworkFile(graph,layout(graph,m.direction),m.direction,css)
         assert.match(svg,/^<svg /)
         assert.match(svg,/class="glassSurface"/)
-        assert.match(svg,/font-family="Example Mono, monospace"/)
+        assert.match(svg,/font-family="&quot;Example Mono&quot;, monospace"/)
         assert.match(svg,/fill-opacity="\.72"/)
         assert.match(svg,/opacity="\.38" filter="blur\(4px\)"/)
         assert.ok(svg.includes(`fill="${theme==='dark'?dark[0]:light[0]}"`))
