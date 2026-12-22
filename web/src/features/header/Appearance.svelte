@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from '../../ui/Icon.svelte'
+  import { tick } from 'svelte'
+  import ConnectionEffects from './ConnectionEffects.svelte'
   import { themes, themeName } from '../../canvas/art/themes.js'
   import type { HeaderAction, SetStyle } from './mountHeader.svelte.ts'
 
@@ -16,13 +18,23 @@
   let flow = $state(false)
   let jumps = $state(true)
   let compact = $state(false)
+  let effects = $state(false)
+
+  async function showEffects(open: boolean) {
+    effects = open
+    await tick()
+    document.getElementById(open ? 'effects-back' : 'effects-open')?.focus()
+  }
 
   function restore() {
     if (themeName() !== current) onstyle(current, true)
   }
 
   function opening(event: ToggleEvent & { currentTarget: HTMLDivElement }) {
-    if (event.newState === 'closed') return restore()
+    if (event.newState === 'closed') {
+      effects = false
+      return restore()
+    }
     const { geometry, jumps: lines, studioMode } = document.documentElement.dataset
     current = themeName()
     flow = geometry === 'flow'
@@ -37,6 +49,9 @@
 </button>
 
 <div id="appearance" popover="auto" onbeforetoggle={opening} role="group" aria-label="Appearance">
+  {#if effects}
+    <ConnectionEffects onback={() => showEffects(false)} />
+  {:else}
   <div class="pair" role="group" aria-label="Color mode">
     <button aria-pressed={!dark} onclick={e => onaction('light', e.currentTarget)}><Icon name="sun" size={15} />Light</button>
     <button aria-pressed={dark} onclick={e => onaction('dark', e.currentTarget)}><Icon name="moon" size={15} />Dark</button>
@@ -79,10 +94,14 @@
     onclick={e => { jumps = !jumps; onaction('jumps', e.currentTarget) }}>
     <Icon name="connect" size={16} />Line jumps
   </button>
+  <button id="effects-open" onclick={() => showEffects(true)}>
+    <Icon name="flow" size={16} />Connection effects<Icon name="right" size={15} />
+  </button>
   <button class="toggle" role="switch" aria-checked={compact} title="Compact panels and cards"
     onclick={e => { compact = !compact; onaction('studio', e.currentTarget) }}>
     <Icon name="grid" size={16} />Studio mode
   </button>
+  {/if}
 </div>
 
 <style>
@@ -109,11 +128,13 @@
   #appearance .pair button:is(:hover, [aria-pressed=true]) { color: var(--ink) }
   #appearance .pair button[aria-pressed=true] { background: var(--bg); border-color: var(--border); box-shadow: var(--lift) }
   .theme, .toggle { justify-content: flex-start }
+  #effects-open :global(svg:last-child) { margin-left: auto }
   .theme[aria-pressed=true] { background: var(--chosen); color: var(--highlight) }
   #appearance .theme svg { width: 26px; height: 18px }
   .theme :global(svg + svg) { margin-left: auto }
   .lighting { display: grid; grid-template-columns: 1fr auto auto; gap: 0 8px; align-items: center; margin: 8px 8px 0; font-size: 12px }
   .lighting output { font-variant-numeric: tabular-nums; color: var(--sub) }
+  .lighting label { margin: 0; font-size: 12px }
   #appearance .lighting button { height: 24px; padding: 0 4px; font-size: 12px; color: var(--highlight) }
   #glass-intensity { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent) }
   .pair + .toggle { margin-top: 6px }

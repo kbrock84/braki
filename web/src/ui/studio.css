@@ -183,11 +183,20 @@
 #handles rect:hover {fill:var(--accent)}
 #board.bending #handles rect {display:none}
 .wire:is(:hover,.selected) {opacity:1}
-#wires.following .wire:not(.incident,.selected),
-#wires.crowded:has(.wire:hover) .wire:not(:hover,.selected) {opacity:.12}
+/* Leave intentionally muted trace and review edges at their existing opacity. */
+#wires.following .wire[opacity="1"]:not(.incident,.selected) {opacity:var(--wire-dim)}
 #wires.following .wire.incident {opacity:1}
-#wires.following .incident .stroke {stroke-width:2.6}
-.wire:is(:hover,.selected) .stroke {stroke-width:3}
+#wires.following .incident:not(.selected) .stroke {stroke-width:2.3}
+.wire.selected .stroke {stroke-width:3}
+@media (prefers-reduced-motion:no-preference) {
+  #wires .wire {transition:opacity var(--wire-fade,460ms) var(--wire-ease,ease-in-out)}
+  #wires .stroke {transition:stroke-width .2s ease-out}
+  .wirePulse {animation:wire-pulse 2.2s ease-in-out infinite}
+}
+@keyframes wire-pulse {
+  0%,100% {opacity:0}
+  50% {opacity:.54}
+}
 #trail {position:absolute;top:59px;left:20px;max-width:calc(100% - 40px);display:flex;flex-wrap:wrap;gap:5px;pointer-events:none}
 #trail>* {pointer-events:auto}
 #trail #crumbs:not(:empty) {position:static;max-width:100%;overflow:auto}

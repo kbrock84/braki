@@ -565,8 +565,8 @@ export function lanes(graph,points){
   return route
 }
 
-// Always lift the horizontal run, regardless of paint order. A real gap in
-// the vertical wire lets the grid, group tint and moving light show through.
+// Lift the horizontal run regardless of paint order. Keep both paths
+// continuous so a highlight can travel from one endpoint to the other.
 export function crossings(){
   const vertical=[],horizontal=[]
   return pairs=>{
@@ -580,8 +580,8 @@ export function crossings(){
       const hits=[]
       for(const r of flat?vertical:horizontal){
         if(r.lo+19>=at||r.hi-19<=at||low+19>=r.at||high-19<=r.at)continue
-        hits.push(r.at)
-        r.hits.push(at)
+        if(flat)hits.push(r.at)
+        else r.hits.push(at)
       }
       const xy=p=>flat?p+' '+at:at+' '+p
       const next=pairs[n+1]
@@ -601,19 +601,15 @@ export function crossings(){
   }
 }
 
-function bridges({flat,at,dir,hits}){
+function bridges({at,dir,hits}){
   if(!hits.length)return ''
   hits.sort((a,b)=>dir*(a-b))
   let path=''
   for(let i=0;i<hits.length;i++){
     const first=hits[i]
-    // Two close parallel wires share a crest. Merge overlapping gaps too.
-    while(i+1<hits.length&&Math.abs(hits[i+1]-hits[i])<=(flat?18:7))i++
+    // Two close parallel wires share a crest.
+    while(i+1<hits.length&&Math.abs(hits[i+1]-hits[i])<=18)i++
     const last=hits[i]
-    if(!flat){
-      path+=`V${first-5-dir*3.5}M${at} ${last-5+dir*3.5}`
-      continue
-    }
     const top=at-5
     path+=`H${first-8*dir}C${first-4*dir} ${at} ${first-4*dir} ${top} ${first} ${top}`
     if(last!==first)path+='H'+last

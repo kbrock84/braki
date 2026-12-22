@@ -3,6 +3,7 @@ import { $, $$, esc, toast, button, icon } from '../ui/ui.js'
 import { pixels } from './art/art.js'
 import { themeName } from './art/themes.js'
 import { glassLight } from './art/reflections.js'
+import { wireHover } from './wire-light.js'
 import { named, revealOffset } from '../diagram/model.js'
 import { slots, lanes, crossings, frameObstacles } from './routing.js'
 import { nearestSegment, turns } from './bends.js'
@@ -131,15 +132,7 @@ export function canvas(actions) {
   // On a dense map, isolate a file's immediate links without rearranging
   // anything. Index once per draw so pointer motion needn't scan the graph.
   const incident=new Map(),wireLayer=$('#wires')
-  let following
-  function follow(id){
-    const next=incident.get(id)
-    if(next===following)return
-    for(const wire of following||[])wire.classList.remove('incident')
-    following=next
-    wireLayer.classList.toggle('following',!!next)
-    for(const wire of next||[])wire.classList.add('incident')
-  }
+  const follow=wireHover(wireLayer)
   board.onpointerleave=()=>follow(null)
   function renderEdges() {
     follow(null)
@@ -147,19 +140,18 @@ export function canvas(actions) {
     handles(null)
     paths.clear()
     wireLayer.innerHTML=wires(graph,points,direction,paths)
-    const crowded=graph.edges.length>=20&&!graph.pivot
-    wireLayer.classList.toggle('crowded',crowded)
-    if(!crowded)return
+    const byIndex=new Map(graph.edges.map(edge=>[edge.index,edge]))
     for(const el of wireLayer.querySelectorAll('.wire')){
-      const edge=paths.get(+el.dataset.edge)?.edge
+      const edge=byIndex.get(+el.dataset.edge)
       if(!edge)continue
-      for(const id of [edge.a,edge.b]){
+      for(const id of new Set([edge.a,edge.b])){
         if(!incident.has(id))incident.set(id,[])
         incident.get(id).push(el)
       }
     }
   }
   function setTool(value,source=null) {
+    follow(null)
     first=source
     tool=value
     board.dataset.tool=value
@@ -376,8 +368,9 @@ export function canvas(actions) {
   }
   board.onpointermove=e=>{
     if(!gesture&&tool==='select'){
-      if(incident.size)follow(e.target.closest('.card')?.dataset.id)
       const wire=e.target.closest('.wire')
+      if(e.pointerType==='touch'||e.buttons)follow(null)
+      else follow(wire,incident.get(e.target.closest('.card,.frameHeader')?.closest('[data-id]')?.dataset.id))
       const line=wire&&paths.get(+wire.dataset.edge)
       if(line){
         const p=line.pairs

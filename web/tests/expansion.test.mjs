@@ -328,15 +328,27 @@ test('crossings have one arc with clearance from endpoints and never jump at a j
   assert.doesNotMatch(jump([[0,80],[100,80]]).path,/C/)
 })
 
-test('one smooth bridge clears both close wires in either paint order',()=>{
+test('one smooth bridge keeps both close wires continuous in either paint order',()=>{
   const jump=crossings()
   const left=jump([[50,-80],[50,80]])
   const bridge=jump([[100,0],[0,0]])
   const right=jump([[54,80],[54,-80]])
   assert.equal(bridge.path.match(/C/g).length,2)
   assert.match(bridge.path,/54 -5H50C/)
-  assert.match(left.path,/V-8.5M50 -1.5/)
-  assert.match(right.path,/V-1.5M54 -8.5/)
+  assert.equal(left.path,'M50 -80L50 80')
+  assert.equal(right.path,'M54 80L54 -80')
+})
+
+test('the inspector can add or remove both arrowheads regardless of source direction',()=>{
+  const text='diagram[Arrows](right)\n[A] > [B]\n'
+  const g=scene(parse(text),null,text)
+  const edge=g.edges[0]
+  Object.assign(edge,{arrow:false,back:false,look:{tip:'both'}})
+  const svg=wires(g,g.points,'Right')
+  assert.match(svg,/marker-start=/)
+  assert.match(svg,/marker-end=/)
+  Object.assign(edge,{arrow:true,back:true,look:{tip:'none'}})
+  assert.doesNotMatch(wires(g,g.points,'Right'),/marker-(start|end)=/)
 })
 
 test('blocked curves, straight lines and pinned elbows detour on the canvas and in export',()=>{

@@ -141,6 +141,10 @@ Pick Cobalt, Modern, Blueprint, Terminal, Neon, Neon glass, Black Glass or Pixel
 In Black Glass, move the pointer across nodes, group edges and editor controls. Dark mode uses violet light to bring out the node color. Light mode casts white light across frosted glass. Adjust **Light intensity** in Appearance from 0% (off) to 150%. Reset restores 100%. This browser remembers one setting for both modes. Canvas SVG exports and reduced-motion mode use fixed reflections.
 
 ## Follow a connection
+Hover over a line to follow its direction. Hover over a block to see all its connections. Lights follow the arrowheads, reverse on two-way connections and pulse in place on lines without arrows. These cues work even when the workflow is idle.
+
+Open **Appearance → Connection effects** to preview the animation. You can enable line and node hover separately and choose how much to dim other connections for each. Tune the fade, speed, size, color, brightness and pulse. Auto spaces the lights by line length. Busy blocks may show fewer lights per line to keep the canvas responsive. Set brightness to zero for dimming alone. Reset restores the defaults. This browser remembers your choices across themes. Your system’s reduced-motion setting turns the animation off.
+
 Automatic lines use the source block’s task type or architecture role. Picking a color for that block changes its automatic outgoing lines too. Select a connection to set a specific line color or switch back to **Auto**. Traces temporarily highlight the path in the story color. Change graphs highlight change impact.
 
 Automatic routing leaves space for other connections and arrowheads. Straight and curved lines detour when a card blocks the path. To pin a connection, select it and drag either endpoint to a block edge. Choose Auto in the From or To control to release that end.

@@ -244,6 +244,8 @@ export function wire(edge,points,graph,direction,routing){
     </g>` : ''
     const dash=look.pattern==='dots'?'2 5':edge.dashed?'6 5':''
     const marker='arrow'+edge.index
+    const forward=look.tip==='both'||(edge.arrow&&look.tip!=='none')
+    const backward=look.tip==='both'||(edge.back&&look.tip!=='none')
     const thick=edge.hit?3:1.7
     return `<g data-edge="${edge.index}" opacity="${edge.muted ? .14 : 1}" class="wire">
       <defs><marker id="${marker}" viewBox="0 0 10 10" refX="9.4" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -252,7 +254,7 @@ export function wire(edge,points,graph,direction,routing){
       ${themeName()==='glass'&&!dash?glass(path,color,2.35):''}
       ${themeName()==='neon'?`<path fill="none" stroke="${color}" stroke-width="5" opacity=".52" filter="blur(3px)" d="${path}"/>`:''}
       <path class="stroke" fill="none" stroke="${color}" stroke-opacity="${themeName()==='glass'&&!dash?0:1}" stroke-width="${thick}" d="${path}" stroke-linejoin="round" stroke-dasharray="${dash||'none'}"
-        ${edge.arrow&&look.tip!=='none'?'marker-end="url(#'+marker+')"':''} ${edge.back||look.tip==='both'?'marker-start="url(#'+marker+')"':''}/>
+        ${forward?'marker-end="url(#'+marker+')"':''} ${backward?'marker-start="url(#'+marker+')"':''}/>
       ${tagText}
       <circle data-end="start" display="none" cx="${x}" cy="${y}" r="7"/>
       <circle data-end="end" display="none" cx="${u}" cy="${v}" r="7"/></g>`
