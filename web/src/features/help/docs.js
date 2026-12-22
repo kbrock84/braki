@@ -167,7 +167,9 @@ Use **Glass color** in Black Glass or CRT Terminal to choose a preset or a custo
 ## Follow a connection
 Hover over a line to follow its direction. Hover over a block to see all its connections. Lights follow the arrowheads, reverse on two-way connections and pulse in place on lines without arrows. These cues work even when the workflow is idle.
 
-Open **Appearance → Connection effects** to preview the animation. You can enable line and node hover separately and choose how much to dim other connections for each. Tune the fade, speed, size, color, brightness and pulse. Auto spaces the lights by line length. Busy blocks may show fewer lights per line to keep the canvas responsive. Set brightness to zero for dimming alone. Reset restores the defaults. This browser remembers your choices across both modes. Your system’s reduced-motion setting turns the animation off.
+Open **Appearance → Connection effects** to preview the animation. You can enable line and node hover separately and choose how much to dim other connections for each. Tune the fade, speed, size, color, brightness and pulse. Auto spaces the lights by line length. Busy blocks may show fewer lights per line to keep the canvas responsive. Set brightness to zero for dimming alone. Reset restores the defaults. This browser remembers your choices across both modes.
+
+Turn on **Appearance → Reduced motion** for fixed reflections and instant connection highlights without moving lights or pulses. The editor starts with motion enabled. This browser remembers the switch across themes, independently of your system settings.
 
 Automatic lines use the source block’s task type or architecture role. Picking a color for that block changes its automatic outgoing lines too. Select a connection to set a specific line color or switch back to **Auto**. Traces temporarily highlight the path in the story color. Change graphs highlight change impact.
 

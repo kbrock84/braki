@@ -640,6 +640,10 @@ export function canvas(actions) {
   }).observe(board)
   return {
     setLight: light.setPower,previewNote,refreshNoteInk,
+    clearEffects() {
+      light.clear()
+      follow(null)
+    },
     draw,fit,keepView,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
     get graph(){return graph},get points(){return points},get autoFit(){return autoFit},

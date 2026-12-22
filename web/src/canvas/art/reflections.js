@@ -1,5 +1,6 @@
 import { W, H } from '../../diagram/model.js'
 import { glassHighlights } from '../../ui/glass.js'
+import { reducedMotion } from './themes.js'
 
 // One set of studio lights for the entire drawing, including standalone SVG.
 export const reflections = `
@@ -57,7 +58,6 @@ const spot = `<radialGradient id="braki-spot" gradientUnits="userSpaceOnUse" cx=
 </radialGradient>`
 
 export function glassLight(board, cards, screen, inside) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const highlights = glassHighlights(queueProjection)
   let targets = [], frames = [], pointer, frame, position, power = 1
   const pool = document.createElement('div')
@@ -147,7 +147,7 @@ export function glassLight(board, cards, screen, inside) {
     else highlights.track(event)
   }
   function move(event) {
-    if (!power || reduced.matches || event.pointerType === 'touch') return clear()
+    if (!power || reducedMotion() || event.pointerType === 'touch') return clear()
     const onCanvas = event.target === board || event.target.closest?.('#world')
     if (event.buttons && onCanvas) return clear()
     pointer = event
@@ -163,14 +163,12 @@ export function glassLight(board, cards, screen, inside) {
     queueProjection()
   }
   if ('onpointerrawupdate' in window) document.addEventListener('pointerrawupdate', track, {passive:true})
-  reduced.addEventListener('change', () => {
-    if (reduced.matches) clear()
-  })
   window.addEventListener('blur', clear)
   document.addEventListener('pointerleave', clear)
   document.addEventListener('pointercancel', clear)
   document.addEventListener('scroll', queueProjection, true)
   return {
+    clear,
     refresh() {
       // A dock or resize can shift the board beneath a stationary pointer.
       if (position) align()

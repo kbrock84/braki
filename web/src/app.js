@@ -17,7 +17,7 @@ import { openPicker } from './features/blocks/openPicker.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
 import { openDrafts, draft, bridge, fileName, directory, unique, save, receiveDisk, serialize } from './storage/storage.js'
 import { docs, keys, previewOrigin } from './features/help/docs.js'
-import { initialAppearance, isDark } from './canvas/art/themes.js'
+import { initialAppearance, isDark, reducedMotion } from './canvas/art/themes.js'
 import { isShape } from './canvas/art/cards.js'
 import { restyle, isColor, taskColor } from './canvas/art/color.js'
 
@@ -123,6 +123,7 @@ const savedDensity = recall('studioMode')
 document.documentElement.dataset.studioMode = savedDensity ?? (savedStyle && savedStyle !== 'studio' ? 'off' : 'on')
 if (savedDensity == null) remember('studioMode', document.documentElement.dataset.studioMode)
 document.documentElement.dataset.jumps=recall('jumps')==='off'?'off':'on'
+document.documentElement.dataset.reducedMotion=recall('reducedMotion')==='on'?'on':'off'
 const geometry = recall('geometry') ?? savedStyle
 document.documentElement.dataset.geometry = geometry === 'flow' ? 'flow' : 'cards'
 if (savedStyle === 'flow') remember('geometry', document.documentElement.dataset.geometry)
@@ -1003,6 +1004,12 @@ const actions={
   summary:()=>summary(board.graph,showTrace),
   changes:()=>openMap(true),guide:()=>guide(board.graph),find:()=>findNode(board.graph),
   jumps: () => canvasPreference('jumps', document.documentElement.dataset.jumps === 'off' ? 'on' : 'off'),
+  motion: () => {
+    const value = reducedMotion() ? 'off' : 'on'
+    document.documentElement.dataset.reducedMotion = value
+    remember('reducedMotion', value)
+    board.clearEffects()
+  },
   studio: () => canvasPreference('studioMode', document.documentElement.dataset.studioMode === 'on' ? 'off' : 'on'),
   cards: () => canvasPreference('geometry', 'cards'),
   flow: () => canvasPreference('geometry', 'flow'),

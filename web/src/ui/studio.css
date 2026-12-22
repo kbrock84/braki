@@ -210,11 +210,9 @@
 #wires.following .wire.incident {opacity:1}
 #wires.following .incident:not(.selected) .stroke {stroke-width:2.3}
 .wire.selected .stroke {stroke-width:3}
-@media (prefers-reduced-motion:no-preference) {
-  #wires .wire {transition:opacity var(--wire-fade,460ms) var(--wire-ease,ease-in-out)}
-  #wires .stroke {transition:stroke-width .2s ease-out}
-  .wirePulse {animation:wire-pulse 2.2s ease-in-out infinite}
-}
+:root:not([data-reduced-motion=on]) #wires .wire {transition:opacity var(--wire-fade,460ms) var(--wire-ease,ease-in-out)}
+:root:not([data-reduced-motion=on]) #wires .stroke {transition:stroke-width .2s ease-out}
+:root:not([data-reduced-motion=on]) .wirePulse {animation:wire-pulse 2.2s ease-in-out infinite}
 @keyframes wire-pulse {
   0%,100% {opacity:0}
   50% {opacity:.54}

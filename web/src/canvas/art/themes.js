@@ -18,6 +18,7 @@ export function initialAppearance(style, mode, prefersLight) {
 }
 export const themeName = () => globalThis.document?.documentElement.dataset.style || defaultTheme
 export const studioMode = () => globalThis.document?.documentElement.dataset.studioMode === 'on'
+export const reducedMotion = () => globalThis.document?.documentElement.dataset.reducedMotion === 'on'
 export const isDark = () => globalThis.document?.documentElement.dataset.theme==='dark'
 export const defaultGridVisibility = 45
 

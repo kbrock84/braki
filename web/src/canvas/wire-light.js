@@ -1,4 +1,5 @@
 import { settings } from './connection-settings.ts'
+import { reducedMotion } from './art/themes.js'
 
 const svg = (tag, attributes) => {
   const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -60,7 +61,6 @@ export function illuminate(paths, options) {
 }
 
 export function wireHover(layer) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let current, remove, active = []
   function show(wire, neighbors) {
     const next = wire ? settings.lines && wire : settings.nodes && neighbors
@@ -76,8 +76,7 @@ export function wireHover(layer) {
     layer.style.setProperty('--wire-ease', settings.easing)
     layer.style.setProperty('--wire-dim', 1-(wire ? settings.lineDim : settings.nodeDim)/100)
     for (const el of active) el.classList.add('incident')
-    if (!reduced.matches) remove = illuminate(active.map(el => el.querySelector('.stroke')), settings)
+    if (!reducedMotion()) remove = illuminate(active.map(el => el.querySelector('.stroke')), settings)
   }
-  reduced.addEventListener('change', () => show(null))
   return show
 }
