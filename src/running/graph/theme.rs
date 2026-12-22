@@ -214,13 +214,22 @@ impl Theme {
         };
         let rgb = env::var_os("WT_SESSION").is_some()
             || env::var("COLORTERM").is_ok_and(|v| matches!(v.as_str(), "truecolor" | "24bit"));
+        let [_, r, g, b] = colors[CARD as usize].to_be_bytes();
+        let light = 3 * u16::from(r) + 6 * u16::from(g) + u16::from(b) > 1500;
         let make = |code| {
             (0..256)
                 .map(|i| {
-                    if i >= colors.len() {
+                    let [r, g, b] = if i < colors.len() {
+                        let [_, r, g, b] = colors[i].to_be_bytes();
+                        [r, g, b]
+                    } else if code == 38 && light && i < 232 {
+                        // Explicit node colors occupy the xterm cube. Retain
+                        // their hue but lower the ink value on light paper.
+                        let n = i - 16;
+                        [n / 36, n / 6 % 6, n % 6].map(|v| [0, 31, 60, 82, 103, 121][v])
+                    } else {
                         return format!("\x1b[{code};5;{i}m");
-                    }
-                    let [_, r, g, b] = colors[i].to_be_bytes();
+                    };
                     if rgb {
                         return format!("\x1b[{code};2;{r};{g};{b}m");
                     }

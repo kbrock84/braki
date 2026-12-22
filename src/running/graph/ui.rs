@@ -25,7 +25,7 @@ pub struct Explorer {
     pub status: Vec<String>,
     pub active: Vec<bool>,
     pub output: Vec<String>,
-    jumps: Vec<(i32, usize)>,
+    jumps: Vec<(std::ops::Range<i32>, usize)>,
     hide_panel: bool,
     expanded: HashSet<usize>,
     direction: Direction,
@@ -262,7 +262,7 @@ impl Explorer {
                         self.details = false
                     } else if i32::from(m.column) >= self.viewport.0 {
                         let row = i32::from(m.row);
-                        if let Some(&(_, i)) = self.jumps.iter().find(|(y, _)| *y == row) {
+                        if let Some(&(_, i)) = self.jumps.iter().find(|(rows, _)| rows.contains(&row)) {
                             self.select(i)
                         } else if row == 3 {
                             self.hide_panel = true;
@@ -462,6 +462,7 @@ mod tests {
         view.select(view.graph.nodes.iter().position(|n| n.kind == "if").unwrap());
         view.draw(132, 32, "VIEW", true);
         assert_eq!(view.jumps.len(), 3);
+        assert!(view.jumps.iter().any(|(rows, _)| rows.len() == 2));
         assert!(view.jumps.iter().any(|(_, i)| view.graph.nodes[*i].title == "Backend"));
         view.draw(80, 24, "VIEW", true);
         assert!(view.jumps.is_empty());
