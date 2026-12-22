@@ -120,6 +120,16 @@ mod responsive {
     use unicode_width::UnicodeWidthStr;
 
     #[test]
+    fn only_inherited_colors_follow_the_terminal_palette() {
+        let (d, _) = braki::diagram("if[Ready?] > [Next](red) > [Done](#00abcc)", &Default::default());
+        let graph = Graph::new(&d);
+        assert_eq!(graph.nodes[0].color, theme::WAIT);
+        assert!(graph.nodes[1].color >= 16);
+        assert!(graph.nodes[2].color >= 16);
+        assert_ne!(graph.nodes[1].color, graph.nodes[2].color);
+    }
+
+    #[test]
     fn checkout_fits_a_split_terminal_and_keeps_the_retry_path() {
         let (d, _) = braki::diagram(include_str!("../../../examples/checkout.braki"), &braki::Options::default());
         let graph = Graph::new(&d);

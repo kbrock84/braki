@@ -20,6 +20,8 @@ pub struct Look {
     pub shape: Option<String>,
     pub icon: Option<String>,
     pub color: Option<Color>,
+    /// True only while the winning color comes from Braki's built-in types.
+    pub default_color: bool,
     pub fill: Option<Fill>,
     pub dashed: bool,
     pub thick: bool,
@@ -34,7 +36,10 @@ impl Look {
     pub fn add(&mut self, top: Look) {
         self.shape = top.shape.or(self.shape.take());
         self.icon = top.icon.or(self.icon.take());
-        self.color = top.color.or(self.color);
+        if top.color.is_some() {
+            self.color = top.color;
+            self.default_color = top.default_color;
+        }
         self.fill = top.fill.or(self.fill);
         self.dashed |= top.dashed;
         self.thick |= top.thick;

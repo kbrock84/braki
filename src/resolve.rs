@@ -141,6 +141,7 @@ struct End {
 
 struct Resolver<'a> {
     entry: Rc<Source>,
+    built_in: &'a Rc<Source>,
     reporter: &'a mut Reporter,
     vocabulary: &'a Vocabulary,
     open: &'a Opener<'a>,
@@ -173,7 +174,9 @@ pub fn resolve(
     open: &Opener,
     vars: &HashMap<String, String>,
 ) -> Diagram {
+    let built_in = Rc::new(Source { name: "built-in types".to_string(), text: BUILT_IN_TYPES.to_string() });
     let mut r = Resolver {
+        built_in: &built_in,
         entry: entry.clone(),
         reporter,
         vocabulary,
@@ -204,7 +207,6 @@ pub fn resolve(
             edges: Vec::new(),
         },
     };
-    let built_in = Rc::new(Source { name: "built-in types".to_string(), text: BUILT_IN_TYPES.to_string() });
     for source in std::iter::once(&built_in).chain(&vocabulary.types) {
         let statements = parse(source, r.reporter);
         r.collect(&statements, source, true);
@@ -904,6 +906,7 @@ impl Resolver<'_> {
                 }
             } else if let Some(color) = self.vocabulary.colors.get(w) {
                 look.color = Some(*color);
+                look.default_color = Rc::ptr_eq(source, self.built_in);
             } else if self.vocabulary.shapes.contains(w) && !on_edge {
                 look.shape = Some(w.to_string());
             } else if self.vocabulary.icons.contains(w) && (resolving.contains(&w) || !self.types.contains_key(w)) {

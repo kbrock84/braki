@@ -37,7 +37,7 @@ fn tint(color: Option<braki::Color>, kind: &str) -> u8 {
     }
     match kind {
         "run" | "api" => CODE,
-        "ask" | "if" | "input" => WAIT,
+        "ask" | "if" | "input" | "wait" | "timer" | "note" => WAIT,
         "claude" | "prompt" | "gpt" | "grok" => AGENT,
         "err" => ERROR,
         "ok" | "end" => OK,
@@ -77,7 +77,7 @@ impl Graph {
                 title: if title.is_empty() { name(&n.id) } else { title },
                 kind: name(kind),
                 detail: clean(&info),
-                color: tint(n.look.color, kind),
+                color: tint(n.look.color.filter(|_| !n.look.default_color), kind),
                 parent: parent(&n.group),
                 group: false,
             });
@@ -87,7 +87,7 @@ impl Graph {
                 title: name(&g.label),
                 kind: "group".into(),
                 detail: String::new(),
-                color: tint(g.look.color, "group"),
+                color: tint(g.look.color.filter(|_| !g.look.default_color), "group"),
                 parent: parent(&g.group),
                 group: true,
             });
