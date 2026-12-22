@@ -53,8 +53,8 @@ struct State {
     answer: Option<String>,
     stop: Option<Stop>,
     ended: bool,
-    /// Pages that haven't heard everything yet.
-    listening: usize,
+    /// Event streams and answer acknowledgements still in flight.
+    responding: usize,
 }
 
 impl Hub {
@@ -151,6 +151,16 @@ impl Hub {
         self.end(false, "stopped");
     }
 
+    // The last answer can finish the run before the page gets its HTTP status.
+    // Count the reply before waking the worker, without holding the lock over I/O.
+    fn with_response(&self, reply: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
+        self.state().responding += 1;
+        let result = reply();
+        self.state().responding -= 1;
+        self.changed.notify_all();
+        result
+    }
+
     /// Says how it ended, and waits until open pages know.
     pub fn end(&self, worked: bool, said: &str) {
         self.send(&json!({ "type": "ended", "worked": worked, "said": said }));
@@ -158,7 +168,7 @@ impl Hub {
         state.ended = true;
         self.changed.notify_all();
         let start = Instant::now();
-        while state.listening > 0 && start.elapsed() < Duration::from_secs(2) {
+        while state.responding > 0 && start.elapsed() < Duration::from_secs(2) {
             let wait = self.changed.wait_timeout(state, Duration::from_millis(100));
             state = wait.unwrap_or_else(|broken| broken.into_inner()).0;
         }
@@ -292,16 +302,12 @@ fn respond(mut stream: TcpStream, hub: &Hub, key: &str, port: u16) -> io::Result
     match (method.as_str(), path.as_str()) {
         ("GET", "/events") => {
             stream.write_all(head("200 OK", "application/x-ndjson", None).as_bytes())?;
-            hub.state().listening += 1;
-            let told = hub.tell(&mut stream);
-            hub.state().listening -= 1;
-            hub.changed.notify_all();
-            told
+            hub.with_response(|| hub.tell(&mut stream))
         }
-        ("POST", "/answer") => {
+        ("POST", "/answer") => hub.with_response(|| {
             let taken = serde_json::from_slice(&body).is_ok_and(|body| hub.answer(&body));
             send(&mut stream, if taken { "200 OK" } else { "409 Conflict" }, "text/plain", "")
-        }
+        }),
         ("POST", "/stop") => {
             let stop = hub.state().stop.clone();
             send(&mut stream, if stop.is_some() { "200 OK" } else { "409 Conflict" }, "text/plain", "")?;
