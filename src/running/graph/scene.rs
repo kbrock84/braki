@@ -21,6 +21,7 @@ pub struct Link {
 }
 pub struct Graph {
     pub title: String,
+    pub down: bool,
     pub nodes: Vec<Node>,
     pub links: Vec<Link>,
 }
@@ -101,7 +102,7 @@ impl Graph {
                 back: e.arrow_start,
             })
             .collect();
-        Self { title: name(&d.title), nodes, links }
+        Self { title: name(&d.title), down: d.placing.direction == Some(braki::Direction::Down), nodes, links }
     }
 
     pub fn child(&self, mut i: usize, scope: Option<usize>) -> Option<usize> {
@@ -114,6 +115,9 @@ impl Graph {
 
 #[derive(Default)]
 pub struct Layout {
+    pub vertical: bool,
+    pub card_w: i32,
+    pub card_h: i32,
     pub cards: Vec<usize>,
     pub pos: HashMap<usize, (i32, i32)>,
     pub edges: Vec<(usize, usize, usize)>,
@@ -171,6 +175,6 @@ impl Layout {
             *row += 1;
         }
         let w = (total.len() as i32 - 1) * COL + WIDTH + 2 * margin;
-        Self { cards, edges, pos, w, h: rows * ROW + 1 + detours * 2 }
+        Self { cards, edges, pos, w, h: rows * ROW + 1 + detours * 2, card_w: WIDTH, card_h: 4, vertical: false }
     }
 }
