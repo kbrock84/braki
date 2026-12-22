@@ -1,12 +1,31 @@
 // Only measure the chrome around the canvas. Frames use the existing world
 // coordinates, so even a large diagram needs no layout reads per graph item.
-export function glassHighlights() {
+export function glassHighlights(refresh) {
   const panels = document.querySelectorAll(
     'header, #sidebar, #inspector, #code, [popover], #menu, #map, .topleft, #zoom, #toolbox, #trail, #empty, #problems, #toast'
   )
   const dialogs = document.getElementsByTagName('dialog')
   const control = 'button:not(.swatch), input, select, textarea, .search, .switch, .bar, [role=option], a, kbd, #brand, .wordmark, #workspace, #explore, #crumbs'
   let lit = new Map()
+
+  // A discovered project can have hundreds of rows in a short scroll area.
+  // Track visible controls when the sidebar changes, outside the pointer loop.
+  const sidebar = document.querySelector('#sidebar')
+  const visible = new Set()
+  const visibility = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (isIntersecting) visible.add(target)
+      else visible.delete(target)
+    }
+    refresh()
+  }, {root: sidebar})
+  function observeSidebar() {
+    visibility.disconnect()
+    visible.clear()
+    for (const el of sidebar.querySelectorAll(control)) visibility.observe(el)
+  }
+  new MutationObserver(observeSidebar).observe(sidebar, {childList:true, subtree:true})
+  observeSidebar()
 
   function paint(next) {
     for (const el of lit.keys()) {
@@ -15,6 +34,7 @@ export function glassHighlights() {
       el.style.removeProperty('--glass-at')
     }
     for (const [el, position] of next) {
+      if (lit.get(el) === position) continue
       if (!lit.has(el)) el.classList.add('glassLit')
       el.style.setProperty('--glass-at', position)
     }
@@ -39,11 +59,15 @@ export function glassHighlights() {
       // controls inside nearby panels, never walk the diagram's node buttons.
       function illuminate(panel) {
         if (!light(panel, 180)) return
-        for (const el of panel.querySelectorAll(control)) {
-          if (!next.has(el)) light(el, 180)
+        const controls = panel === sidebar ? visible : panel.querySelectorAll(control)
+        for (const el of controls) {
+          if (!next.has(el)) light(el, el.matches('button, input, select, textarea, a, kbd') ? 110 : 180)
         }
       }
-      for (const panel of panels) illuminate(panel)
+      for (const panel of panels) {
+        if (!at && panel.closest('#board') && !panel.contains(pointer.target)) continue
+        illuminate(panel)
+      }
       for (const dialog of dialogs) if (dialog.open) illuminate(dialog)
       const button = pointer.target.closest?.('#world button:not(.face,.port)')
       if (button) light(button, 110, true)

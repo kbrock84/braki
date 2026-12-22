@@ -18,6 +18,7 @@
 
 <style>
   .glow { display: none }
+  .glow, .glow use { --glass-at: inherit }
   .wordmark { overflow: visible }
   .wordmark:global(.glassLit) .glow {
     display: inline;

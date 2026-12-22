@@ -51,8 +51,8 @@ const spot = `<radialGradient id="braki-spot" gradientUnits="userSpaceOnUse" cx=
 
 export function glassLight(board, cards, screen, inside) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const highlights = glassHighlights()
-  let targets = [], frames = [], pointer, frame, power = 1
+  const highlights = glassHighlights(queueProjection)
+  let targets = [], frames = [], pointer, frame, position, power = 1
   const pool = document.createElement('div')
   pool.className = 'glassLight'
   function hide(target) {
@@ -63,10 +63,12 @@ export function glassLight(board, cards, screen, inside) {
   }
   function project() {
     frame = null
-    const p = screen(pointer)
-    const at = inside(p)
+    if (!position) {
+      highlights.project(pointer, null, [])
+      return
+    }
+    const at = inside(position)
     highlights.project(pointer, at, frames)
-    pool.style.transform = `translate(${p.x}px,${p.y}px)`
     // Work in diagram coordinates. Pan and zoom never require a DOM read per node.
     for (const target of targets) {
       const {box, surface, id} = target
@@ -107,36 +109,69 @@ export function glassLight(board, cards, screen, inside) {
       target.active = true
     }
   }
-  function refresh() {
+  function queueProjection() {
     if (pointer && !frame) frame = requestAnimationFrame(project)
+  }
+  function leaveCanvas() {
+    if (!position) return
+    position = null
+    pool.remove()
+    targets.forEach(hide)
   }
   function clear() {
     if (!pointer) return
     cancelAnimationFrame(frame)
     pointer = frame = null
-    pool.remove()
+    leaveCanvas()
     highlights.clear()
-    targets.forEach(hide)
+  }
+  function place(x, y) {
+    pool.style.transform = `translate3d(${x}px,${y}px,0)`
+  }
+  function align() {
+    position = screen(pointer)
+    place(position.x, position.y)
+  }
+  // Some browsers hold pointermove until the next frame. Use earlier samples
+  // only for the composited halo, without measuring layout or walking the scene.
+  function track(event) {
+    if (!position || event.buttons || event.pointerId !== pointer.pointerId) return
+    place(position.x + event.clientX - pointer.clientX, position.y + event.clientY - pointer.clientY)
   }
   function move(event) {
     if (!power || reduced.matches || event.pointerType === 'touch') return clear()
-    if (event.buttons && (event.target === board || event.target.closest?.('#world'))) return clear()
-    if (!pointer) board.insertBefore(pool, board.querySelector('#world'))
+    const onCanvas = event.target === board || event.target.closest?.('#world')
+    if (event.buttons && onCanvas) return clear()
     pointer = event
-    refresh()
+    // Move the composited light immediately. Only the secondary reflections
+    // need a frame callback, and menu hovers should never repaint the graph.
+    if (onCanvas) {
+      if (!position) board.insertBefore(pool, board.querySelector('#world'))
+      align()
+    } else {
+      leaveCanvas()
+    }
+    queueProjection()
   }
-  reduced.addEventListener('change', clear)
+  if ('onpointerrawupdate' in window) board.addEventListener('pointerrawupdate', track, {passive:true})
+  reduced.addEventListener('change', () => {
+    if (reduced.matches) clear()
+  })
   window.addEventListener('blur', clear)
   document.addEventListener('pointerleave', clear)
   document.addEventListener('pointercancel', clear)
-  document.addEventListener('scroll', refresh, true)
+  document.addEventListener('scroll', queueProjection, true)
   return {
-    refresh,
+    refresh() {
+      // A dock or resize can shift the board beneath a stationary pointer.
+      if (position) align()
+      queueProjection()
+    },
     setPower(value) {
       power = value
       document.documentElement.style.setProperty('--glass-power', String(value))
       if (!power) clear()
-      else refresh()
+      else queueProjection()
     },
     mount(points) {
       const hover = pointer

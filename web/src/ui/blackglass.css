@@ -1,3 +1,9 @@
+/* Moving a panel's light must not invalidate every descendant's styles. */
+@property --glass-at {
+  syntax:"<length>+";
+  inherits:false;
+  initial-value:0px 0px;
+}
 :root[data-style][data-theme=light] {
   --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#a3a7b8;
   --paper:#fff;--noteEdge:#789eaa;--noteInk:#182d43;
@@ -73,7 +79,7 @@
   & button.bar:hover {background-color:var(--soft)}
   & .glassLight {
     position:absolute;pointer-events:none;inset:-260px auto auto -260px;width:520px;height:520px;
-    background:var(--lamp);
+    background:var(--lamp);will-change:transform;
   }
   & .glassLit:not(:where(.frame,.topleft,#trail,#empty,.wordmark)) {
     --rim-size:180px;--rim-strength:1;--rim-base:var(--border);
@@ -92,6 +98,7 @@
   /* A narrow wash along the rim keeps even a large group's interior clear. */
   & .frame.glassLit::before,
   & .frame.glassLit::after {
+    --glass-at:inherit;
     content:'';position:absolute;inset:-1px;pointer-events:none;
     border:2px solid transparent;
     border-image:radial-gradient(180px at var(--glass-at),rgb(var(--shine) / calc(.85 * var(--glass-power))),transparent) 1;
