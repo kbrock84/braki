@@ -1,0 +1,83 @@
+/* Plotter uses ink on drafting stock. The grid and the pointer light still
+   track the same canvas coordinates as in the glass themes. */
+:root[data-style=plotter] {
+  --glassBody:1;--glassDye:.035;
+  --glassSky:0;--glassWindow:0;--glassRim:0;--glassEdge:0;
+  --cardFont:Segoe UI, Arial, sans-serif;
+  --rule:color-mix(in srgb,var(--dot) 21%,transparent);
+  --shadow-ink:color-mix(in srgb,var(--ink) 12%,transparent);
+  --lift:0 1px 2px var(--shadow-ink),0 5px 14px #221d1107;
+
+  &[data-theme=light] {
+    --bg:#fffefa;--board:#f5f3ec;--card:#fffefa;
+    --ink:#202833;--sub:#525d69;--faint:#727984;
+    --border:#d6d5ce;--edge:#c0c3c0;--line:#73808d;--soft:#efeee8;
+    --wire:#455b75;--dot:#8c98a4;--label:#fffefa;--labelLine:#d4d5ce;
+    --paper:#fff9d8;--noteEdge:#c0881e;--noteInk:#693f06;
+    --taskGray:#626b75;--taskRed:#bf3441;--taskOrange:#c35314;--taskYellow:#9b6800;--taskGreen:#29734c;
+    --taskTeal:#007b71;--taskBlue:#235add;--taskPurple:#7447c0;--taskPink:#ac316c;--taskCyan:#006c98;
+    --shine:var(--glass-rgb);
+    --lamp:radial-gradient(closest-side,rgb(255 255 252 / calc(.8 * var(--glass-power))),transparent);
+  }
+  &[data-theme=dark] {
+    --bg:#141e2e;--board:#101827;--card:#1d2b41;
+    --ink:#eff3fb;--sub:#b5c3d6;--faint:#8f9fb8;
+    --border:#2e4056;--edge:#445875;--line:#8198bd;--soft:#223047;
+    --wire:#a6bad7;--dot:#6985ac;--label:#19263a;--labelLine:#36506d;
+    --paper:#312e25;--noteEdge:#eab960;--noteInk:#ffd47a;
+    --shadow-ink:#0005;
+    --taskGray:#b7c4d5;--taskRed:#ff8891;--taskOrange:#ffab74;--taskYellow:#f1c66b;--taskGreen:#7ad9a3;
+    --taskTeal:#60d6c6;--taskBlue:#8db9ff;--taskPurple:#c1a2ff;--taskPink:#ff9ac6;--taskCyan:#79daf9;
+  }
+
+  &[data-glass-tint] {--chosen:color-mix(in srgb,var(--accent) 11%,var(--bg))}
+  & #grid {
+    background-image:var(--dots),
+      linear-gradient(90deg,transparent calc(50% - 1px),var(--rule) 50%,transparent calc(50% + 1px)),
+      linear-gradient(transparent calc(50% - 1px),var(--rule) 50%,transparent calc(50% + 1px));
+  }
+  & .wordmark {
+    --mark-opacity:1;--mark-width:0;--mark-accent:var(--accent);color:var(--ink);
+  }
+  & .wordmark .glow {color:var(--accent);filter:none}
+  & #sidebar .sectionHead h2 {
+    display:flex;align-items:center;gap:8px;font-weight:700;color:var(--sub);
+  }
+  & #sidebar .sectionHead h2::before {
+    content:'';width:16px;height:10px;
+    background:repeating-linear-gradient(-60deg,var(--accent) 0 1.5px,transparent 1.5px 4px);
+  }
+  & :is(button:not(.port,.swatch,.face),input,textarea,select,.search,.switch,.bar,#appearance .pair,#map,#menu,[popover],dialog,kbd) {
+    border-radius:5px;
+  }
+  & :is(.bar,#map,#crumbs:not(:empty),[popover],#menu,dialog) {
+    background:var(--bg);box-shadow:var(--lift);backdrop-filter:none;
+  }
+  & #diagrams :is(.row,.chosen) {border-radius:4px}
+  & #diagrams .chosen {box-shadow:none;color:var(--highlight)}
+  & .switch .active, & #toolbox .active {
+    box-shadow:0 1px 2px var(--shadow-ink);background:var(--bg);
+    border-color:var(--border);color:var(--accent);
+  }
+  & #toolbox .active {background:var(--chosen);box-shadow:none}
+  & button.primary {box-shadow:0 2px 0 var(--shadow-ink);color:var(--bg)}
+  & .glassLit:not(.frame,.wordmark) {
+    border-image:none!important;
+    background-image:radial-gradient(var(--rim-size) at var(--glass-at),
+      rgb(var(--shine) / calc(.12 * var(--glass-power))),transparent)!important;
+  }
+  & #world .frame {
+    border-radius:6px;background:color-mix(in srgb,var(--tone) 4%,transparent);
+    border-color:color-mix(in srgb,var(--tone) 56%,var(--border));
+  }
+  & .frameHeader {border-bottom:1px dashed color-mix(in srgb,var(--tone) 34%,transparent)}
+  & .frameHeader .grip {color:color-mix(in srgb,var(--tone) 67%,var(--ink))}
+  & .frameHeader .grip small {color:inherit}
+  & #world .toggle {border-radius:3px}
+  & #world .card .toggle {border-radius:4px 4px 0 0}
+  & .face {filter:drop-shadow(0 2px 0 var(--shadow-ink));border-radius:5px}
+  & .wire rect {rx:4px}
+  & .glassGlint {fill-opacity:.12;stroke-opacity:0}
+  & .glassBloom {fill:none;stroke:var(--tone);stroke-width:4;stroke-opacity:.55;filter:blur(3px)}
+  & .paperNote .glassBloom {stroke-width:3}
+}

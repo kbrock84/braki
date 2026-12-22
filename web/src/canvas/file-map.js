@@ -1,6 +1,7 @@
 import { esc } from '../ui/ui.js'
 import { accentOf } from './art/color.js'
 import { shaped, layers } from './art/cards.js'
+import { fitLabel } from './art/themes.js'
 import { extent } from '../diagram/studio.js'
 import { impactLabel, impactDistance } from '../features/review/codebase.js'
 
@@ -33,7 +34,7 @@ export function fileCard(n,g){
     <rect x="1" y="1" width="220" height="54" rx="8" fill="var(--card)" stroke="${border}" stroke-width="${active?2:1}"/>`,`
     <rect x="11" y="15" width="28" height="26" rx="5" fill="${accent}" fill-opacity=".1"/>
     <text x="25" y="32" text-anchor="middle" font-family="Consolas,monospace" font-size="11" font-weight="600" fill="${accent}">${esc(trim(ext,4)||'·')}</text>
-    <text x="49" y="23" font-family="Segoe UI,sans-serif" font-size="13" font-weight="600" fill="var(--ink)">${esc(title)}</text>
+    <text x="49" y="23" font-family="var(--cardFont)" font-size="13" font-weight="600" fill="var(--ink)"${fitLabel(title,13,note||checked?138:155)}>${esc(title)}</text>
     <text x="49" y="40" font-family="Consolas,monospace" font-size="11" fill="${status?accent:'var(--sub)'}" xml:space="preserve">${esc(meta)}</text>
     ${note?`<path transform="translate(193 13)" d="M1 1H14V10H8L4 14V10H1Z" fill="none" stroke="var(--sub)" stroke-width="1.3" stroke-linejoin="round"/>`:''}
     ${checked?'<path d="M194 37l4 4 8-9" fill="none" stroke="var(--yesInk)" stroke-width="2"/>':''}`,g.points[id])
@@ -146,7 +147,7 @@ export function fileView(g,model,{all=false,focus=null,trace=null}={}){
 
 export function headingSVG({name,x,y,count}){
   return `<g transform="translate(${x} ${y})">
-    <text x="3" y="13" font-family="Segoe UI,sans-serif" font-size="13" font-weight="600" fill="var(--ink)">${esc(name)}</text>
+    <text x="3" y="13" font-family="var(--cardFont)" font-size="13" font-weight="600" fill="var(--ink)">${esc(name)}</text>
     <text x="218" y="13" font-family="Consolas,monospace" font-size="12" text-anchor="end" fill="var(--sub)">${name==='Selected file'?'':count}</text>
     <path d="M2 21H220" stroke="var(--edge)"/></g>`
 }

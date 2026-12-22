@@ -148,11 +148,21 @@ Open **Review** to jump to a changed file, inspect added and removed line counts
   'Shapes and color': `## Change the whole canvas
 Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
 
-Black Glass is the default theme. The editor opens in dark mode. Use the **Appearance** gear to switch between Light and Dark. Both modes apply to the editor, canvas and exported Canvas SVG. **Studio mode** gives you smaller controls, a single-column block list and compact cards. Switch it off for a roomier workspace. Flowchart symbols keep their shape, size and icons. Named colors adapt to the mode. Custom hex colors stay exact.
+The editor follows your system appearance until you choose a theme or color mode. Light starts in **Draft** and dark starts in **Black Glass**. Open the **Appearance** gear and hover over a theme to preview it. Click a theme or mode to save the pair in this browser. Try **CRT Terminal** for monospaced lettering, glowing outlines and a faint reflection on the glass.
+
+In CRT Terminal, each note looks like a miniature monitor. The ¦>¦ prompt follows the last visible line as you type or resize the note. Use Shift+Enter for a new line. The prompt is part of the theme and stays out of your text.
+
+Choose **Plotter** and **Light** for a warm drafting sheet, colored card edges and folded paper notes. Switching to Dark gives the same drawing a navy background. Use **Ink color** to change the accent. Reset restores Cobalt.
+
+Choose **Draft** and **Light** for graphite on graph paper. **Pencil color** changes the construction lines and controls. Blocks and arrows keep their task colors. On wide canvases the rulers show diagram coordinates and adjust as you zoom. Set **Grid visibility** to Off to hide the grid and rulers together. SVG exports include the grid and leave out the rulers and paper smudges.
+
+Every theme supports Light and Dark across the editor, canvas and exported Canvas SVG. **Studio mode** gives you smaller controls, a single-column block list and compact cards. Switch it off for a roomier workspace. Flowchart symbols keep their shape, size and icons. Named colors adapt to the mode. Custom hex colors stay exact.
 
 Use **Appearance → Grid visibility** to adjust the grid in either mode. Set it to 0% to hide it or choose Reset to restore 45%. This browser remembers the setting and applies it to Canvas SVG exports. Dots scale with the diagram and fade at the widest views.
 
-In Black Glass, open **Appearance → Glass color** to choose a preset or a custom color for the logo, controls and dark-mode light. Light mode keeps the white light and uses a darker accent. **Light intensity** ranges from 0% (off) to 150%. Reset restores Violet and 50% independently. Hovering over the header, logo, sidebar or a menu temporarily boosts the light there by 10%. This browser remembers your choices across both modes. Canvas SVG exports and reduced-motion mode use fixed reflections.
+Use **Glass color** in Black Glass or CRT Terminal to choose a preset or a custom color for the logo, controls and dark-mode light. This browser remembers a separate accent for each theme. Reset restores Violet for Black Glass and Phosphor for CRT Terminal. Light mode keeps the white light and uses a darker accent.
+
+**Light intensity** applies across themes and ranges from 0% (off) to 150%. Reset restores 50%. Hovering over the header, logo, sidebar or a menu temporarily boosts the light there by 10%. Canvas SVG exports and reduced-motion mode use fixed reflections.
 
 ## Follow a connection
 Hover over a line to follow its direction. Hover over a block to see all its connections. Lights follow the arrowheads, reverse on two-way connections and pulse in place on lines without arrows. These cues work even when the workflow is idle.
