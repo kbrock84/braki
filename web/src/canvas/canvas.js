@@ -1,7 +1,5 @@
 import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.js'
 import { $, $$, esc, toast, button, icon } from '../ui/ui.js'
-import { pixels } from './art/art.js'
-import { themeName } from './art/themes.js'
 import { glassLight } from './art/reflections.js'
 import { wireHover } from './wire-light.js'
 import { named, revealOffset } from '../diagram/model.js'
@@ -30,21 +28,15 @@ export function canvas(actions) {
   const center = () => point(board.clientWidth/2,board.clientHeight/2)
   const world=$('#world'),grid=$('#grid'),map=$('#map'),scaleText=$('#scale')
   const light=glassLight(board,$('#cards'),screen,inside)
-  let miniBounds,windowRect,lastScale,lastStep
+  let miniBounds,windowRect,lastScale
   function transform() {
     light.refresh()
     // Only the viewport changes while panning. Keep the map and grid layers.
     const width=board.clientWidth,height=board.clientHeight
     world.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`
-    // Dots scale continuously with the world. Only fixed-width line grids
-    // need a coarser interval to stay legible at overview zoom.
-    const lines=!graph?.data.map && ['blueprint','terminal'].includes(themeName())
-    const step=20*scale*(lines&&scale<.55?2:1)
-    if(lastStep!==step){
-      grid.style.backgroundSize=`${step}px ${step}px`
-      lastStep=step
-    }
+    const step=20*scale
     if(lastScale!==scale){
+      grid.style.backgroundSize=`${step}px ${step}px`
       grid.style.setProperty('--grid-scale',scale)
       scaleText.textContent=Math.round(scale*100)+'%'
       // Keep the disclosure readable when Fit shrinks a large architecture.
@@ -246,9 +238,9 @@ export function canvas(actions) {
         <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
       </div>`
     }).join('')
-    light.mount(themeName()==='blackglass'?points:null)
+    light.mount(points)
     $('#empty').hidden=!!(graph.nodes.length+graph.frames.length)
-    $('#empty').innerHTML= model.valid ? `<img src="${pixels()?'bot':'mark'}.svg" width="52" alt=""><h2>What happens first?</h2>${button('browse','plus','Add a block','border')}`
+    $('#empty').innerHTML= model.valid ? `<img src="mark.svg" width="52" alt=""><h2>What happens first?</h2>${button('browse','plus','Add a block','border')}`
       : `<h2>Check the diagram source</h2>${button('code','code','Open code','border')}`
     miniBounds=extent(points)
     map.innerHTML=minimap(graph,points,miniBounds)

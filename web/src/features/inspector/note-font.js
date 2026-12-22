@@ -1,7 +1,6 @@
 import { esc } from '../../ui/ui.js'
 import { familyName, fontSize, fontStyles, genericFonts, noteFont } from '../../diagram/notes.js'
 import { noteInk } from '../../canvas/art/color.js'
-import { themeName } from '../../canvas/art/themes.js'
 
 let installed
 const common = ['Arial','Calibri','Cambria','Comic Sans MS','Consolas','Courier New','Georgia',
@@ -16,7 +15,7 @@ export function fontControls() {
     <div class="fontPair">
       <select name="family" aria-label="Font family"></select>
       <input name="fontSize" aria-label="Font size in pixels" title="Font size in pixels"
-        type="number" min="${fontSize.min}" max="${fontSize.max}" placeholder="${themeName()==='blackglass'?15:14}">
+        type="number" min="${fontSize.min}" max="${fontSize.max}" placeholder="15">
     </div>
     <input hidden name="customFont" aria-label="Custom font family" placeholder="Enter a font family" maxlength="100" autocomplete="off">
     <button type="button" data-load hidden>Load installed fonts</button>

@@ -63,8 +63,8 @@ export function resolvedColor(paint,fallback){
 // Preserve hue while giving lettering more contrast than the glass edge.
 export function noteInk(node,explicit) {
   if(typeof explicit==='string'&&/^#[\da-f]{6}$/i.test(explicit))return explicit
-  const {theme,style}=globalThis.document?.documentElement.dataset||{}
-  const edge=accentOf(node)||(style==='blackglass'?'var(--noteEdge)':taskColor(node))
+  const {theme}=globalThis.document?.documentElement.dataset||{}
+  const edge=accentOf(node)||'var(--noteEdge)'
   const color=resolvedColor(edge,colorOf(node)||palette.yellow)
   const rgb=color.slice(1).match(/../g).map(pair=>parseInt(pair,16))
   const min=Math.min(...rgb), range=Math.max(...rgb)-min

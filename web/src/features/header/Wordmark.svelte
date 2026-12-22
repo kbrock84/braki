@@ -1,8 +1,7 @@
 <svg class="wordmark" viewBox="0 0 122 38" role="img" aria-label="[braki]">
-  <g id="braki-mark" fill="currentColor" fill-opacity="var(--mark-opacity, 1)" stroke="var(--mark-edge, none)" stroke-width="var(--mark-width, 1.1)">
-    <path class="solid" d="M13 4H5v30h8m96 0h8V4h-8" fill="none" stroke="var(--accent)" stroke-width="4.8" stroke-linejoin="round"/>
+  <g id="braki-mark" fill="currentColor" fill-opacity="var(--mark-opacity, .24)" stroke="currentColor" stroke-width="var(--mark-width, 1.1)">
     <g color="var(--mark-accent, var(--accent))">
-      <path class="glass" d="M3 2h10v4.5H7.5v25H13V36H3Z M119 2h-10v4.5h5.5v25H109V36h10Z"/>
+      <path d="M3 2h10v4.5H7.5v25H13V36H3Z M119 2h-10v4.5h5.5v25H109V36h10Z"/>
       <circle cx="102" cy="6" r="3.1"/>
     </g>
     <g fill-rule="evenodd">
@@ -19,16 +18,7 @@
 
 <style>
   .glow { display: none }
-  /* The glow's SVG use instance inherits the same bracket shape. */
-  .solid { display: var(--solid-brackets, inline) }
-  .glass { display: var(--glass-brackets, none) }
-  :global([data-style=blackglass]) .wordmark {
-    overflow: visible;
-    --solid-brackets: none;
-    --glass-brackets: inline;
-    --mark-opacity: .24;
-    --mark-edge: currentColor;
-  }
+  .wordmark { overflow: visible }
   .wordmark:global(.glassLit) .glow {
     display: inline;
     --mark-opacity: .04;

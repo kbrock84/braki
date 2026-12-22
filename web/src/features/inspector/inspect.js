@@ -5,7 +5,7 @@ import { $, button, close, esc, icon } from '../../ui/ui.js'
 import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
 import { sprite } from '../../canvas/art/art.js'
 import { bindColor, colorPanel, isColor, resolvedColor } from '../../canvas/art/color.js'
-import { shapes, isShape } from '../../canvas/art/themes.js'
+import { shapes, isShape } from '../../canvas/art/cards.js'
 import { isNoteSize, minNote, maxSide, noteSize, sizeLook, setNoteFont } from '../../diagram/notes.js'
 import { fontControls, bindNoteFont } from './note-font.js'
 

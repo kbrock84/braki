@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { add, byId, compiler, expression, layout, position, positions, revealOffset, samples, view } from '../src/diagram/model.js'
 import { colorOf, colorPanel, isColor, restyle, noteInk } from '../src/canvas/art/color.js'
-import { isDark, isShape, shape, shapes, themes } from '../src/canvas/art/themes.js'
+import { isDark, themes } from '../src/canvas/art/themes.js'
+import { isShape, shape, shapes } from '../src/canvas/art/cards.js'
 import { artworkFile, size } from '../src/canvas/drawing.js'
 import { isNoteSize, sizeLook, noteFont, setNoteFont } from '../src/diagram/notes.js'
 import { annotate, studio, removeHints } from '../src/diagram/studio.js'
@@ -142,6 +143,7 @@ test('all themes export cards and flowcharts in both modes with custom colors in
         const css={getPropertyValue:key=>key==='--board'?background:'#223344'}
         const svg = artworkFile(graph,layout(graph,m.direction),m.direction,css)
         assert.match(svg,/^<svg /)
+        assert.match(svg,/class="glassSurface"/)
         assert.ok(svg.includes(`fill="${theme==='dark'?dark[0]:light[0]}"`))
         assert.match(svg,/&lt;script&gt;&amp;/)
         assert.match(svg,/#123abc/)

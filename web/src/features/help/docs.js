@@ -41,7 +41,7 @@ Drag the lower-right corner of a note to resize it. Press Esc during a drag to c
 
 Unconnected notes keep their canvas positions during auto layout, including when you switch layout methods. A note inside a group moves with that group. Connect a note with a wire to arrange it with the other blocks.
 
-Under **Font**, choose a family, size, alignment and emphasis. **Auto** picks a high-contrast shade of the note border for the current theme. Pick a text color or enter its hex value to keep it fixed. Choose **Apply** to save, or **Reset font** and then **Apply** to restore theme defaults.
+Under **Font**, choose a family, size, alignment and emphasis. **Auto** picks a high-contrast shade of the note border for the current color mode. Pick a text color or enter its hex value to keep it fixed. Choose **Apply** to save, or **Reset font** and then **Apply** to restore theme defaults.
 
 **Load installed fonts** asks the browser for a list of families when supported. You can also type a name under **Custom family**. The diagram and exported SVG store the family name. If another device lacks that font, its browser uses a fallback. No font files are uploaded.
 
@@ -148,16 +148,16 @@ Open **Review** to jump to a changed file, inspect added and removed line counts
   'Shapes and color': `## Change the whole canvas
 Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
 
-Pick Cobalt, Modern, Blueprint, Terminal, Neon, Neon glass, Black Glass or Pixel art. **Studio mode** gives you smaller controls, a single-column block list and compact cards in any theme. Switch it off for a roomier workspace. Flowchart symbols keep their shape and size. Hover over a theme to preview it. Click to keep it. Light and Dark change the whole editor, including the canvas, controls and exported Canvas SVG. The editor starts in dark mode. Your choice stays in effect when you switch themes or reopen the editor. Flowchart shapes keep their icons across themes. Named colors adapt to the palette and light or dark mode. Custom hex colors stay exact.
+Black Glass is the default theme. The editor opens in dark mode. Use the **Appearance** gear to switch between Light and Dark. Both modes apply to the editor, canvas and exported Canvas SVG. **Studio mode** gives you smaller controls, a single-column block list and compact cards. Switch it off for a roomier workspace. Flowchart symbols keep their shape, size and icons. Named colors adapt to the mode. Custom hex colors stay exact.
 
-Use **Appearance → Grid visibility** to adjust the grid in any theme. Set it to 0% to hide it or choose Reset to restore 45%. This browser remembers the setting and applies it to Canvas SVG exports. Dots scale with the diagram and fade at the widest views.
+Use **Appearance → Grid visibility** to adjust the grid in either mode. Set it to 0% to hide it or choose Reset to restore 45%. This browser remembers the setting and applies it to Canvas SVG exports. Dots scale with the diagram and fade at the widest views.
 
 In Black Glass, open **Appearance → Glass color** to choose a preset or a custom color for the logo, controls and dark-mode light. Light mode keeps the white light and uses a darker accent. **Light intensity** ranges from 0% (off) to 150%. Reset restores Violet and 50% independently. Hovering over the header, logo, sidebar or a menu temporarily boosts the light there by 10%. This browser remembers your choices across both modes. Canvas SVG exports and reduced-motion mode use fixed reflections.
 
 ## Follow a connection
 Hover over a line to follow its direction. Hover over a block to see all its connections. Lights follow the arrowheads, reverse on two-way connections and pulse in place on lines without arrows. These cues work even when the workflow is idle.
 
-Open **Appearance → Connection effects** to preview the animation. You can enable line and node hover separately and choose how much to dim other connections for each. Tune the fade, speed, size, color, brightness and pulse. Auto spaces the lights by line length. Busy blocks may show fewer lights per line to keep the canvas responsive. Set brightness to zero for dimming alone. Reset restores the defaults. This browser remembers your choices across themes. Your system’s reduced-motion setting turns the animation off.
+Open **Appearance → Connection effects** to preview the animation. You can enable line and node hover separately and choose how much to dim other connections for each. Tune the fade, speed, size, color, brightness and pulse. Auto spaces the lights by line length. Busy blocks may show fewer lights per line to keep the canvas responsive. Set brightness to zero for dimming alone. Reset restores the defaults. This browser remembers your choices across both modes. Your system’s reduced-motion setting turns the animation off.
 
 Automatic lines use the source block’s task type or architecture role. Picking a color for that block changes its automatic outgoing lines too. Select a connection to set a specific line color or switch back to **Auto**. Traces temporarily highlight the path in the story color. Change graphs highlight change impact.
 
@@ -178,7 +178,7 @@ Colors and shapes apply immediately. Undo reverses the last change. Use **Apply*
 tests = run("Run tests", "npm test")(hexagon #df347b)
 ~~~
 
-Export **Canvas SVG** to share the current theme, shapes and positions. Export **Braki source** to let someone edit the diagram.`,
+Export **Canvas SVG** to share the current colors, shapes and positions. Export **Braki source** to let someone edit the diagram.`,
   'Sub-diagrams': `A sub-diagram can keep ten related steps under one card. Double-click the card, use the sidebar tree, or choose Open in its inspector. Use the breadcrumb to come back.
 
 ## Steps in one workflow

@@ -1,4 +1,4 @@
-:root[data-style=blackglass][data-theme=light] {
+:root[data-style][data-theme=light] {
   --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#a3a7b8;
   --paper:#fff;--noteEdge:#789eaa;--noteInk:#182d43;
   --ink:#141528;--sub:#494e65;--border:#c5cbdb;--edge:#959eb5;--line:#828ba3;
@@ -9,7 +9,7 @@
     rgb(255 255 255 / calc(.64 * var(--glass-power))) 28%,
     rgb(255 255 255 / calc(.24 * var(--glass-power))) 63%,transparent);
 }
-:root[data-style=blackglass][data-theme=dark] {
+:root[data-style][data-theme=dark] {
   --bg:#050507;--card:#08090f;--board:#000;--dot:#303043;
   --ink:#f7f7ff;--sub:#b2b2c9;--faint:#85859e;--border:#1b1a23;--edge:#2a2837;--line:#666485;
   --accent:#ad91ff;--highlight:#ccbaff;--chosen:#291e48;--wire:#b2a8f3;--soft:#171620;
@@ -23,7 +23,7 @@
     rgb(112 29 255 / calc(.165 * var(--glass-power))) 31%,
     rgb(83 12 252 / calc(.05 * var(--glass-power))) 65%,transparent);
 }
-:root[data-style=blackglass] {
+:root[data-style] {
   /* Compute once from the saved level so menus inside the header don't compound it. */
   --menu-power:calc(var(--glass-power) * 1.1);
   & :is(header,#sidebar,#menu,[popover]):hover {--glass-power:var(--menu-power)}

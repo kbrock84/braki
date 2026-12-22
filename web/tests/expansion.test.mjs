@@ -231,7 +231,7 @@ other = [Other](#123abc)
   try {
     for(const style of Object.keys(themes))for(const theme of ['dark','light']){
       globalThis.document={documentElement:{dataset:{style,theme,geometry:'flow'}}}
-      const colors=styleSheet.split(`:root[data-style=${style}][data-theme=${theme}] {`).slice(1).map(s=>s.split('}')[0]).join('')
+      const colors=styleSheet.split(`:root[data-style][data-theme=${theme}] {`).slice(1).map(s=>s.split('}')[0]).join('')
       const g=scene(model,null,text)
       for(const n of g.nodes){
         assert.match(block(n,g),/class="flowIcon"[^>]*><svg/)

@@ -17,7 +17,8 @@ import { openPicker } from './features/blocks/openPicker.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
 import { openDrafts, draft, bridge, fileName, directory, unique, save, receiveDisk, serialize } from './storage/storage.js'
 import { docs, keys, previewOrigin } from './features/help/docs.js'
-import { themes, themeName, isShape, isDark } from './canvas/art/themes.js'
+import { defaultTheme, themes, isDark } from './canvas/art/themes.js'
+import { isShape } from './canvas/art/cards.js'
 import { restyle, isColor, taskColor } from './canvas/art/color.js'
 
 import { size } from './canvas/drawing.js'
@@ -106,14 +107,18 @@ function theme(dark,save=true) {
   }
 }
 const savedStyle = recall('style')
-document.documentElement.dataset.style = Object.hasOwn(themes, savedStyle) ? savedStyle : 'studio'
-// Before Studio was a toggle, only the original blue palette used the compact layout.
+const activeStyle = Object.hasOwn(themes, savedStyle) ? savedStyle : defaultTheme
+document.documentElement.dataset.style = activeStyle
+// Older versions tied density and flowchart shapes to the theme. Migrate
+// those choices before replacing a retired theme with the default.
 const savedDensity = recall('studioMode')
-document.documentElement.dataset.studioMode = savedDensity ?? (themeName() === 'studio' ? 'on' : 'off')
+document.documentElement.dataset.studioMode = savedDensity ?? (savedStyle && savedStyle !== 'studio' ? 'off' : 'on')
 if (savedDensity == null) remember('studioMode', document.documentElement.dataset.studioMode)
 document.documentElement.dataset.jumps=recall('jumps')==='off'?'off':'on'
-document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
-// Earlier versions remembered a second preference for the technical themes.
+const geometry = recall('geometry') ?? savedStyle
+document.documentElement.dataset.geometry = geometry === 'flow' ? 'flow' : 'cards'
+if (savedStyle === 'flow') remember('geometry', document.documentElement.dataset.geometry)
+if (savedStyle && savedStyle !== activeStyle) remember('style', activeStyle)
 const savedMode = recall('theme') || recall('technical-mode')
 theme(savedMode !== 'light', false)
 function canvasPreference(key, value) {
@@ -124,7 +129,6 @@ function canvasPreference(key, value) {
 function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
-  navigation.blocks.style = value
   if (model) drawCanvas()
   noteInspector?.refreshInk()
 }
@@ -1101,7 +1105,6 @@ async function init() {
   registerIcons(icons)
   types = blockTypes(builtins)
   navigation.blocks.kinds = types
-  navigation.blocks.style = themeName()
   try {browser=await openDrafts(samples)} catch {
     browser={files:Object.entries(samples).map(([name,text])=>draft(name,text)),offline:true,write:async()=>{throw Error('Browser storage unavailable. Download your draft.')}}
   }

@@ -3,7 +3,7 @@
   import { onMount, tick } from 'svelte'
   import { applyGlassColor, defaultLightIntensity, glassColors, readGlassColor, violet } from '../../canvas/glass-settings.ts'
   import ConnectionEffects from './ConnectionEffects.svelte'
-  import { defaultGridVisibility, themes, themeName } from '../../canvas/art/themes.js'
+  import { defaultGridVisibility, defaultTheme, themes, themeName } from '../../canvas/art/themes.js'
   import type { HeaderAction, SetStyle, SetLevel } from './mountHeader.svelte.ts'
 
   let { dark, intensity, gridVisibility, onlevel, onaction, onstyle }: {
@@ -16,7 +16,7 @@
   } = $props()
 
   let trigger: HTMLButtonElement
-  let current = $state('studio')
+  let current = $state(defaultTheme)
   let flow = $state(false)
   let jumps = $state(true)
   let compact = $state(false)
@@ -95,24 +95,22 @@
       {#if current === key}<Icon name="check" size={15} />{/if}
     </button>
   {/each}
-  {#if current === 'blackglass'}
-    <div class="lighting" role="group" aria-label="Glass color">
-      <label for="glass-color">Glass color</label>
-      <output for="glass-color">{preset?.name ?? color.toUpperCase()}</output>
-      <button aria-label="Reset glass color" onclick={() => selectColor(violet)}>Reset</button>
-      <div class="colors">
-        {#each glassColors as item}
-          <button class="swatch" style:--swatch={dark ? item.accent : item.day} aria-label={item.name}
-            title={item.name} aria-pressed={color === item.accent} onclick={() => selectColor(item.accent)}>
-            {#if color === item.accent}<Icon name="check" size={14} />{/if}
-          </button>
-        {/each}
-        <input type="color" id="glass-color" title="Custom glass color" aria-label="Custom glass color"
-          value={color} oninput={e => selectColor(e.currentTarget.value)} />
-      </div>
+  <div class="lighting" role="group" aria-label="Glass color">
+    <label for="glass-color">Glass color</label>
+    <output for="glass-color">{preset?.name ?? color.toUpperCase()}</output>
+    <button aria-label="Reset glass color" onclick={() => selectColor(violet)}>Reset</button>
+    <div class="colors">
+      {#each glassColors as item}
+        <button class="swatch" style:--swatch={dark ? item.accent : item.day} aria-label={item.name}
+          title={item.name} aria-pressed={color === item.accent} onclick={() => selectColor(item.accent)}>
+          {#if color === item.accent}<Icon name="check" size={14} />{/if}
+        </button>
+      {/each}
+      <input type="color" id="glass-color" title="Custom glass color" aria-label="Custom glass color"
+        value={color} oninput={e => selectColor(e.currentTarget.value)} />
     </div>
-    {@render level('glass-intensity', 'Light intensity', intensity, 150, defaultLightIntensity, v => onlevel('glassIntensity', v))}
-  {/if}
+  </div>
+  {@render level('glass-intensity', 'Light intensity', intensity, 150, defaultLightIntensity, v => onlevel('glassIntensity', v))}
   {@render level('grid-visibility', 'Grid visibility', gridVisibility, 100, defaultGridVisibility, v => onlevel('gridVisibility', v))}
   <h2>Shapes</h2>
   <div class="pair" role="group" aria-label="Shapes">

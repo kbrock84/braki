@@ -1,8 +1,4 @@
 :root[data-studio-mode=on] {--header:48px;--side:210px}
-:root[data-style=studio][data-theme] {
-  --accent:#415ddc;--highlight:#344fcd;--chosen:#e9efff;
-  --board:#f6f8fc;--wire:#8491ab;--ink:#1a263e;--line:#cbd4e4;--dot:#d4dceb;
-}
 /* Reveal connection detail on demand in dense architecture overviews. */
 .wire:not(:hover,.selected) .detail {display:none}
 .architectureDialog {width:min(568px,94vw);overflow-wrap:anywhere}
@@ -68,7 +64,6 @@
 :root[data-style] #board.mapping #grid {
   background-image:var(--dots);opacity:calc(var(--dot-opacity) * .68)
 }
-:root[data-style=terminal] #board.mapping::after {display:none}
 #board.mapping .face {filter:none;border-radius:7px}
 #board.reading .face {cursor:pointer}
 #board.reading .port {display:none}
@@ -98,18 +93,11 @@
   .topleft>* {flex-shrink:0}
   #board #zoom {top:auto;bottom:60px;right:10px}
 }
-:root[data-style=studio][data-theme=dark] {
-  --board:#10141e;--dot:#293044;--bg:#171d29;--soft:#222a3a;--card:#202938;
-  --accent:#87a4ff;--highlight:#a1bbff;--chosen:#243456;--ink:#edf2fe;
-  --border:#2a3447;--wire:#879ab8;--line:#43516a;--sub:#a4b0c5;
-}
 [data-studio-mode=on] :is(header,#inspector,#sidebar) button:not(.swatch, :where(#appearance button)) {font-size:12px;height:29px;gap:6px}
 [data-studio-mode=on] header button svg {width:16px;height:16px}
 [data-studio-mode=on] #name {font-size:14px}
 [data-studio-mode=on] #brand {padding-left:14px}
 [data-studio-mode=on] .wordmark {width:93px}
-:root[data-style=studio] button.primary {background:#415ddc;border-color:#3c57cf;border-radius:6px}
-:root[data-style=studio] button.primary:hover {background:#314bbe}
 [data-studio-mode=on] #workspace {padding:9px 8px;max-height:32%}
 [data-studio-mode=on] #library {padding:9px 12px 0}
 [data-studio-mode=on] .sectionHead {margin-bottom:4px}
@@ -125,7 +113,6 @@
 [data-studio-mode=on] #inspector label {margin-top:10px}
 [data-studio-mode=on] #inspector :is(input:not([type=checkbox]),select,textarea) {padding:6px 8px;margin-top:4px}
 :root[data-studio-mode=on] :is(.face,.bar,#map) {border-radius:7px}
-:root[data-style=studio] .face {filter:drop-shadow(0 2px 3px #12245b0c)}
 [data-studio-mode=on] #toolbox {height:38px;gap:1px}
 [data-studio-mode=on] #toolbox button {height:29px;width:30px}
 [data-studio-mode=on] #toolbox svg {width:17px;height:17px}
