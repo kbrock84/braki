@@ -456,3 +456,12 @@ tr:first-child {background:var(--soft);font-weight:600}
   --taskGray:#abaabc;--taskRed:#ff7474;--taskOrange:#ff974b;--taskYellow:#ffdd50;--taskGreen:#6de588;
   --taskTeal:#49e3c3;--taskBlue:#71aeff;--taskPurple:#ba8aff;--taskPink:#ff86bd;--taskCyan:#52d9ee;
 }
+
+:root[data-style=blackglass][data-theme=light] {
+  --taskGray:#5d627d;--taskRed:#c02048;--taskOrange:#bf4c09;--taskYellow:#856000;--taskGreen:#087451;
+  --taskTeal:#007478;--taskBlue:#225ac8;--taskPurple:#6631ce;--taskPink:#b71379;--taskCyan:#03668c;
+}
+:root[data-style=blackglass][data-theme=dark] {
+  --taskGray:#afb9d8;--taskRed:#ff597a;--taskOrange:#ff9951;--taskYellow:#ffe37b;--taskGreen:#6bffac;
+  --taskTeal:#34f3d3;--taskBlue:#65a5ff;--taskPurple:#b184ff;--taskPink:#ff79dc;--taskCyan:#5edcff;
+}

@@ -1,0 +1,52 @@
+:root[data-style=blackglass][data-theme=light] {
+  --bg:#fcfcff;--card:#fff;--board:#f1f2fa;--dot:#d3d4e3;
+  --ink:#161629;--sub:#55586e;--border:#dcdcea;--edge:#b9bad0;--line:#999cbb;
+  --accent:#5d36d8;--highlight:#4225af;--chosen:#e7e3fc;--wire:#5d599a;--soft:#eeeef8;
+  --shards:.12;
+}
+:root[data-style=blackglass][data-theme=dark] {
+  --bg:#09090e;--card:#0b0c14;--board:#020205;--dot:#1b1b2b;
+  --ink:#f7f7ff;--sub:#b2b2c9;--faint:#85859e;--border:#23232f;--edge:#39384d;--line:#666485;
+  --accent:#ad91ff;--highlight:#ccbaff;--chosen:#291e48;--wire:#b2a8f3;--soft:#171620;
+  --label:#0e0d1a;--labelLine:#565078;--yes:#07251e;--yesLine:#1d9f86;--yesInk:#7affd7;
+  --no:#290b21;--noLine:#c53975;--noInk:#ff9bc1;--paper:#302515;
+  --lift:0 8px 22px #0008;--shards:.85;
+}
+:root[data-style=blackglass] {
+  & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,#appearance,#appearance .pair,#map,#crumbs,.frame) {
+    border-radius:0;
+  }
+  & .wordmark path:first-child {stroke-linejoin:miter;filter:drop-shadow(0 0 3px #936bff96)}
+  & #sidebar .sectionHead h2 {font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+  & button.primary {
+    background:var(--accent);color:var(--board);border-color:var(--highlight);
+    box-shadow:0 0 16px #8953ff32;
+  }
+  & button.primary:hover {background:var(--highlight)}
+  & .switch .active, & #toolbox .active {
+    color:var(--highlight);background:var(--chosen);box-shadow:inset 0 -2px var(--accent);
+  }
+  & #diagrams .row {border-radius:0}
+  & #diagrams .chosen {box-shadow:inset 2px 0 var(--accent)}
+  & .face {filter:none}
+  & .port {color:var(--board)}
+  & .wire rect, & #map rect, & .face>svg>rect {rx:0}
+  & :is(.bar,#map,#crumbs:not(:empty),#appearance,#menu,dialog) {
+    background-color:color-mix(in srgb,var(--bg) 82%,transparent);
+    backdrop-filter:blur(16px);
+    border-image:linear-gradient(125deg,var(--accent),var(--edge) 25% 77%,var(--sub)) 1;
+    box-shadow:var(--lift);
+  }
+  & button.bar:hover {background-color:var(--soft)}
+  & header {
+    border-image:linear-gradient(95deg,var(--edge),var(--accent) 15%,var(--border) 37% 88%,var(--accent)) 1;
+  }
+  & #grid {z-index:-2}
+  & #board::before, & #board::after {
+    content:'';position:absolute;pointer-events:none;
+    background:url('./shards.svg') no-repeat left bottom/contain;
+    opacity:var(--shards);
+  }
+  & #board::before {left:0;bottom:0;width:min(40%,550px);height:72%}
+  & #board::after {z-index:-1;top:-18px;right:-25px;width:min(37%,460px);height:62%;transform:rotate(180deg)}
+}
