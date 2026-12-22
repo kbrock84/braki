@@ -24,8 +24,8 @@ Use the arrow keys to move, **Enter** to select and **Esc** to close. To print, 
 Choose **Software factory** under **Start with** to make a fresh copy. Expand **Build & review**, then **CI checks**, to see four tests run in parallel. Follow the **Canary rollback** trace from approval to the incident note. You can explore and edit this example without running it.
 
 ## Connect a few blocks
-1. Add an Input. Select its card, change Label to “Subject” and apply. The small name in braces is the permanent reference.
-2. Pick AI agent. In Instructions, write ¦Summarize \${input} in one sentence.¦ Use a result chip to insert the exact reference.
+1. Add an Input. Type “Subject” and press Enter. Open **…** to see the permanent reference in braces.
+2. Pick AI agent. Open **…** and enter ¦Summarize \${input} in one sentence.¦ in Instructions. Use a result chip to insert the exact reference and choose **Apply**.
 3. Press ¦C¦, then choose the input and the agent in order. You can also drag the little + on a card onto another card.
 4. Add a Decision and connect the agent to it. Add two End blocks. Select each outgoing wire from the decision and set its outcome to ¦yes¦ or ¦no¦.
 5. Open Code to see the program. Choose Run to check it before giving the CLI any work.
@@ -33,7 +33,11 @@ Choose **Software factory** under **Start with** to make a fresh copy. Expand **
 ## Sketch first
 Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, scripts and questions do work. Drag a block from the library to put it exactly where you want. Double-click empty space for the library at that point. Drag the background to pan, scroll to zoom and press F to fit.
 
-Drag the lower-right corner of a note to resize it. Press Esc during a drag to cancel. For an exact size, select the note, enter **Width** and **Height** and choose **Apply**. In Code, ¦note[Ideas](320x160)¦ makes a note 320 pixels wide and 160 pixels tall.
+Click a block to edit its label on the canvas. **Enter** or clicking away saves it. **Esc** cancels. In a note, **Shift+Enter** starts a new line. Hover over a block or focus it with Tab and choose **…** for properties, including colors and workflow instructions.
+
+Drag the lower-right corner of a note to resize it. Press Esc during a drag to cancel. For an exact size, open **…**, enter **Width** and **Height** and choose **Apply**. In Code, ¦note[Ideas](320x160)¦ makes a note 320 pixels wide and 160 pixels tall.
+
+Unconnected notes keep their canvas positions during auto layout, including when you switch layout methods. A note inside a group moves with that group. Connect a note with a wire to arrange it with the other blocks.
 
 Under **Font**, choose a family, size, alignment and emphasis. **Auto** picks a high-contrast shade of the note border for the current theme. Pick a text color or enter its hex value to keep it fixed. Choose **Apply** to save, or **Reset font** and then **Apply** to restore theme defaults.
 
@@ -160,7 +164,7 @@ Drag any horizontal or vertical part of a line to move it sideways without recon
 A small arc at a crossing means the lines pass over one another without connecting. Toggle **Line jumps** in **Appearance**. The setting also applies to exported canvas SVGs.
 
 ## Make one step stand out
-Select a block, choose a swatch or open the color picker. You can paste a three- or six-digit hex value such as ¦#df347b¦ and press Enter. Custom colors on other blocks appear under **In this diagram**, including colors from nested groups. Use **Reset** to restore the default.
+Open a block’s **…** menu and choose a swatch or open the color picker. You can paste a three- or six-digit hex value such as ¦#df347b¦ and press Enter. Custom colors on other blocks appear under **In this diagram**, including colors from nested groups. Use **Reset** to restore the default.
 
 Choose **Shape** to override a single block even in Cards. **Automatic** returns it to the canvas setting.
 

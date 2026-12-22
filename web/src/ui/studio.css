@@ -187,6 +187,32 @@
   width:18px;height:18px;padding:0;cursor:nwse-resize;touch-action:none;
   background:var(--bg);border:1px solid var(--accent);border-radius:4px;
 }
+.card .blockProperties {
+  position:absolute;right:0;bottom:calc(100% - 1px);width:26px;height:22px;
+  padding:0;background:var(--bg);border:1px solid var(--edge);color:var(--ink);
+  display:none
+}
+#board[data-tool=select] .card:is(:hover,:focus-within,.selected) .blockProperties {display:flex}
+.editingLabel {z-index:3}
+.editingLabel .face :is(text,.noteWriting),.editingLabel .grip span {visibility:hidden}
+#board .inlineLabel {
+  position:absolute;z-index:2;inset:50% auto auto 5px;transform:translateY(-50%);
+  width:calc(100% - 18px);margin:0;padding:3px 4px;line-height:1.32;color:var(--ink);
+  background:var(--card);border:1px solid var(--accent);outline:none;cursor:text;
+  border-radius:3px;touch-action:auto
+}
+#board textarea.inlineLabel {
+  inset:5px 9px 7px 5px;transform:none;height:calc(100% - 12px);resize:none;
+  width:calc(100% - 14px);padding:5px 9px;overflow-wrap:anywhere
+}
+#board .card:has(.noteWriting) textarea.inlineLabel {
+  background:transparent;border:0;border-image:none;box-shadow:none;caret-color:currentColor;
+  padding-inline:11px 7px;scrollbar-width:thin
+}
+#board .inlineLabel::selection {background:color-mix(in srgb,var(--accent) 32%,transparent);color:inherit}
+.frame.editingLabel .frameHeader {position:relative}
+#board .frame .inlineLabel {left:34px!important;top:18px!important;width:calc(100% - 132px)!important}
+.card .face text {cursor:text}
 .resizeNote::after {
   content:'';width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;
 }

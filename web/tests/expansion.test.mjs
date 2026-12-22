@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { compiler, expression, position, replace, samples } from '../src/diagram/model.js'
-import { annotate, connectionTarget, dropPoint, scene, setBend, setExpansion, saveLayout, studio } from '../src/diagram/studio.js'
+import { annotate, connectionTarget, dropPoint, scene, setBend, setExpansion, saveLayout, studio, switchLayout } from '../src/diagram/studio.js'
 import { artworkFile, linkedPreview, miniWindow, block, size, tabPosition, wires } from '../src/canvas/drawing.js'
 import { crossings, lanes, slots } from '../src/canvas/routing.js'
 import { themes } from '../src/canvas/art/themes.js'
@@ -15,6 +15,26 @@ function parse(text,files={}){
   assert.ok(model.valid,JSON.stringify(model.issues))
   return model
 }
+
+test('Auto layout preserves loose notes and arranges connected ones around them',()=>{
+  let text='diagram[Sketch](right)\na = [Start]\nb = note[Attached]\n{a} > {b}\nloose = note[Ideas]\nnote[Another]\n'
+  const model=parse(text)
+  const draw=()=>scene(model,null,text)
+  const initial=draw()
+  const fixed={loose:initial.local.a,'#1':{x:540,y:320}}
+  text=saveLayout(text,model.nodes,initial,{...initial.local,...fixed,b:{x:800,y:900}})
+  text=saveLayout(text,model.nodes,draw(),null)
+  for(const method of ['grid','compact','layered','auto']){
+    const g=draw()
+    assert.deepEqual(g.local.loose,fixed.loose)
+    assert.deepEqual(g.local['#1'],fixed['#1'])
+    assert.notEqual(g.local.b.y,900)
+    const {a,loose}=g.points
+    assert.ok(a.y>=loose.y+loose.h||a.x>=loose.x+loose.w||a.x+a.w<=loose.x||a.y+a.h<=loose.y)
+    text=switchLayout(text,model.nodes,g,{method,direction:'Down'})
+    text=saveLayout(text,model.nodes,draw(),null)
+  }
+})
 
 const nested=`diagram[Modules](right)
 first = group[First] {

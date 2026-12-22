@@ -7,6 +7,7 @@ import { isDark, isShape, shape, shapes, themes } from '../src/canvas/art/themes
 import { artworkFile, size } from '../src/canvas/drawing.js'
 import { isNoteSize, sizeLook, noteFont, setNoteFont } from '../src/diagram/notes.js'
 import { annotate, studio, removeHints } from '../src/diagram/studio.js'
+import { renameLabel } from '../src/features/inspector/inline-label.js'
 import { draft, save } from '../src/storage/storage.js'
 
 const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
@@ -166,13 +167,25 @@ test('resizing a note saves native dimensions and keeps its tint and connections
   }
 })
 
+test('inline editing replaces just the label in an agent step or note', () => {
+  for(const text of ['diagram[Plan]\na = prompt("Title", "Keep this instruction")\n',
+    'diagram[Plan]\na = note[Title | Detail](blue 320x120) ~ [Other]\n']){
+    const name='New "title" [draft]'
+    const next=renameLabel(text,byId(parse(text),'a'),name)
+    const node=byId(parse(next),'a')
+    assert.equal(node.source.label,name)
+    assert.equal(renameLabel(next,node,'Title'),text.replace('[Title |','["Title" |'))
+  }
+})
+
 test('note formatting travels with the source and stays on the right note after deletion', () => {
-  const source='diagram[Sketch]\nnote[First]\nnote[Second]\n'
+  const source='diagram[Sketch]\nnote[First]\nnote[Second]\n// @position #2 30 100\n'
   const style={family:'Segoe UI',size:23,color:'#33ccff',bold:true,align:'right'}
   const text=annotate(source,d=>setNoteFont(d,'#2',style))
   const model=parse(text)
   const next=removeHints(text.replace('note[First]\n',''),model,new Set(),['#1'])
   assert.deepEqual(studio(next).noteFonts,{'#1':style})
+  assert.match(next,/@position #1 30 100/)
   assert.ok(!annotate(next,d=>setNoteFont(d,'#1',{})).includes('@studio'))
   assert.deepEqual(noteFont({family:'x" onload="bad',color:'url(bad)',size:-10}),{})
 })

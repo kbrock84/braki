@@ -5,6 +5,7 @@ import factory from './diagram/software-factory.braki?raw'
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
 import { isNoteSize, sizeLook } from './diagram/notes.js'
+import { inlineLabel, renameLabel } from './features/inspector/inline-label.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
 import { mountLayout } from './features/layout/mountLayout.svelte.ts'
 import { mountPalette } from './features/palette/mountPalette.svelte.ts'
@@ -20,8 +21,8 @@ import { themes, themeName, isShape, isDark } from './canvas/art/themes.js'
 import { restyle, isColor, taskColor } from './canvas/art/color.js'
 
 import { size } from './canvas/drawing.js'
-import { editableDocks, setLayoutOptions } from './diagram/layout.js'
-import { studio, setBend, setExpansion, saveLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './diagram/studio.js'
+import { editableDocks } from './diagram/layout.js'
+import { studio, setBend, setExpansion, saveLayout, switchLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './diagram/studio.js'
 import { importMap, findNode, guide, relations, bundle } from './features/review/review.js'
 import { mountCode } from './features/code/mountCode.svelte.ts'
 import { attachPatch, openDiff } from './features/review/diff.js'
@@ -39,7 +40,8 @@ const workflowBody=source=>source.replace(/^diagram\[[^\n]*?\]\(down\)\r?\n/,'')
 decorate()
 const layoutControl = mountLayout($('#layout'), choice => {
   if (!file || !model.valid) return
-  editStudio(data => setLayoutOptions(data, scope, choice), true)
+  try {change(switchLayout(file.source,model.nodes,board.graph,choice),{reset:true})}
+  catch(error){toast(error.message,6000)}
 })
 const header = mountHeader($('header'), runAction, style, value => {
   remember('glassIntensity', value)
@@ -63,7 +65,7 @@ compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', saveFolder='.braki/', disk=[], file, model, scope=null, selected, edge, code=false
 let allLinks=false,focusFile=null
 let focusChanges=true,trace=null,saveTimer,polling=false,running=false,online=false
-const board=canvas({select,embedded:name=>{
+const board=canvas({select,editLabel,embedded:name=>{
     const files=sourceMap(file)
     return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
   },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,moveLine,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
@@ -255,7 +257,21 @@ function goIssue(i) {
 }
 
 const deferInspector=inspectorDelay(inspector,window)
-let updateNoteFields
+let updateNoteFields,editing
+function editLabel(id) {
+  editing?.blur()
+  deselect()
+  const node=byId(model,id)
+  const card=$$('.card,.frame').find(el=>el.dataset.id===id)
+  if(!node||!card)return
+  if(file.pending)return warnPending()
+  if(small())sidebar.hidden=true
+  editing=inlineLabel(card,node,value=>{
+    editing=null
+    if(value)applyPanel(text=>renameLabel(text,node,value))
+    else if(file.pending)deselect()
+  })
+}
 function deselect() {
   if(updateNoteFields)board.previewNote(selected.id)
   updateNoteFields=undefined
@@ -324,6 +340,7 @@ function resizeNote(id,box) {
   }
 }
 function select(id,{focus=false,pointer=false}={}) {
+  editing?.blur()
   const waitForDoubleClick=pointer && (inspector.hidden || inspector.classList.contains('opening'))
   deselect()
   selected=byId(model,id)
@@ -464,10 +481,9 @@ function addBlock(kind,point) {
   if (!inspect(next).valid) return toast('Check the diagram source before adding this block.')
   focusChanges=false
   change(next)
-  select(result.id,{focus:true})
-  // Measure the final docked canvas, even when replacing an open inspector.
   if (Number.isFinite(point?.x)) board.reveal(result.id)
   else board.fit()
+  editLabel(result.id)
 }
 function browse(point) {
   let heading = 'Add a block'
@@ -616,7 +632,7 @@ async function poll(rescan=false) {
       if (!f) {disk.push(draft(row.name,row.source,row.version,true));changed=true;continue}
       if (f.writing || f.version!==known.get(row.name)) continue
       const previous=f.pending?.version
-      if (receiveDisk(f,row,f===file&&!inspector.hidden)) {
+      if (receiveDisk(f,row,f===file&&(!inspector.hidden||!!editing))) {
         changed=true
         if (f===file) {toast('Updated from disk');refresh=true}
       }

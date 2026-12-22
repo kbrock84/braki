@@ -18,7 +18,7 @@ const point = (x,y) => ({x,y})
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y)
 
 export function canvas(actions) {
-  let graph, points, direction, noteDraft
+  let graph, points, direction, noteDraft, groupClick
   let x=0,y=0,scale=1,tool='select',first=null,gesture,space=false
   let autoFit=true
   const touches = new Map()
@@ -162,6 +162,7 @@ export function canvas(actions) {
     if (['text','note'].includes(tool)) toast(`Click the canvas to add a ${tool}`)
   }
   function draw(model,scope,source,reset) {
+    clearTimeout(groupClick)
     const data=studio(source)
     const review=impact(model,data)
     const focused=!scope&&review.affected.size>0&&actions.focusChanges()
@@ -216,11 +217,12 @@ export function canvas(actions) {
         ${icon('chevron',open?18:13)}
       </button>`
     }
+    const properties=n=>`<button class="blockProperties" aria-label="Properties for ${esc(n.text)}" title="Block properties">${icon('more',16)}</button>`
     $('#frames').innerHTML=graph.frames.map(n=>`<div class="frame" data-id="${esc(n.id)}" style="${style(n)}">
       <div class="frameHeader" style="--title-width:${frameObstacles(n,points[n.id])[0].w}px">${toggle(n,true)}
         <button class="grip" title="Drag to move · Double-click to open"><span>${esc(n.text)}</span> <small>${n.count}</small></button>
         ${n.file?`<small>Linked</small>`:`<button data-inside="${esc(n.id)}" title="Add inside ${esc(n.text)}">${icon('plus',15)}</button>`}
-        <button data-open="${esc(n.id)}" title="Open sub-diagram">${icon('open',15)}</button>
+        ${properties(n)}<button data-open="${esc(n.id)}" title="Open sub-diagram">${icon('open',15)}</button>
       </div>${n.preview?`<svg class="linkedPreview" width="${n.preview.w}" height="${n.preview.h}">${n.preview.content}</svg>`:''}${badge(n)}</div>`).join('')
     if(graph.columns?.length)$('#frames').insertAdjacentHTML('beforeend',
       '<svg class="columns" width="1" height="1" overflow="visible">'+graph.columns.map(headingSVG).join('')+'</svg>')
@@ -232,6 +234,7 @@ export function canvas(actions) {
           ${cardFace(n,p)}
         </button>
         ${n.kind==='note'&&!graph.columns?.length?'<button class="resizeNote" aria-label="Resize note" title="Drag to resize note"></button>':''}
+        ${properties(n)}
         ${graph.toggles.has(n.id)?toggle(n,false):''}${badge(n)}
         <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
       </div>`
@@ -293,6 +296,7 @@ export function canvas(actions) {
     return target
   }
   board.onwheel=e=>{
+    if(e.target.closest('.inlineLabel'))return
     if(e.target.closest('[popover]'))return
     e.preventDefault()
     zoom(scale*Math.exp(-e.deltaY*0.0016),screen(e))
@@ -351,6 +355,13 @@ export function canvas(actions) {
     return true
   }
   board.onpointerdown=e=>{
+    clearTimeout(groupClick)
+    if(e.target.closest('.inlineLabel'))return
+    if(e.target.closest('.blockProperties')){
+      e.preventDefault()
+      actions.select(atId(e.target))
+      return
+    }
     if (e.target.closest('.bar,#map,#empty,#problems,#trail,[data-toggle],[data-inside],[data-open]') || !graph || e.button===2) return
     follow(null)
     const start=screen(e), id=atId(e.target)
@@ -436,7 +447,8 @@ export function canvas(actions) {
       }
       g.preview.setAttribute('d',`M${a.x} ${a.y} L${b.x} ${b.y}`)
     } else if (g.move) {
-      if (!g.resize && !named(graph.byId.get(g.id))) return
+      const node=graph.byId.get(g.id)
+      if (!named(node)&&node?.kind!=='note') return
       autoFit=false
       g.delta=point(dx/scale,dy/scale)
       if(!g.affected){
@@ -532,7 +544,12 @@ export function canvas(actions) {
       if(!dx&&!dy)return actions.refresh()
       actions.position({...graph.local,[g.id]:point(local.x+dx,local.y+dy)})
     } else if (!g.drag) {
-      if (g.id) actions.select(g.id,{pointer:true})
+      if (g.id) {
+        const node=graph.byId.get(g.id)
+        if(node?.file||graph.data.map||graph.columns?.length)return actions.select(g.id,{pointer:true})
+        if(node?.kind==='group')groupClick=setTimeout(()=>actions.editLabel(g.id),450)
+        else actions.editLabel(g.id)
+      }
       else if (g.edge!==undefined) actions.edge(+g.edge)
       else if (['note','text'].includes(tool)) {
         actions.add(tool,inside(screen(e)))
@@ -547,18 +564,20 @@ export function canvas(actions) {
   // Captured mouse events target the board. Resolve double clicks by location.
   board.ondblclick=e=>{
     const target=document.elementFromPoint(e.clientX,e.clientY)
-    if(target?.closest('[data-toggle],[data-open],[data-inside],.port,.resizeNote'))return
+    clearTimeout(groupClick)
+    if(target?.closest('[data-toggle],[data-open],[data-inside],.port,.resizeNote,.inlineLabel,.blockProperties'))return
     const id=atId(target)
     if (id) actions.open(id)
     else if (target===board) actions.browse(inside(screen(e)))
   }
   board.addEventListener('click',e=>{
-    if(e.target.closest('[data-toggle],[data-inside],[data-open]'))return
+    if(e.target.closest('[data-toggle],[data-inside],[data-open],.inlineLabel'))return
     const id=atId(e.target)
     if (e.detail===0 && id) {
       if (e.target.closest('.port')) quick(id)
       else if (first) {actions.connect(first,id);setTool('select')}
-      else actions.select(id)
+      else if (e.target.closest('.blockProperties,.resizeNote')||graph.data.map||graph.byId.get(id)?.file||graph.columns?.length) actions.select(id)
+      else actions.editLabel(id)
     }
   })
   board.ondragover=e=>e.preventDefault()
