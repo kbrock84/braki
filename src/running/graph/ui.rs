@@ -1,5 +1,5 @@
-use super::paint::{ACCENT, DIM, INK};
 use super::screen::Terminal;
+use super::theme::{ACCENT, DIM, FOCUS, INK, PANEL};
 use super::{Graph, Grid, Layout};
 use crossterm::{
     event::{self, Event, KeyCode::*, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind},
@@ -67,7 +67,13 @@ impl Explorer {
             .filter_map(|i| {
                 let (a, b) = l.pos[i];
                 let distance = (a - x) * dx + (b - y) * dy;
-                (distance > 0).then_some((distance + ((b - y) * dx - (a - x) * dy).abs() * 2, *i))
+                let cross = ((b - y) * dx - (a - x) * dy).abs();
+                let score = if l.vertical {
+                    (if dx == 0 { distance } else { cross }, cross + distance)
+                } else {
+                    (distance + cross * 2, 0)
+                };
+                (distance > 0).then_some((score, *i))
             })
             .min();
         if let Some((_, i)) = nearest {
@@ -94,7 +100,10 @@ impl Explorer {
         info
     }
     pub fn draw(&mut self, w: i32, h: i32, mode: &str, mouse: bool) -> Grid {
-        let height = (h - 6).max(1);
+        let compact = h < 19 && mode.contains("VIEW");
+        let top = if compact { 1 } else { 2 };
+        let footer = if compact { 2 } else { 4 };
+        let height = (h - top - footer).max(1);
         if self.viewport != (w, height) {
             self.viewport = (w, height);
             self.layout = Layout::new(&self.graph, self.scope).fit(&self.graph, w, height);
@@ -105,7 +114,7 @@ impl Explorer {
         let center = |size: i32, window: i32, c: i32| {
             if size <= window { (window - size) / 2 } else { (window / 2 - c).clamp(window - size, 0) }
         };
-        self.offset = (center(l.w, w, cx + l.card_w / 2), center(l.h, height, cy + l.card_h / 2) + 2);
+        self.offset = (center(l.w, w, cx + l.card_w / 2), center(l.h, height, cy + l.card_h / 2) + top);
         grid.draw(&self.graph, l, self.offset, Some(self.selected), &self.status, &self.active);
         let mut path = vec![];
         let mut next = self.scope;
@@ -116,27 +125,54 @@ impl Explorer {
         path.push(self.graph.title.clone());
         path.reverse();
         let blank = " ".repeat(w as usize);
-        for y in [0, 1, h - 4, h - 3, h - 2, h - 1] {
+        for y in (0..top).chain(h - footer..h) {
             grid.put(0, y, w, &blank, INK)
         }
+        grid.shade(0, 0, w, 1, PANEL);
+        grid.shade(0, 0, 9, 1, FOCUS);
+        grid.shade(0, h - footer, w, footer, super::theme::CANVAS);
+        grid.shade(0, h - footer.min(3), w, footer.min(3), PANEL);
         grid.put(1, 0, 9, "[braki]", ACCENT);
+        while path.len() > 1 && path.join(" / ").width() as i32 > w - 25 {
+            path.remove(0);
+        }
         grid.put(10, 0, w - 25, &path.join(" / "), INK);
         grid.put(w - 14, 0, 14, mode, ACCENT);
-        grid.put(0, 1, w, &"─".repeat(w as usize), DIM);
+        if !compact {
+            grid.put(0, 1, w, &"─".repeat(w as usize), DIM);
+        }
         let n = &self.graph.nodes[self.selected];
-        grid.put(1, h - 3, w - 2, &format!("{}   /   {}    {}", n.title, n.kind, self.status[self.selected]), n.color);
-        let summary = self.output[self.selected].lines().last().or_else(|| n.detail.lines().next()).unwrap_or("");
-        grid.put(1, h - 2, w - 2, summary, DIM);
+        let ordinal = l.cards.iter().position(|&i| i == self.selected).unwrap() + 1;
+        let count = format!("{ordinal:02} / {:02}", l.cards.len());
+        let row = if compact { h - 2 } else { h - 3 };
+        grid.put(1, row, w - 12, &format!("{}   /   {}    {}", n.title, n.kind, self.status[self.selected]), n.color);
+        grid.put(w - count.len() as i32 - 2, row, count.len() as i32, &count, DIM);
+        if !compact {
+            let links = l
+                .edges
+                .iter()
+                .filter(|(a, _, _)| *a == self.selected)
+                .map(|(_, b, k)| {
+                    let label = &self.graph.links[*k].label;
+                    let name = &self.graph.nodes[*b].title;
+                    if label.is_empty() { name.clone() } else { format!("{label} → {name}") }
+                })
+                .collect::<Vec<_>>()
+                .join("   ·   ");
+            let summary =
+                self.output[self.selected].lines().last().or_else(|| n.detail.lines().next()).unwrap_or(&links);
+            grid.put(1, h - 2, w - 2, summary, DIM);
+        }
         let mode = if mouse { "mouse on" } else { "mouse off" };
-        let help = format!("↔↕ move  Enter open  Esc back  / find  i info  m {mode}  q quit");
-        let help = if w >= 68 {
+        let help = format!("↔↕ move   Enter open   Esc back   / find   i info   t theme   m {mode}   q quit");
+        let help = if w >= 84 {
             &help
-        } else if w >= 45 {
-            "↔↕ move  Enter open  / find  i info  q quit"
+        } else if w >= 55 {
+            "↔↕ move  Enter open  / find  i info  t theme  q quit"
         } else {
-            "↔↕  Enter  / find  i info  q quit"
+            "t theme  q quit  / find  i info"
         };
-        grid.put(1, h - 1, w - 1, help, INK);
+        grid.put(1, h - 1, w - 1, help, ACCENT);
         if self.details {
             panel(&mut grid, &self.info(), &mut self.scroll, "↑↓ scroll    Esc close")
         }
@@ -161,6 +197,9 @@ impl Explorer {
         }
     }
     pub fn event(&mut self, event: Event, screen: &mut Terminal) -> io::Result<bool> {
+        if self.search.is_none() && screen.preview(&event) {
+            return Ok(false);
+        }
         if let Event::Mouse(m) = event {
             match m.kind {
                 MouseEventKind::Down(MouseButton::Left) => {
@@ -290,7 +329,7 @@ pub fn explore(g: Graph, l: Layout) -> io::Result<()> {
     let mut screen = Terminal::open()?;
     loop {
         let (w, h) = dimensions()?;
-        screen.paint(&view.draw(w, h, "◇  VIEW", screen.mouse))?;
+        screen.paint(&mut view.draw(w, h, "◇  VIEW", screen.mouse))?;
         let input = loop {
             let input = event::read()?;
             if !matches!(input, Event::Mouse(m) if m.kind==MouseEventKind::Moved) {
@@ -317,7 +356,7 @@ mod tests {
         view.step(0, 1);
         assert_eq!(view.graph.nodes[view.selected].title, "Web app");
         for (w, h) in [(60, 16), (140, 36), (95, 24)] {
-            let rows = view.draw(w, h, "VIEW", true).lines(false);
+            let rows = view.draw(w, h, "VIEW", true).lines(None);
             assert!(rows[2..h as usize - 4].iter().any(|line| line.contains("Web app")));
             assert!(rows.iter().all(|s| s.width() <= w as usize));
         }
@@ -342,6 +381,6 @@ mod tests {
         assert_eq!(view.layout.cards.len(), 4);
         view.back();
         assert_eq!(view.selected, group);
-        assert!(view.draw(80, 24, "VIEW", true).lines(false).iter().any(|l| l.contains("CI checks")));
+        assert!(view.draw(80, 24, "VIEW", true).lines(None).iter().any(|l| l.contains("CI checks")));
     }
 }

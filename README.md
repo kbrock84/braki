@@ -67,6 +67,35 @@ Use the arrows or Tab to move, Enter to open a group, Esc to return, and
 and `q` to quit. Viewing never starts a workflow. Use `--plain` for a static
 snapshot. Redirected output and piped input already use that mode.
 
+#### Terminal themes
+
+Press `t` while exploring a diagram or following a run. Use ← and → to
+preview **CRT** (default), **Glass**, **Draft**, **Amber** and your local themes
+on the current graph. Enter saves your choice across sessions. Esc cancels.
+While a workflow is asking a question, Tab switches to graph navigation.
+Set `NO_COLOR=1` for a monochrome view.
+
+```sh
+braki theme              # list themes and print the configuration folder
+braki theme glass        # switch from the shell
+braki theme new mint     # copy the active palette to mint.json
+braki theme mint         # select it after editing the file
+```
+
+Use the generated file as a reference for all 16 colors, or start small
+by inheriting a built-in palette. For example, try this in `mint.json`.
+
+```json
+{ "extends": "crt", "accent": "#84ffcf", "focus": "#104135", "pattern": "cross" }
+```
+
+Use `#RRGGBB` colors and a pattern of `dots`, `cross` or `none`. Press `r` in
+the picker to reload the displayed theme after editing it. Share the JSON
+file by copying it into the folder printed by `braki theme`. Theme preferences
+stay on your computer and travel across projects.
+
+#### Other CLI commands
+
 ```sh
 braki examples/checkout.braki              # writes examples/checkout.svg
 braki examples/checkout.braki -o out.html

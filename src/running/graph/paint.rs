@@ -1,17 +1,14 @@
 //! Clipped terminal cells. Only changed rows are sent to the terminal.
 use super::scene::{COL, Graph, Layout, WIDTH};
-use std::fmt::Write;
+use super::theme::*;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
-
-pub const INK: u8 = 255;
-pub const DIM: u8 = 245;
-pub const ACCENT: u8 = 87;
 
 #[derive(Clone, Default)]
 struct Cell {
     text: String,
     color: u8,
+    background: u8,
     mask: u8,
     continuation: bool,
 }
@@ -69,27 +66,52 @@ impl Grid {
                 if row < y.max(v) {
                     c.mask |= 8
                 }
-                if c.color == 0 || color != DIM {
+                if c.color == 0 || color != WIRE {
                     c.color = color
                 }
             }
         }
     }
-    pub fn lines(&self, color: bool) -> Vec<String> {
+    pub fn shade(&mut self, x: i32, y: i32, w: i32, h: i32, background: u8) {
+        for row in y.max(0)..(y + h).min(self.h) {
+            for col in x.max(0)..(x + w).min(self.w) {
+                self.rows[row as usize][col as usize].background = background;
+            }
+        }
+    }
+    pub fn lines(&self, theme: Option<&Theme>) -> Vec<String> {
         self.rows
             .iter()
-            .map(|row| {
+            .enumerate()
+            .map(|(y, row)| {
                 let mut line = String::new();
-                let mut last = 0;
-                for c in row {
+                let (mut last, mut bg) = (None, None);
+                for (x, c) in row.iter().enumerate() {
                     if c.continuation {
                         continue;
                     }
-                    if !c.text.is_empty() || c.mask != 0 {
-                        if color && last != c.color {
-                            let _ = write!(line, "\x1b[38;5;{}m", c.color);
-                            last = c.color;
+                    let empty = c.text.is_empty() && c.mask == 0;
+                    let mark = theme.and_then(|t| t.mark).filter(|_| {
+                        empty
+                            && c.background == CANVAS
+                            && x % 8 == 4
+                            && y % 4 == 2
+                            && row[x - 1..(x + 2).min(row.len())]
+                                .iter()
+                                .all(|n| n.text.is_empty() && n.mask == 0 && !n.continuation)
+                    });
+                    if let Some(t) = theme {
+                        if bg != Some(c.background) {
+                            line.push_str(&t.bg[c.background as usize]);
+                            bg = Some(c.background);
                         }
+                        let fg = if mark.is_some() { DOT } else { c.color };
+                        if (!empty || mark.is_some()) && last != Some(fg) {
+                            line.push_str(&t.fg[fg as usize]);
+                            last = Some(fg)
+                        }
+                    }
+                    if !empty {
                         if c.text.is_empty() {
                             line.push(
                                 [' ', '─', '─', '─', '│', '╯', '╰', '┴', '│', '╮', '╭', '┬', '│', '┤', '├', '┼']
@@ -99,11 +121,12 @@ impl Grid {
                             line.push_str(&c.text)
                         }
                     } else {
-                        line.push(' ')
+                        line.push(mark.unwrap_or(' '))
                     }
                 }
-                line.truncate(line.trim_end().len());
-                if color && last != 0 {
+                if theme.is_none() {
+                    line.truncate(line.trim_end().len());
+                } else {
                     line.push_str("\x1b[0m")
                 }
                 line
@@ -133,11 +156,11 @@ impl Grid {
             let (x, y) = pos(a);
             let (u, v) = pos(b);
             let tint = if active.get(k) == Some(&true) {
-                84
+                OK
             } else if focus == Some(a) || focus == Some(b) {
                 g.nodes[a].color
             } else {
-                DIM
+                WIRE
             };
             let left = x + WIDTH;
             let right = u - 1;
@@ -178,9 +201,9 @@ impl Grid {
             let selected = focus == Some(i);
             let state = status.get(i).map(String::as_str).unwrap_or("");
             let tint = match state {
-                "running" => 221,
-                "failed" => 210,
-                "done" => 84,
+                "running" => WAIT,
+                "failed" => ERROR,
+                "done" => OK,
                 _ => n.color,
             };
             let (top, side, bottom) = if selected {
@@ -188,6 +211,7 @@ impl Grid {
             } else {
                 ("╭──────────────────╮", "│", "╰──────────────────╯")
             };
+            self.shade(x, y, WIDTH, 4, if selected { FOCUS } else { CARD });
             self.put(x, y, WIDTH, top, tint);
             self.put(x, y + 3, WIDTH, bottom, tint);
             for r in [1, 2] {

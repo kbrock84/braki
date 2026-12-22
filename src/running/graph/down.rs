@@ -1,6 +1,7 @@
 //! Reuse the compiler projection and ranks, rotating the flow for narrow terminals.
-use super::paint::{DIM, INK, clip};
+use super::paint::clip;
 use super::scene::COL;
+use super::theme::*;
 use super::{Graph, Grid, Layout};
 use unicode_width::UnicodeWidthStr;
 
@@ -82,11 +83,11 @@ impl Grid {
         for &(a, b, k) in &l.edges {
             let edge = &g.links[k];
             let tint = if active.get(k) == Some(&true) {
-                84
+                OK
             } else if focus == Some(a) || focus == Some(b) {
                 g.nodes[a].color
             } else {
-                DIM
+                WIRE
             };
             let ((x, y), (u, v)) = (pos(a), pos(b));
             let (cx, tx) = (x + w / 2, u + w / 2);
@@ -141,9 +142,9 @@ impl Grid {
             let selected = focus == Some(i);
             let state = status.get(i).map(String::as_str).unwrap_or("");
             let tint = match state {
-                "running" => 221,
-                "done" => 84,
-                "failed" => 210,
+                "running" => WAIT,
+                "done" => OK,
+                "failed" => ERROR,
                 _ => n.color,
             };
             let mark = if !state.is_empty() {
@@ -160,6 +161,7 @@ impl Grid {
             };
             let label = clip(&format!("{mark}{}", n.title), (w - 2) as usize);
             let mid = y + h / 2;
+            self.shade(x, y, w, h, if selected { FOCUS } else { CARD });
             if h == 3 {
                 let (a, b, c, d, bar) =
                     if selected { ("╔", "╗", "╚", "╝", "═") } else { ("╭", "╮", "╰", "╯", "─") };
@@ -168,7 +170,7 @@ impl Grid {
                 self.put(x, y + 2, w, &format!("{c}{bar}{d}"), tint);
             }
             let (a, b) = match (h, selected) {
-                (1, true) => ("▶", "◀"),
+                (1, true) => ("┃", "┃"),
                 (1, false) => ("[", "]"),
                 (_, true) => ("║", "║"),
                 _ => ("│", "│"),

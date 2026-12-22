@@ -17,6 +17,8 @@ const USAGE: &str = "braki - diagrams from brackets
   braki check <file.braki>     report mistakes without writing anything
   braki view <file.braki>      explore a graph in your terminal without running it
       --plain                  print the graph once (automatic when redirected)
+  braki theme [name]           list terminal themes or select one
+  braki theme new <name>       copy the current palette into an editable JSON file
   braki edit                   open braki.dev for this folder, .braki/ and diagrams/
   braki edit <folder>          connect just that folder (use . for this folder only)
       --discover               include diagrams recursively under the chosen folder
@@ -190,7 +192,7 @@ fn run() -> Result<ExitCode, String> {
         return Err("view draws in the terminal without code templates or output files".into());
     }
     if arguments.safe {
-        if matches!(words.first(), Some(&("run" | "edit" | "review" | "architecture" | "guide"))) {
+        if matches!(words.first(), Some(&("run" | "edit" | "review" | "architecture" | "guide" | "theme"))) {
             return Err("--safe is only for drawing and checking diagrams".into());
         }
         if arguments.allow_code
@@ -211,6 +213,10 @@ fn run() -> Result<ExitCode, String> {
         [] => {
             eprint!("{USAGE}");
             return Ok(ExitCode::from(2));
+        }
+        ["theme", ref args @ ..] => {
+            running::graph::theme::command(args).map_err(|e| e.to_string())?;
+            return Ok(ExitCode::SUCCESS);
         }
         ["guide"] => {
             print(GUIDE)?;

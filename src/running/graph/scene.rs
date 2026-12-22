@@ -30,18 +30,19 @@ fn name(s: &str) -> String {
     clean(s).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 fn tint(color: Option<braki::Color>, kind: &str) -> u8 {
+    use super::theme::*;
     if let Some(braki::Color([r, g, b])) = color {
         let level = |c: u8| 1 + (c as u16 * 4 / 255) as u8;
         return 16 + 36 * level(r) + 6 * level(g) + level(b);
     }
     match kind {
-        "run" | "api" => 75,
-        "ask" | "if" | "input" => 221,
-        "claude" | "prompt" | "gpt" | "grok" => 177,
-        "err" => 210,
-        "ok" | "end" => 84,
-        "group" => 81,
-        _ => 110,
+        "run" | "api" => CODE,
+        "ask" | "if" | "input" => WAIT,
+        "claude" | "prompt" | "gpt" | "grok" => AGENT,
+        "err" => ERROR,
+        "ok" | "end" => OK,
+        "group" => GROUP,
+        _ => STEP,
     }
 }
 

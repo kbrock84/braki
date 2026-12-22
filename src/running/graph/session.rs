@@ -353,22 +353,25 @@ impl<'a> Session<'a> {
                 };
                 let mut grid = self.view.draw(w, h, &mode, screen.mouse);
                 if pending && !self.inspecting {
+                    screen.cancel_preview();
                     self.prompt(&mut grid);
                 } else if !self.view.details && self.view.search.is_none() {
                     let tip = if pending {
                         "Tab answer   ↑↓←→ explore   i info   Ctrl+C stop"
                     } else if self.finished.is_some() {
-                        "↑↓←→ explore   Enter open   Esc back   i details   q quit"
+                        "↑↓←→ explore  Enter open  Esc back  i info  t theme  q quit"
+                    } else if w < 74 {
+                        "↑↓←→ move  f follow  t theme  Ctrl+C stop"
                     } else if self.follow {
-                        "Following   ↑↓←→ explore   i info   f pause follow   Ctrl+C stop"
+                        "Following  ↑↓←→ explore  i info  f pause follow  t theme  Ctrl+C stop"
                     } else {
-                        "↑↓←→ explore   i info   f resume follow   Ctrl+C stop"
+                        "↑↓←→ explore  i info  f resume follow  t theme  Ctrl+C stop"
                     };
-                    grid.put(0, h - 1, w, &" ".repeat(w as usize), 87);
-                    grid.put(1, h - 1, w - 1, tip, 87);
-                    grid.put(1, h - 4, w - 2, &self.last, 245);
+                    grid.put(0, h - 1, w, &" ".repeat(w as usize), super::theme::ACCENT);
+                    grid.put(1, h - 1, w - 1, tip, super::theme::ACCENT);
+                    grid.put(1, h - 4, w - 2, &self.last, super::theme::DIM);
                 }
-                screen.paint(&grid)?;
+                screen.paint(&mut grid)?;
                 dirty = false;
                 last_draw = Instant::now();
                 if new_question {
@@ -404,6 +407,10 @@ impl<'a> Session<'a> {
                     if k.kind == KeyEventKind::Press || matches!(k.code, Up | Down | Backspace | PageUp | PageDown) {
                         self.respond(k.code)
                     }
+                    dirty = true;
+                    continue;
+                }
+                if self.view.search.is_none() && screen.preview(&ev) {
                     dirty = true;
                     continue;
                 }

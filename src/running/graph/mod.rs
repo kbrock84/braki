@@ -3,6 +3,7 @@ mod paint;
 mod scene;
 mod screen;
 mod session;
+pub mod theme;
 mod ui;
 pub use screen::restore;
 pub use session::drive;
@@ -46,7 +47,7 @@ fn snapshot(out: &mut impl Write, g: &Graph, l: &Layout, grid: Grid, width: i32)
     let columns = width as usize;
     writeln!(out, "{}", paint::clip(&format!("[braki]  {}", g.title), columns))?;
     if l.w <= width {
-        for line in grid.lines(false) {
+        for line in grid.lines(None) {
             writeln!(out, "{line}")?
         }
     } else {

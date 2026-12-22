@@ -1,17 +1,27 @@
 //! Own the terminal for the lifetime of one session. A frame is flushed once.
+use super::theme::{ACCENT, FOCUS, Picker, Theme};
 use crossterm::{cursor, event, execute, queue, terminal};
+use event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use std::io::{self, Write};
 
 pub struct Terminal {
     previous: Vec<String>,
     color: bool,
     pub mouse: bool,
+    theme: Theme,
+    picker: Option<Picker>,
 }
 
 impl Terminal {
     pub fn open() -> io::Result<Self> {
         terminal::enable_raw_mode()?;
-        let screen = Self { previous: Vec::new(), color: std::env::var_os("NO_COLOR").is_none(), mouse: true };
+        let screen = Self {
+            previous: Vec::new(),
+            color: std::env::var_os("NO_COLOR").is_none(),
+            mouse: true,
+            theme: Theme::current(),
+            picker: None,
+        };
         execute!(
             io::stdout(),
             terminal::EnterAlternateScreen,
@@ -29,8 +39,43 @@ impl Terminal {
             execute!(io::stdout(), event::DisableMouseCapture)
         }
     }
-    pub fn paint(&mut self, grid: &super::Grid) -> io::Result<()> {
-        let lines = grid.lines(self.color);
+    pub fn cancel_preview(&mut self) {
+        if let Some(mut picker) = self.picker.take() {
+            picker.input(KeyCode::Esc, &mut self.theme);
+        }
+    }
+    pub fn preview(&mut self, event: &Event) -> bool {
+        let Event::Key(key) = event else { return self.picker.is_some() };
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            return false;
+        }
+        if key.kind != KeyEventKind::Press {
+            return self.picker.is_some();
+        }
+        if let Some(picker) = &mut self.picker {
+            if picker.input(key.code, &mut self.theme) {
+                self.picker = None
+            }
+            return true;
+        }
+        if key.code == KeyCode::Char('t') {
+            self.picker = Some(Picker::start(&self.theme));
+            return true;
+        }
+        false
+    }
+    pub fn paint(&mut self, grid: &mut super::Grid) -> io::Result<()> {
+        if let Some(picker) = &self.picker {
+            let (w, h) = (grid.w, grid.h);
+            let bar = " ".repeat(w as usize);
+            grid.shade(0, h - 2, w, 2, FOCUS);
+            for row in [h - 2, h - 1] {
+                grid.put(0, row, w, &bar, ACCENT)
+            }
+            grid.put(1, h - 2, w - 2, &format!("◀  {}  ▶  {}", self.theme.name, picker.message), ACCENT);
+            grid.put(1, h - 1, w - 2, "← → preview  Enter save  Esc cancel  r reload", ACCENT);
+        }
+        let lines = grid.lines(self.color.then_some(&self.theme));
         let mut out = io::BufWriter::new(io::stdout().lock());
         if lines.len() != self.previous.len() {
             queue!(out, terminal::Clear(terminal::ClearType::All))?;
