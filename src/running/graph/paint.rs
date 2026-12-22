@@ -9,6 +9,7 @@ struct Cell {
     text: String,
     color: u8,
     background: u8,
+    light: (u8, u8),
     mask: u8,
     continuation: bool,
 }
@@ -73,9 +74,13 @@ impl Grid {
         }
     }
     pub fn shade(&mut self, x: i32, y: i32, w: i32, h: i32, background: u8) {
+        self.surface((x, y, w, h), background, (0, 0));
+    }
+    pub fn surface(&mut self, (x, y, w, h): (i32, i32, i32, i32), background: u8, light: (u8, u8)) {
         for row in y.max(0)..(y + h).min(self.h) {
             for col in x.max(0)..(x + w).min(self.w) {
                 self.rows[row as usize][col as usize].background = background;
+                self.rows[row as usize][col as usize].light = light;
             }
         }
     }
@@ -101,9 +106,10 @@ impl Grid {
                                 .all(|n| n.text.is_empty() && n.mask == 0 && !n.continuation)
                     });
                     if let Some(t) = theme {
-                        if bg != Some(c.background) {
-                            line.push_str(&t.bg[c.background as usize]);
-                            bg = Some(c.background);
+                        let surface = (c.background, c.light);
+                        if bg != Some(surface) {
+                            line.push_str(&t.surface(c.background, c.light));
+                            bg = Some(surface);
                         }
                         let fg = if mark.is_some() { DOT } else { c.color };
                         if (!empty || mark.is_some()) && last != Some(fg) {
@@ -143,6 +149,20 @@ impl Grid {
         status: &[String],
         active: &[bool],
     ) {
+        if let Some(i) = focus {
+            let (cx, cy) = l.pos[&i];
+            let (x, y) = (origin.0 + cx, origin.1 + cy);
+            for dy in -4..l.card_h + 4 {
+                for dx in -9..l.card_w + 9 {
+                    let a = (dx - dx.clamp(0, l.card_w - 1)).abs();
+                    let b = (dy - dy.clamp(0, l.card_h - 1)).abs() * 2;
+                    let strength = (10 - a.max(b) - a.min(b) / 2).max(0) as u8;
+                    if strength > 0 {
+                        self.surface((x + dx, y + dy, 1, 1), CANVAS, (g.nodes[i].color, strength));
+                    }
+                }
+            }
+        }
         if l.vertical {
             return self.draw_down(g, l, origin, focus, status, active);
         }
@@ -172,7 +192,7 @@ impl Grid {
                 points.extend([(mid, lane), (turn, lane), (turn, v + 1)]);
                 let room = (mid - turn).abs() - 1;
                 if !edge.label.is_empty() && room > 0 {
-                    self.put(mid.min(turn) + 1, lane - 1, room, &clip(&edge.label, room as usize), tint)
+                    self.caption(mid.min(turn) + 1, lane - 1, room, &edge.label, tint)
                 }
                 lane -= 2;
             } else {
@@ -189,45 +209,10 @@ impl Grid {
                 self.put(left, y + 1, 1, "◀", tint)
             }
             if !edge.label.is_empty() && x + COL == u {
-                self.put(right - 6, v, 7, &clip(&edge.label, 7), tint)
+                self.caption(right - 6, v, 7, &edge.label, tint)
             }
         }
-        for &i in &l.cards {
-            let (x, y) = pos(i);
-            if x >= self.w || x + WIDTH <= 0 || y >= self.h || y + 4 <= 0 {
-                continue;
-            }
-            let n = &g.nodes[i];
-            let selected = focus == Some(i);
-            let state = status.get(i).map(String::as_str).unwrap_or("");
-            let tint = match state {
-                "running" => WAIT,
-                "failed" => ERROR,
-                "done" => OK,
-                _ => n.color,
-            };
-            let (top, side, bottom) = if selected {
-                ("╔══════════════════╗", "║", "╚══════════════════╝")
-            } else {
-                ("╭──────────────────╮", "│", "╰──────────────────╯")
-            };
-            self.shade(x, y, WIDTH, 4, if selected { FOCUS } else { CARD });
-            self.put(x, y, WIDTH, top, tint);
-            self.put(x, y + 3, WIDTH, bottom, tint);
-            for r in [1, 2] {
-                self.put(x, y + r, 1, side, tint);
-                self.put(x + WIDTH - 1, y + r, 1, side, tint)
-            }
-            self.put(x + 2, y + 1, 16, &clip(&n.title, 16), INK);
-            let sub = if !state.is_empty() {
-                format!("● {state}")
-            } else if n.group {
-                format!("▸ {} items", g.nodes.iter().filter(|m| m.parent == Some(i)).count())
-            } else {
-                format!("· {}", n.kind)
-            };
-            self.put(x + 2, y + 2, 16, &clip(&sub, 16), tint);
-        }
+        self.cards(g, l, origin, focus, status);
     }
 }
 

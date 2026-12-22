@@ -67,6 +67,10 @@ Use the arrows or Tab to move, Enter to open a group, Esc to return, and
 and `q` to quit. Viewing never starts a workflow. Use `--plain` for a static
 snapshot. Redirected output and piped input already use that mode.
 
+Wide terminals also show an inspector with connected nodes and the contents of
+the selected group. Click a numbered row or press its number to jump there.
+Use `p` to hide or show the inspector and `i` for the full details.
+
 #### Terminal themes
 
 Press `t` while exploring a diagram or following a run. Use ← and → to

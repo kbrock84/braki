@@ -367,6 +367,7 @@ impl<'a> Session<'a> {
                     } else {
                         "↑↓←→ explore  i info  f resume follow  t theme  Ctrl+C stop"
                     };
+                    grid.shade(0, h - 1, w, 1, super::theme::PANEL);
                     grid.put(0, h - 1, w, &" ".repeat(w as usize), super::theme::ACCENT);
                     grid.put(1, h - 1, w - 1, tip, super::theme::ACCENT);
                     grid.put(1, h - 4, w - 2, &self.last, super::theme::DIM);

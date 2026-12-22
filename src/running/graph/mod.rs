@@ -1,3 +1,4 @@
+mod card;
 mod down;
 mod paint;
 mod scene;

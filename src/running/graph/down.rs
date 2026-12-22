@@ -1,9 +1,7 @@
 //! Reuse the compiler projection and ranks, rotating the flow for narrow terminals.
-use super::paint::clip;
 use super::scene::COL;
 use super::theme::*;
 use super::{Graph, Grid, Layout};
-use unicode_width::UnicodeWidthStr;
 
 impl Layout {
     pub fn fit(mut self, g: &Graph, width: i32, height: i32) -> Self {
@@ -51,7 +49,7 @@ impl Layout {
             return self;
         }
         self.vertical = true;
-        self.card_h = if count * 5 - 2 <= height { 3 } else { 1 };
+        self.card_h = (height.saturating_add(2) / count).clamp(3, 5) - 2;
         self.card_w = card_w;
         self.w = new_w;
         self.h = count * (self.card_h + 2) - 2;
@@ -103,7 +101,7 @@ impl Grid {
                     self.put(cx, bend, 1, "▲", tint)
                 }
                 let room = (origin.0 + l.w - tx - 2).min(w + 1).max(0);
-                self.put(tx + 2, v - 1, room, &clip(&edge.label, room as usize), tint);
+                self.caption(tx + 2, v - 1, room, &edge.label, tint);
             } else if y == v && x != u {
                 let (sx, ex, arrow, reverse) =
                     if x < u { (x + w, u - 1, "▶", "◀") } else { (x - 1, u + w, "◀", "▶") };
@@ -133,50 +131,9 @@ impl Grid {
                     self.put(sx, sy, 1, reverse, tint)
                 }
                 let room = ((ex - rail).abs() - 2).max(0);
-                self.put(ex.min(rail) + 1, ey - 1, room, &clip(&edge.label, room as usize), tint);
+                self.caption(ex.min(rail) + 1, ey - 1, room, &edge.label, tint);
             }
         }
-        for &i in &l.cards {
-            let (x, y) = pos(i);
-            let n = &g.nodes[i];
-            let selected = focus == Some(i);
-            let state = status.get(i).map(String::as_str).unwrap_or("");
-            let tint = match state {
-                "running" => WAIT,
-                "done" => OK,
-                "failed" => ERROR,
-                _ => n.color,
-            };
-            let mark = if !state.is_empty() {
-                match state {
-                    "done" => "✓ ",
-                    "failed" => "× ",
-                    "running" => "● ",
-                    _ => "◌ ",
-                }
-            } else if n.group {
-                "▸ "
-            } else {
-                ""
-            };
-            let label = clip(&format!("{mark}{}", n.title), (w - 2) as usize);
-            let mid = y + h / 2;
-            self.shade(x, y, w, h, if selected { FOCUS } else { CARD });
-            if h == 3 {
-                let (a, b, c, d, bar) =
-                    if selected { ("╔", "╗", "╚", "╝", "═") } else { ("╭", "╮", "╰", "╯", "─") };
-                let bar = bar.repeat((w - 2) as usize);
-                self.put(x, y, w, &format!("{a}{bar}{b}"), tint);
-                self.put(x, y + 2, w, &format!("{c}{bar}{d}"), tint);
-            }
-            let (a, b) = match (h, selected) {
-                (1, true) => ("┃", "┃"),
-                (1, false) => ("[", "]"),
-                (_, true) => ("║", "║"),
-                _ => ("│", "│"),
-            };
-            self.put(x, mid, w, &format!("{a}{}{b}", " ".repeat((w - 2) as usize)), tint);
-            self.put(x + (w - label.width() as i32) / 2, mid, w - 2, &label, if selected { INK } else { tint });
-        }
+        self.cards(g, l, origin, focus, status);
     }
 }

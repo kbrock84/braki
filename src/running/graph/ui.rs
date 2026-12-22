@@ -1,3 +1,4 @@
+mod studio;
 use super::screen::Terminal;
 use super::theme::{ACCENT, DIM, FOCUS, INK, PANEL};
 use super::{Graph, Grid, Layout};
@@ -22,6 +23,8 @@ pub struct Explorer {
     pub status: Vec<String>,
     pub active: Vec<bool>,
     pub output: Vec<String>,
+    jumps: Vec<(i32, usize)>,
+    hide_panel: bool,
 }
 impl Explorer {
     pub fn new(graph: Graph, layout: Layout) -> Self {
@@ -38,6 +41,8 @@ impl Explorer {
             status: vec![String::new(); n],
             output: vec![String::new(); n],
             active: vec![false; graph.links.len()],
+            jumps: vec![],
+            hide_panel: false,
             graph,
         }
     }
@@ -104,9 +109,11 @@ impl Explorer {
         let top = if compact { 1 } else { 2 };
         let footer = if compact { 2 } else { 4 };
         let height = (h - top - footer).max(1);
-        if self.viewport != (w, height) {
-            self.viewport = (w, height);
-            self.layout = Layout::new(&self.graph, self.scope).fit(&self.graph, w, height);
+        let can_dock = w >= 118 && h >= 21;
+        let width = if can_dock && !self.hide_panel { w - (w / 4).clamp(31, 42) } else { w };
+        if self.viewport != (width, height) {
+            self.viewport = (width, height);
+            self.layout = Layout::new(&self.graph, self.scope).fit(&self.graph, width, height);
         }
         let l = &self.layout;
         let (cx, cy) = l.pos[&self.selected];
@@ -114,7 +121,7 @@ impl Explorer {
         let center = |size: i32, window: i32, c: i32| {
             if size <= window { (window - size) / 2 } else { (window / 2 - c).clamp(window - size, 0) }
         };
-        self.offset = (center(l.w, w, cx + l.card_w / 2), center(l.h, height, cy + l.card_h / 2) + top);
+        self.offset = (center(l.w, width, cx + l.card_w / 2), center(l.h, height, cy + l.card_h / 2) + top);
         grid.draw(&self.graph, l, self.offset, Some(self.selected), &self.status, &self.active);
         let mut path = vec![];
         let mut next = self.scope;
@@ -133,13 +140,20 @@ impl Explorer {
         grid.shade(0, h - footer, w, footer, super::theme::CANVAS);
         grid.shade(0, h - footer.min(3), w, footer.min(3), PANEL);
         grid.put(1, 0, 9, "[braki]", ACCENT);
-        while path.len() > 1 && path.join(" / ").width() as i32 > w - 25 {
+        grid.put(2, 0, 5, "braki", INK);
+        let stats = format!("{} nodes   {} links", l.cards.len(), l.edges.len());
+        let reserve = if w >= 80 { stats.len() as i32 + 4 } else { 0 };
+        if reserve > 0 {
+            grid.put(w - reserve - 14, 0, reserve, &stats, DIM)
+        }
+        while path.len() > 1 && path.join(" › ").width() as i32 > w - 25 - reserve {
             path.remove(0);
         }
-        grid.put(10, 0, w - 25, &path.join(" / "), INK);
+        grid.put(11, 0, w - 26 - reserve, &path.join(" › "), INK);
+        grid.shade(w - 16, 0, 16, 1, FOCUS);
         grid.put(w - 14, 0, 14, mode, ACCENT);
         if !compact {
-            grid.put(0, 1, w, &"─".repeat(w as usize), DIM);
+            grid.put(0, 1, w, &"─".repeat(w as usize), super::theme::DOT);
         }
         let n = &self.graph.nodes[self.selected];
         let ordinal = l.cards.iter().position(|&i| i == self.selected).unwrap() + 1;
@@ -163,16 +177,8 @@ impl Explorer {
                 self.output[self.selected].lines().last().or_else(|| n.detail.lines().next()).unwrap_or(&links);
             grid.put(1, h - 2, w - 2, summary, DIM);
         }
-        let mode = if mouse { "mouse on" } else { "mouse off" };
-        let help = format!("↔↕ move   Enter open   Esc back   / find   i info   t theme   m {mode}   q quit");
-        let help = if w >= 84 {
-            &help
-        } else if w >= 55 {
-            "↔↕ move  Enter open  / find  i info  t theme  q quit"
-        } else {
-            "t theme  q quit  / find  i info"
-        };
-        grid.put(1, h - 1, w - 1, help, ACCENT);
+        self.inspector(&mut grid, h - footer);
+        grid.shortcuts(mouse, can_dock);
         if self.details {
             panel(&mut grid, &self.info(), &mut self.scroll, "↑↓ scroll    Esc close")
         }
@@ -206,6 +212,13 @@ impl Explorer {
                     let (x, y) = (i32::from(m.column) - self.offset.0, i32::from(m.row) - self.offset.1);
                     if self.details {
                         self.details = false
+                    } else if i32::from(m.column) >= self.viewport.0 {
+                        let row = i32::from(m.row);
+                        if let Some(&(_, i)) = self.jumps.iter().find(|(y, _)| *y == row) {
+                            self.select(i)
+                        } else if row == 3 {
+                            self.hide_panel = true;
+                        }
                     } else if let Some((&i, _)) = self.layout.pos.iter().find(|(_, p)| {
                         (0..self.layout.card_w).contains(&(x - p.0)) && (0..self.layout.card_h).contains(&(y - p.1))
                     }) {
@@ -245,6 +258,12 @@ impl Explorer {
         }
         match k.code {
             Char('q') => return Ok(true),
+            Char('p') => self.hide_panel = !self.hide_panel,
+            Char(d @ '1'..='9') if !self.details => {
+                if let Some(&(_, id)) = self.jumps.get(d as usize - '1' as usize) {
+                    self.select(id)
+                }
+            }
             Char('m') => screen.toggle_mouse()?,
             Char('/') => {
                 self.details = false;
@@ -345,6 +364,20 @@ pub fn explore(g: Graph, l: Layout) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inspector_uses_the_visible_endpoints_and_closes_on_resize() {
+        let (d, _) = braki::diagram(include_str!("../../../examples/checkout.braki"), &Default::default());
+        let graph = Graph::new(&d);
+        let layout = Layout::new(&graph, None);
+        let mut view = Explorer::new(graph, layout);
+        view.select(view.graph.nodes.iter().position(|n| n.kind == "if").unwrap());
+        view.draw(132, 32, "VIEW", true);
+        assert_eq!(view.jumps.len(), 3);
+        assert!(view.jumps.iter().any(|(_, i)| view.graph.nodes[*i].title == "Backend"));
+        view.draw(80, 24, "VIEW", true);
+        assert!(view.jumps.is_empty());
+    }
 
     #[test]
     fn resizing_keeps_the_selected_card_and_moves_in_screen_order() {

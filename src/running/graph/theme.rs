@@ -179,6 +179,7 @@ pub fn command(args: &[&str]) -> io::Result<()> {
 }
 
 pub struct Theme {
+    rgb: Option<[u32; 16]>,
     pub mark: Option<char>,
     pub name: String,
     pub fg: Vec<String>,
@@ -186,6 +187,21 @@ pub struct Theme {
 }
 
 impl Theme {
+    // Blend in terminal cells. Indexed terminals retain the palette's solid surfaces.
+    pub fn surface(&self, base: u8, (tint, amount): (u8, u8)) -> std::borrow::Cow<'_, str> {
+        let solid = || std::borrow::Cow::Borrowed(self.bg[base as usize].as_str());
+        let Some(colors) = self.rgb.filter(|_| amount != 0) else { return solid() };
+        let [_, r, g, b] = colors[base as usize].to_be_bytes();
+        let [tr, tg, tb] = if tint >= 16 {
+            let n = tint - 16;
+            [n / 36, n / 6 % 6, n % 6].map(|i| [0, 95, 135, 175, 215, 255][i as usize])
+        } else {
+            let [_, a, b, c] = colors[tint as usize].to_be_bytes();
+            [a, b, c]
+        };
+        let blend = |v: u8, t: u8| (u16::from(v) * u16::from(100 - amount) + u16::from(t) * u16::from(amount)) / 100;
+        std::borrow::Cow::Owned(format!("\x1b[48;2;{};{};{}m", blend(r, tr), blend(g, tg), blend(b, tb)))
+    }
     pub fn current() -> Self {
         Self::open(&saved()).unwrap_or_else(|_| Self::open("crt").unwrap())
     }
@@ -225,7 +241,7 @@ impl Theme {
                 })
                 .collect()
         };
-        Ok(Self { name: name.into(), fg: make(38), bg: make(48), mark })
+        Ok(Self { rgb: rgb.then_some(colors), name: name.into(), fg: make(38), bg: make(48), mark })
     }
 }
 
