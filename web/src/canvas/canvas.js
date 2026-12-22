@@ -259,6 +259,7 @@ export function canvas(actions) {
       const font=noteDraft?.id===id?noteDraft.font:graph.data.noteFonts?.[id]
       const ink=noteInk(graph.byId.get(id),font?.color)
       writing.setAttribute('fill',ink)
+      writing.setAttribute('color',ink)
       const field=card.querySelector('.inlineLabel')
       if(field)field.style.color=ink
     }

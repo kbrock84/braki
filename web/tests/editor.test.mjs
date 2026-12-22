@@ -5,7 +5,7 @@ import { add, byId, compiler, expression, layout, position, positions, revealOff
 import { colorOf, colorPanel, isColor, restyle, noteInk } from '../src/canvas/art/color.js'
 import { isDark, themes } from '../src/canvas/art/themes.js'
 import { isShape, shape, shapes } from '../src/canvas/art/cards.js'
-import { artworkFile, size } from '../src/canvas/drawing.js'
+import { artworkFile, block, size } from '../src/canvas/drawing.js'
 import { isNoteSize, sizeLook, noteFont, setNoteFont } from '../src/diagram/notes.js'
 import { annotate, studio, removeHints } from '../src/diagram/studio.js'
 import { renameLabel } from '../src/features/inspector/inline-label.js'
@@ -131,6 +131,18 @@ test('Studio mode compacts cards independently of the palette and keeps flowchar
   }
 })
 
+test('compact CRT labels leave room for the connector without losing the last letters', () => {
+  const node = parse('[Acceptance criteria]').nodes[0]
+  try {
+    globalThis.document={documentElement:{dataset:{style:'crt',geometry:'cards',studioMode:'on'}}}
+    const label = block(node).match(/<text x="([\d.]+)"[^>]*textLength="([\d.]+)"[^>]*>Acceptance criteria<\/text>/)
+    assert.ok(label)
+    assert.ok(Number(label[1])+Number(label[2]) <= size(node).w-12)
+  } finally {
+    delete globalThis.document
+  }
+})
+
 test('all themes export cards and flowcharts in both modes with custom colors intact', () => {
   const m = parse(release.replace('Release version','<script>&').replace('teal','#123abc'))
   const graph = view(m,null)
@@ -140,10 +152,18 @@ test('all themes export cards and flowcharts in both modes with custom colors in
       for (const theme of ['light','dark']) for (const geometry of ['flow','cards']) {
         globalThis.document={documentElement:{dataset:{style,geometry,theme}}}
         const background=(isDark()?dark:light)[0]
-        const css={getPropertyValue:key=>key==='--board'?background:'#223344'}
+        const properties = {
+          '--board':background, '--cardFont':'Example Mono, monospace',
+          '--glassBody':'.72', '--glassEdge':'.38', '--glassDye':'.018',
+          '--glassRim':'.32', '--glassSky':'.16', '--glassWindow':'.32'
+        }
+        const css={getPropertyValue:key=>properties[key] ?? '#223344'}
         const svg = artworkFile(graph,layout(graph,m.direction),m.direction,css)
         assert.match(svg,/^<svg /)
         assert.match(svg,/class="glassSurface"/)
+        assert.match(svg,/font-family="Example Mono, monospace"/)
+        assert.match(svg,/fill-opacity="\.72"/)
+        assert.match(svg,/opacity="\.38" filter="blur\(4px\)"/)
         assert.ok(svg.includes(`fill="${theme==='dark'?dark[0]:light[0]}"`))
         assert.match(svg,/&lt;script&gt;&amp;/)
         assert.match(svg,/#123abc/)
@@ -223,6 +243,26 @@ test('glass notes export their translucent surface, writing and custom tint in b
       assert.match(svg,/#df728e/)
       assert.doesNotMatch(svg,/var\(|undefined|NaN/)
     }
+  } finally {
+    delete globalThis.document
+  }
+})
+
+test('CRT notes keep a single prompt on the last visible line after rewrapping', () => {
+  const node=parse('diagram[Ideas]\nnote[Keep the last good snapshot for offline use](#df728e)\n').nodes[0]
+  try {
+    const dataset={style:'crt',theme:'dark'}
+    globalThis.document={documentElement:{dataset}}
+    for(const w of [112,226,480]) {
+      const face=block(node,null,{w,h:82})
+      const rows=[...face.matchAll(/<text x="\d+" y="(\d+)"/g)]
+      const prompt=[...face.matchAll(/class="notePrompt" transform="translate\(0 (\d+)\)"/g)]
+      assert.equal(prompt.length,1)
+      assert.equal(prompt[0][1],rows.at(-1)[1])
+      assert.equal(rows.length>1,w<480)
+    }
+    dataset.style='blackglass'
+    assert.doesNotMatch(block(node),/notePrompt|crtNote/)
   } finally {
     delete globalThis.document
   }
