@@ -90,7 +90,8 @@ export function block(node,graph,box=graph?.points?.[node.id],draft) {
   const type = artwork(node), sub = node.kind === 'group' || node.file
   const accent=accentOf(node)
   const name = (draft?.name ?? node.text) || 'Untitled'
-  const font = node.kind==='note'?{color:noteInk(node),...(draft?.font ?? graph?.data?.noteFonts?.[node.id])}:null
+  const settings = draft?.font ?? graph?.data?.noteFonts?.[node.id]
+  const font = node.kind==='note'?{...settings,color:noteInk(node,settings?.color)}:null
   if (shaped(node)) {
     const role=roleOf(graph?.data?.architecture?.nodes?.[node.id])
     const bounds=node.kind==='note'&&box ? {...box,natural:{w:W,h:H}} : box

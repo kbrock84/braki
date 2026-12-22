@@ -89,12 +89,13 @@ function theme(dark,save=true) {
   document.documentElement.dataset.theme=dark?'dark':'light'
   header.dark = dark
   if (save) remember('theme',document.documentElement.dataset.theme)
-  // The live canvas uses CSS colors. Only the standalone Braki SVG needs
-  // recompiling, so a mode change leaves selection, edits and zoom intact.
   if (file && model) {
     model.svg=inspect(file.source).svg
-    // Embedded SVG images have their own color environment.
-    if(board.graph.frames.some(n=>n.preview))board.draw(model,scope,file.source)
+    // Embedded SVGs need a redraw. Otherwise only computed note ink needs
+    // refreshing, since the other live colors follow CSS variables.
+    if(board.graph.frames.some(n=>n.preview))drawCanvas()
+    else board.refreshNoteInk()
+    noteInspector?.refreshInk()
   }
 }
 const savedStyle = recall('style')
@@ -118,6 +119,7 @@ function style(value,preview=false) {
   document.documentElement.dataset.style=value
   navigation.blocks.style = value
   if (model) drawCanvas()
+  noteInspector?.refreshInk()
 }
 function status() {
   if (!file) return
@@ -258,7 +260,7 @@ function goIssue(i) {
 }
 
 const deferInspector=inspectorDelay(inspector,window)
-let updateNoteFields,editing
+let noteInspector,editing
 const picked=new Set()
 function showPicked(){
   for(const el of $$('#world .card,#world .frame')){
@@ -292,8 +294,8 @@ function editLabel(id) {
 }
 function deselect() {
   if(picked.size){picked.clear();showPicked()}
-  if(updateNoteFields)board.previewNote(selected.id)
-  updateNoteFields=undefined
+  if(noteInspector)board.previewNote(selected.id)
+  noteInspector=undefined
   selected=edge=null
   board.handles(null)
   inspector.hidden=true
@@ -354,7 +356,7 @@ function resizeNote(id,box) {
   board.keepView([id],()=>change(next,{keepSelection}))
   if(keepSelection){
     selected=byId(model,id)
-    updateNoteFields?.(selected,box)
+    noteInspector?.resize(selected,box)
     $$('.card').find(el=>el.dataset.id===id)?.classList.add('selected')
   }
 }
@@ -374,7 +376,7 @@ function select(id,{focus=false,pointer=false}={}) {
   const card=$$('.card,.frame').find(el=>el.dataset.id===id)
   card?.classList.add('selected')
   if (waitForDoubleClick) deferInspector(true)
-  updateNoteFields=inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
+  noteInspector=inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
     if (file.pending) return warnPending()
     const next=restyle(file.source,node,value,shape?isShape:isColor)
     const check=inspect(next)

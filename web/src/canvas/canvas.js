@@ -10,7 +10,7 @@ import { slots, lanes, crossings, frameObstacles } from './routing.js'
 import { nearestSegment, turns } from './bends.js'
 import { scene, extent, dropPoint, connectionTarget, nearestAnchor, studio } from '../diagram/studio.js'
 import { impact } from '../features/review/codebase.js'
-import { taskColor } from './art/color.js'
+import { noteInk, taskColor } from './art/color.js'
 import { size, tabPosition, linkedPreview, reviewBadge, artworkFile, block, minimap, miniWindow, wire, wires } from './drawing.js'
 
 const board=$('#board')
@@ -252,6 +252,17 @@ export function canvas(actions) {
   function cardFace(node,p){
     const draft=noteDraft?.id===node.id?noteDraft:null
     return `<svg width="${p.w}" height="${p.h}" viewBox="0 0 ${p.w} ${p.h}">${block(node,graph,p,draft)}</svg>`
+  }
+  function refreshNoteInk(){
+    for(const writing of board.querySelectorAll('#cards .noteWriting')){
+      const card=writing.closest('.card')
+      const id=card.dataset.id
+      const font=noteDraft?.id===id?noteDraft.font:graph.data.noteFonts?.[id]
+      const ink=noteInk(graph.byId.get(id),font?.color)
+      writing.setAttribute('fill',ink)
+      const field=card.querySelector('.inlineLabel')
+      if(field)field.style.color=ink
+    }
   }
   function previewNote(id,draft){
     if(!draft&&!noteDraft)return
@@ -621,7 +632,7 @@ export function canvas(actions) {
     reveal(board.querySelector('.card.selected')?.dataset.id)
   }).observe(board)
   return {
-    setLight: light.setPower,previewNote,
+    setLight: light.setPower,previewNote,refreshNoteInk,
     draw,fit,keepView,reveal,handles,cancelLine,setTool,zoom:factor=>zoom(factor?scale*factor:1),
     image:()=>artworkFile(graph,points,direction,getComputedStyle(board)),
     get graph(){return graph},get points(){return points},get autoFit(){return autoFit},

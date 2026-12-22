@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { add, byId, compiler, expression, layout, position, positions, revealOffset, samples, view } from '../src/diagram/model.js'
-import { colorOf, colorPanel, isColor, restyle } from '../src/canvas/art/color.js'
+import { colorOf, colorPanel, isColor, restyle, noteInk } from '../src/canvas/art/color.js'
 import { isDark, isShape, shape, shapes, themes } from '../src/canvas/art/themes.js'
 import { artworkFile, size } from '../src/canvas/drawing.js'
 import { isNoteSize, sizeLook, noteFont, setNoteFont } from '../src/diagram/notes.js'
@@ -188,6 +188,23 @@ test('note formatting travels with the source and stays on the right note after 
   assert.match(next,/@position #1 30 100/)
   assert.ok(!annotate(next,d=>setNoteFont(d,'#1',{})).includes('@studio'))
   assert.deepEqual(noteFont({family:'x" onload="bad',color:'url(bad)',size:-10}),{})
+})
+
+test('switching modes recalculates automatic note ink while preserving explicit ink', () => {
+  const node=parse('diagram[Ideas]\nnote[Plan](#df728e)\n').nodes[0]
+  const dataset={style:'blackglass',theme:'dark'}
+  try {
+    globalThis.document={documentElement:{dataset}}
+    const dark=noteInk(node)
+    assert.equal(noteInk(node,'#a05030'),'#a05030')
+    dataset.theme='light'
+    assert.notEqual(noteInk(node),dark)
+    assert.equal(noteInk(node,'#a05030'),'#a05030')
+    dataset.theme='dark'
+    assert.equal(noteInk(node),dark)
+  } finally {
+    delete globalThis.document
+  }
 })
 
 test('glass notes export their translucent surface, writing and custom tint in both modes', () => {

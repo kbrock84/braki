@@ -110,11 +110,14 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
     })
   }
   // A resize commits immediately, without replacing pending text in this form.
-  if(note)return (next,box)=>{
-    Object.assign(s,next.source)
-    form.elements.width.value=box.w
-    form.elements.height.value=box.h
-    font.update()
+  if(note)return {
+    refreshInk:font.refreshInk,
+    resize(next,box){
+      Object.assign(s,next.source)
+      form.elements.width.value=box.w
+      form.elements.height.value=box.h
+      font.update()
+    }
   }
 }
 export function inspectEdge(edge,model,commit,key,look={},automatic,portKey) {

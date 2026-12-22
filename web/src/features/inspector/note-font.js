@@ -67,7 +67,7 @@ export function bindNoteFont(form, node, saved, preview) {
     customFont.value=''
     size.value=font.size||''
     ink.value=font.color||''
-    picker.value=font.color||noteInk(node)
+    picker.value=noteInk(node,font.color)
     align=font.align||'left'
     marks=new Set(fontStyles.filter(key=>font[key]))
     sync()
@@ -78,9 +78,12 @@ export function bindNoteFont(form, node, saved, preview) {
     return noteFont({family:name,size:size.valueAsNumber,color:ink.value.replace(/^#?/,'#'),align,
       ...Object.fromEntries([...marks].map(key=>[key,true]))})
   }
+  function refreshInk(font=read()){
+    picker.value=noteInk(node,font.color)
+  }
   const update=()=>{
     const font=read()
-    if(!font.color)picker.value=noteInk(node)
+    refreshInk(font)
     preview(label.value,font)
   }
   reset(original)
@@ -116,9 +119,8 @@ export function bindNoteFont(form, node, saved, preview) {
   panel.oninput=event=>{
     if(event.target===family)sync()
     if(event.target===picker)ink.value=picker.value
-    if(event.target===ink)picker.value=read().color||noteInk(node)
     update()
   }
   label.addEventListener('input',update)
-  return {read,update}
+  return {read,update,refreshInk}
 }
