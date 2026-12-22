@@ -169,7 +169,7 @@ export function wire(edge,points,graph,direction,routing){
   const color=edge.trace||(hex(look.color)?look.color:taskColor(source,graph.data))
   const {start,end,offsets}=routing?.ports?.get(edge)||terminals(edge,points,graph,direction,routing)
   const [x,y,i,j]=start,[u,v,k,l]=end
-  let path,backing='',cx=(x+u)/2,cy=(y+v)/2
+  let path,jump,cx=(x+u)/2,cy=(y+v)/2
   const plan=routing===undefined?lanes(graph,points):routing?.plan
   const saved=edge.bend&&!graph.pivot&&rebase(edge.bend,start,end)
   const manual=routing?.manual||(saved&&!plan?.blocked(edge,saved,true)?saved:null)
@@ -212,9 +212,7 @@ export function wire(edge,points,graph,direction,routing){
       cy=(p[mid-1][1]+p[mid][1])/2
       const original=()=>`M${x} ${y}`+p.slice(1).map(([a,b],n)=>p[n][0]===a?'V'+b:'H'+a).join('')
       if(routing?.jumps){
-        const jump=routing.jumps(p)
-        path=jump.path
-        backing=jump.backing
+        jump=routing.jumps(p)
       }else if(route.offset===undefined)path=original()
       else path=i?curve([y,x],[v,u],true,cx):curve([x,y],[u,v],false,cy)
     }else if(i===-k&&j===-l&&(u-x)*i+(v-y)*j>0){
@@ -236,6 +234,7 @@ export function wire(edge,points,graph,direction,routing){
     routing.paths.set(edge.index,{edge,start,end,pairs:pairs&&turns(pairs),offsets,labelBox})
   }
   function paint(){
+    if(jump)path=jump.path
     if(labelBox)({cx,cy,width}=labelBox)
     const tag = /^(yes|ok|true)$/i.test(caption) ? 'yes' : /^(no|failed|false)$/i.test(caption) ? 'no' : 'label'
     const subdued=labelBox?.detail||graph.data?.architecture&&graph.frames?.length&&!edge.hit
@@ -249,7 +248,6 @@ export function wire(edge,points,graph,direction,routing){
     return `<g data-edge="${edge.index}" opacity="${edge.muted ? .14 : 1}" class="wire">
       <defs><marker id="${marker}" viewBox="0 0 10 10" refX="9.4" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path fill="${color}" d="M0 0 10 5 0 10z"/></marker></defs>
-      ${backing?`<path d="${backing}" fill="none" stroke="var(--board)" stroke-width="6"/>`:''}
       <path fill="none" stroke="transparent" stroke-width="15" d="${path}"/>
       ${themeName()==='glass'&&!dash?glass(path,color,2.35):''}
       ${themeName()==='neon'?`<path fill="none" stroke="${color}" stroke-width="5" opacity=".52" filter="blur(3px)" d="${path}"/>`:''}

@@ -317,15 +317,26 @@ test('busy nodes grow with visible ports and keep a manually chosen midpoint fre
 test('a redundant elbow midpoint does not suppress a real crossing',()=>{
   const jump=crossings()
   jump([[50,-60],[50,0],[50,0],[50,60]])
-  assert.match(jump([[0,0],[50,0],[50,0],[100,0]]).path,/A7 7/)
+  assert.match(jump([[0,0],[50,0],[50,0],[100,0]]).path,/C.*50 -5/)
 })
 
 test('crossings have one arc with clearance from endpoints and never jump at a junction',()=>{
   const jump=crossings()
   jump([[50,-80],[50,80]])
-  assert.match(jump([[0,0],[100,0]]).path,/A7 7/)
-  assert.equal(jump([[50,40],[100,40]]).backing,'')
-  assert.equal(jump([[0,80],[100,80]]).backing,'')
+  assert.match(jump([[0,0],[100,0]]).path,/C.*50 -5/)
+  assert.doesNotMatch(jump([[50,40],[100,40]]).path,/C/)
+  assert.doesNotMatch(jump([[0,80],[100,80]]).path,/C/)
+})
+
+test('one smooth bridge clears both close wires in either paint order',()=>{
+  const jump=crossings()
+  const left=jump([[50,-80],[50,80]])
+  const bridge=jump([[100,0],[0,0]])
+  const right=jump([[54,80],[54,-80]])
+  assert.equal(bridge.path.match(/C/g).length,2)
+  assert.match(bridge.path,/54 -5H50C/)
+  assert.match(left.path,/V-8.5M50 -1.5/)
+  assert.match(right.path,/V-1.5M54 -8.5/)
 })
 
 test('blocked curves, straight lines and pinned elbows detour on the canvas and in export',()=>{

@@ -565,42 +565,61 @@ export function lanes(graph,points){
   return route
 }
 
-// A jump belongs to the later wire so its small backing stroke clears the
-// earlier line. Never bridge at a port, a corner, or a collinear segment.
+// Always lift the horizontal run, regardless of paint order. A real gap in
+// the vertical wire lets the grid, group tint and moving light show through.
 export function crossings(){
   const vertical=[],horizontal=[]
   return pairs=>{
-    // An aligned elbow can have a duplicate midpoint. Only real bends
-    // and endpoints need clearance from a jump.
     pairs=turns(pairs)
-    let path=`M${pairs[0].join(' ')}`,backing=''
     const segments=[]
     for(let n=1;n<pairs.length;n++){
       const [x,y]=pairs[n-1],[u,v]=pairs[n]
       const flat=y===v,a=flat?x:y,b=flat?u:v,at=flat?y:x
       if(a===b)continue
       const low=Math.min(a,b),high=Math.max(a,b),dir=Math.sign(b-a)
-      const hits=(flat?vertical:horizontal).filter(r=>r.lo+12<at&&r.hi-12>at&&r.at>low+18&&r.at<high-18)
-      const xy=p=>flat?p+' '+at:at+' '+p
-      let previous=a
-      for(const r of hits.sort((l,r)=>dir*(l.at-r.at))){
-        if(Math.abs(previous-r.at)<18)continue
-        const arc=`${xy(r.at-7*dir)}A7 7 0 0 ${dir>0?1:0} ${xy(r.at+7*dir)}`
-        path+='L'+arc
-        backing+='M'+arc
-        previous=r.at
+      const hits=[]
+      for(const r of flat?vertical:horizontal){
+        if(r.lo+19>=at||r.hi-19<=at||low+19>=r.at||high-19<=r.at)continue
+        hits.push(r.at)
+        r.hits.push(at)
       }
+      const xy=p=>flat?p+' '+at:at+' '+p
       const next=pairs[n+1]
+      let end='L'+xy(b)
       if(next){
         const dx=next[0]-u,dy=next[1]-v
         const radius=Math.min(10,(high-low)/2,(Math.abs(dx)+Math.abs(dy))/2)
-        path+=`L${xy(b-dir*radius)}Q${u} ${v} ${u+Math.sign(dx)*radius} ${v+Math.sign(dy)*radius}`
-      }else path+='L'+xy(b)
-      segments.push([flat?horizontal:vertical,{lo:low,hi:high,at}])
+        end=`L${xy(b-dir*radius)}Q${u} ${v} ${u+Math.sign(dx)*radius} ${v+Math.sign(dy)*radius}`
+      }
+      segments.push({lo:low,hi:high,at,flat,dir,hits,end})
     }
-    for(const [list,segment] of segments)list.push(segment)
-    return {path,backing}
+    for(const s of segments)(s.flat?horizontal:vertical).push(s)
+    // The renderer paints only after all routes have registered their hits.
+    return {get path(){
+      return 'M'+pairs[0].join(' ')+segments.map(s=>bridges(s)+s.end).join('')
+    }}
   }
+}
+
+function bridges({flat,at,dir,hits}){
+  if(!hits.length)return ''
+  hits.sort((a,b)=>dir*(a-b))
+  let path=''
+  for(let i=0;i<hits.length;i++){
+    const first=hits[i]
+    // Two close parallel wires share a crest. Merge overlapping gaps too.
+    while(i+1<hits.length&&Math.abs(hits[i+1]-hits[i])<=(flat?18:7))i++
+    const last=hits[i]
+    if(!flat){
+      path+=`V${first-5-dir*3.5}M${at} ${last-5+dir*3.5}`
+      continue
+    }
+    const top=at-5
+    path+=`H${first-8*dir}C${first-4*dir} ${at} ${first-4*dir} ${top} ${first} ${top}`
+    if(last!==first)path+='H'+last
+    path+=`C${last+4*dir} ${top} ${last+4*dir} ${at} ${last+8*dir} ${at}`
+  }
+  return path
 }
 
 // Sparse A* on a rectilinear grid through the ends and card boundaries.
