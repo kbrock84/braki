@@ -329,7 +329,8 @@ export function artworkFile(graph,points,direction,css) {
     </defs>
     <g transform="translate(${box.x-64} ${box.y-50})"><rect width="100%" height="100%" fill="var(--board)"/><rect width="100%" height="100%" fill="url(#dots)"/></g>
     ${headings}${frames}${lines}${cards}${badges}</svg>`
-  return svg.replace(/var\((--\w+)\)/g,(_,name)=>css.getPropertyValue(name).trim())
+  // A production stylesheet can serialize font names with double quotes.
+  return svg.replace(/var\((--\w+)\)/g,(_,name)=>esc(css.getPropertyValue(name).trim()))
 }
 
 export function miniWindow(box,viewport){

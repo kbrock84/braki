@@ -3,7 +3,7 @@
 :root[data-style=plotter] {
   --glassBody:1;--glassDye:.035;
   --glassSky:0;--glassWindow:0;--glassRim:0;--glassEdge:0;
-  --cardFont:'Segoe UI', Arial, sans-serif;
+  --cardFont:Segoe UI, Arial, sans-serif;
   --rule:color-mix(in srgb,var(--dot) 21%,transparent);
   --shadow-ink:color-mix(in srgb,var(--ink) 12%,transparent);
   --lift:0 1px 2px var(--shadow-ink),0 5px 14px #221d1107;
