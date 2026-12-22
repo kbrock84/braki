@@ -51,6 +51,28 @@ pub fn drive(
     })
 }
 
+// Discard type-ahead from the previous prompt, but never lose a stop.
+fn queued_stop(mut next: impl FnMut() -> io::Result<Option<Event>>) -> io::Result<bool> {
+    while let Some(event) = next()? {
+        if let Event::Key(k) = event
+            && k.kind != KeyEventKind::Release
+            && k.code == Char('c')
+            && k.modifiers.contains(KeyModifiers::CONTROL)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn early_enter(code: event::KeyCode, now: Instant, accept_enter: &mut Instant) -> bool {
+    if code != Enter || now >= *accept_enter {
+        return false;
+    }
+    *accept_enter = now + Duration::from_millis(400);
+    true
+}
+
 struct Session<'a> {
     view: Explorer,
     hub: Arc<Hub>,
@@ -231,7 +253,8 @@ impl<'a> Session<'a> {
             }
         }
         let hint = if kind == "permission" {
-            let action = if self.answer == "yes" { "Enter to allow once" } else { "y + Enter to allow once" };
+            let action =
+                if self.answer == "yes" { "Enter to allow once · Esc cancel" } else { "y + Enter to allow once" };
             format!("{}   {action}   n decline   ↑↓ scroll   Tab graph   Ctrl+C stop", text(&q["question"]))
         } else {
             format!(
@@ -268,6 +291,10 @@ impl<'a> Session<'a> {
             // single key must never grant permission for successive commands.
             Char('y') if kind == "permission" => {
                 self.answer = "yes".into();
+                return;
+            }
+            Esc if kind == "permission" => {
+                self.answer.clear();
                 return;
             }
             Enter if kind == "permission" && self.answer == "yes" => "yes",
@@ -312,18 +339,9 @@ impl<'a> Session<'a> {
                 return Err(io::Error::other("the workflow stopped unexpectedly"));
             }
             let pending = !self.question.is_null();
-            // Discard type-ahead from the previous prompt, but never lose a stop.
-            if pending && new_question {
-                while event::poll(Duration::ZERO)? {
-                    if let Event::Key(k) = event::read()?
-                        && k.kind != KeyEventKind::Release
-                        && k.code == Char('c')
-                        && k.modifiers.contains(KeyModifiers::CONTROL)
-                    {
-                        self.hub.interrupt_local();
-                        return Ok(());
-                    }
-                }
+            if pending && new_question && queued_stop(|| event::poll(Duration::ZERO)?.then(event::read).transpose())? {
+                self.hub.interrupt_local();
+                return Ok(());
             }
             if dirty || self.finished.is_none() && last_draw.elapsed() >= Duration::from_secs(1) {
                 let (w, h) = dimensions()?;
@@ -380,8 +398,7 @@ impl<'a> Session<'a> {
                     continue;
                 }
                 if pending && !self.inspecting {
-                    if k.code == Enter && Instant::now() < accept_enter {
-                        accept_enter = Instant::now() + Duration::from_millis(400);
+                    if early_enter(k.code, Instant::now(), &mut accept_enter) {
                         continue;
                     }
                     if k.kind == KeyEventKind::Press || matches!(k.code, Up | Down | Backspace | PageUp | PageDown) {
@@ -419,6 +436,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn new_questions_discard_queued_answers_and_ignore_repeated_enter() {
+        let key = |code| Event::Key(event::KeyEvent::new(code, KeyModifiers::NONE));
+        let mut queued = [key(Char('y')), key(Enter)].into_iter();
+        assert!(!queued_stop(|| Ok(queued.next())).unwrap());
+        assert!(queued.next().is_none());
+        let stop = Event::Key(event::KeyEvent::new(Char('c'), KeyModifiers::CONTROL));
+        let mut queued = [key(Char('y')), stop].into_iter();
+        assert!(queued_stop(|| Ok(queued.next())).unwrap());
+
+        let start = Instant::now();
+        let mut accept = start + Duration::from_millis(400);
+        assert!(early_enter(Enter, start + Duration::from_millis(300), &mut accept));
+        assert!(early_enter(Enter, start + Duration::from_millis(550), &mut accept));
+        assert!(!early_enter(Enter, start + Duration::from_secs(1), &mut accept));
+    }
+
+    #[test]
     fn permission_is_specific_to_one_prompt_and_failures_reach_the_group() {
         let (d, _) = braki::diagram("group[Build] { [Compile] }", &braki::Options::default());
         let graph = Graph::new(&d);
@@ -444,6 +478,10 @@ mod tests {
                 assert!(start.elapsed() < Duration::from_secs(3));
                 std::thread::yield_now();
             }
+            s.respond(Enter);
+            assert_eq!(s.question["id"], id);
+            s.respond(Char('y'));
+            s.respond(Esc);
             s.respond(Enter);
             assert_eq!(s.question["id"], id);
             s.respond(Char('y'));
