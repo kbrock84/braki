@@ -148,13 +148,13 @@ export function removeRanges(text, ranges) {
 }
 
 // Position hints are comments so older CLIs and agents can read the file unchanged.
-const hint = /^\/\/ @position (\w+) (-?\d+) (-?\d+)[ \t]*\r?\n?/gm
+const hint = /^\/\/ @position (\w+|#\d+) (-?\d+) (-?\d+)[ \t]*\r?\n?/gm
 export function positions(text) {
   return Object.fromEntries([...text.matchAll(hint)].map(([,id,x,y])=>[id,{x:+x,y:+y}]))
 }
 export function position(text, nodes, update={}) {
   const hints = {...positions(text), ...update}
-  const kept = nodes.filter(n=>named(n) && Object.hasOwn(hints,n.id) && hints[n.id]!=null).map(n => {
+  const kept = nodes.filter(n=>(named(n)||n.kind==='note') && Object.hasOwn(hints,n.id) && hints[n.id]!=null).map(n => {
     const {x,y} = hints[n.id]
     return `// @position ${n.id} ${Math.round(x)} ${Math.round(y)}`
   })

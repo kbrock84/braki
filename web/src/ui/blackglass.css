@@ -1,0 +1,126 @@
+/* Moving a panel's light must not invalidate every descendant's styles. */
+@property --glass-at {
+  syntax:"<length>+";
+  inherits:false;
+  initial-value:0px 0px;
+}
+:root[data-style][data-theme=light] {
+  --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#a3a7b8;
+  --paper:#fff;--noteEdge:#789eaa;--noteInk:#182d43;
+  --ink:#141528;--sub:#494e65;--border:#c5cbdb;--edge:#959eb5;--line:#828ba3;
+  --accent:#5d36d8;--highlight:#4225af;--chosen:#dad6f5;--wire:#5d599a;--soft:#dfe3ee;
+  --shine:255 255 255;
+  --lamp:radial-gradient(closest-side,
+    rgb(255 255 255 / calc(.8 * var(--glass-power))),
+    rgb(255 255 255 / calc(.64 * var(--glass-power))) 28%,
+    rgb(255 255 255 / calc(.24 * var(--glass-power))) 63%,transparent);
+}
+:root[data-style][data-theme=dark] {
+  --bg:#050507;--card:#08090f;--board:#000;--dot:#303043;
+  --ink:#f7f7ff;--sub:#b2b2c9;--faint:#85859e;--border:#1b1a23;--edge:#2a2837;--line:#666485;
+  --accent:#ad91ff;--highlight:#ccbaff;--chosen:#291e48;--wire:#b2a8f3;--soft:#171620;
+  --label:#0e0d1a;--labelLine:#565078;--yes:#07251e;--yesLine:#1d9f86;--yesInk:#7affd7;
+  --no:#290b21;--noLine:#c53975;--noInk:#ff9bc1;
+  --paper:#050e11;--noteEdge:#82b5b7;--noteInk:#edf8f5;
+  --lift:0 8px 22px #0008;
+  --shine:167 103 255;
+  --lamp:radial-gradient(closest-side,
+    rgb(145 44 255 / calc(.25 * var(--glass-power))),
+    rgb(112 29 255 / calc(.165 * var(--glass-power))) 31%,
+    rgb(83 12 252 / calc(.05 * var(--glass-power))) 65%,transparent);
+}
+:root[data-style] {
+  /* Compute once from the saved level so menus inside the header don't compound it. */
+  --menu-power:calc(var(--glass-power) * 1.1);
+  & :is(header,#sidebar,#menu,[popover]):hover {--glass-power:var(--menu-power)}
+  &[data-glass-tint] {
+    --accent:var(--glass-night);
+    --highlight:color-mix(in srgb,var(--accent),var(--ink) 32%);
+    --chosen:color-mix(in srgb,var(--accent) 20%,var(--bg));
+    &[data-theme=light] {--accent:var(--glass-day)}
+    &[data-theme=dark] {
+      --shine:var(--glass-rgb);
+      --lamp:radial-gradient(closest-side,
+        rgb(var(--shine) / calc(.25 * var(--glass-power))),
+        rgb(var(--shine) / calc(.165 * var(--glass-power))) 31%,
+        rgb(var(--shine) / calc(.05 * var(--glass-power))) 65%,transparent);
+      & #braki-spot stop {stop-color:rgb(var(--shine))}
+      & #braki-spot stop:first-child {stop-color:white}
+      & #braki-spot stop:nth-child(2) {stop-color:var(--highlight)}
+    }
+  }
+  & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,[popover],#appearance .pair,#map,#crumbs,.frame) {
+    border-radius:0;
+  }
+  & #sidebar .sectionHead h2 {font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+  & button.primary {
+    background:var(--accent);color:var(--board);border-color:transparent;
+    box-shadow:0 0 16px color-mix(in srgb,var(--accent) 20%,transparent);
+  }
+  & button.primary:hover {background:var(--highlight)}
+  & .switch .active, & #toolbox .active {
+    color:var(--highlight);background:var(--chosen);box-shadow:inset 0 -2px var(--accent);
+  }
+  & #diagrams .row {border-radius:0}
+  & #diagrams .chosen {box-shadow:inset 2px 0 var(--accent)}
+  & .face {filter:none}
+  & .card:hover:not(.selected,.linking) .face:not(:focus-visible):has(.glassSurface) {
+    outline:none;
+  }
+  & .port {color:var(--board)}
+  & .wire rect, & #map rect, & .face>svg>rect {rx:0}
+  & :is(.bar,#map,#crumbs:not(:empty),[popover],#menu,dialog) {
+    background-color:color-mix(in srgb,var(--bg) 82%,transparent);
+    background-image:linear-gradient(115deg,#c6d6ff08,transparent 34% 76%,#d2ddff05);
+    backdrop-filter:blur(16px);
+    border-color:var(--border);
+    box-shadow:var(--lift);
+  }
+  & button.bar:hover {background-color:var(--soft)}
+  & .glassLight {
+    position:absolute;pointer-events:none;inset:-260px auto auto -260px;width:520px;height:520px;
+    background:var(--lamp);will-change:transform;
+  }
+  & .glassLit:not(:where(.frame,.topleft,#trail,#empty,.wordmark)) {
+    --rim-size:180px;--rim-strength:1;--rim-base:var(--border);
+    background-image:radial-gradient(var(--rim-size) at var(--glass-at),rgb(var(--shine) / calc(.09 * var(--glass-power))),transparent) !important;
+    border-image:radial-gradient(var(--rim-size) at var(--glass-at),
+      rgb(255 245 255 / calc(var(--rim-strength) * var(--glass-power))),
+      rgb(var(--shine) / calc(.68 * var(--rim-strength) * var(--glass-power))) 28%,
+      var(--rim-base)) 1 !important;
+    &:is(button,input,select,textarea,kbd,a,[role=option]):not(.bar) {
+      --rim-size:100px;--rim-strength:.69;--rim-base:transparent;
+    }
+    /* Explicit image width also works on borderless Studio buttons. */
+    &:is(button) {border-image-width:1px !important}
+  }
+  & .search:focus-within {outline:1px solid var(--accent)}
+  /* A narrow wash along the rim keeps even a large group's interior clear. */
+  & .frame.glassLit::before,
+  & .frame.glassLit::after {
+    --glass-at:inherit;
+    content:'';position:absolute;inset:-1px;pointer-events:none;
+    border:2px solid transparent;
+    border-image:radial-gradient(180px at var(--glass-at),rgb(var(--shine) / calc(.85 * var(--glass-power))),transparent) 1;
+  }
+  & .frame.glassLit::before {
+    inset:-5px;border-width:10px;opacity:.22;
+    clip-path:circle(180px at var(--glass-at));filter:blur(5px);
+  }
+  & .glassGlint {
+    pointer-events:none;opacity:var(--glass-power);
+    fill-opacity:.42;stroke-width:2.8;
+  }
+  & .glassBloom {
+    pointer-events:none;stroke:var(--tone);fill:var(--tone);
+    stroke-width:max(9px,calc(9px * var(--glass-power)));fill-opacity:.16;filter:blur(8px);
+  }
+  &[data-theme=light] {
+    & #braki-spot stop {stop-color:white}
+    & .glassGlint {fill-opacity:1;stroke-opacity:.25}
+    & .glassBloom {stroke:white;stroke-opacity:.52;fill:white;fill-opacity:.45}
+  }
+  /* Let the rim catch the light without washing out the handwriting. */
+  & .glassNote .glassGlint {fill-opacity:.06}
+  & .glassNote .glassBloom {fill:none;stroke-width:5}
+}

@@ -4,6 +4,8 @@ import { add, append, byId, compiler, connection, ident, label, named, position,
 import factory from './diagram/software-factory.braki?raw'
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
+import { isNoteSize, sizeLook } from './diagram/notes.js'
+import { inlineLabel, renameLabel } from './features/inspector/inline-label.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
 import { mountLayout } from './features/layout/mountLayout.svelte.ts'
 import { mountPalette } from './features/palette/mountPalette.svelte.ts'
@@ -15,12 +17,13 @@ import { openPicker } from './features/blocks/openPicker.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
 import { openDrafts, draft, bridge, fileName, directory, unique, save, receiveDisk, serialize } from './storage/storage.js'
 import { docs, keys, previewOrigin } from './features/help/docs.js'
-import { themes, themeName, isShape, isDark } from './canvas/art/themes.js'
+import { defaultTheme, themes, isDark } from './canvas/art/themes.js'
+import { isShape } from './canvas/art/cards.js'
 import { restyle, isColor, taskColor } from './canvas/art/color.js'
 
 import { size } from './canvas/drawing.js'
-import { editableDocks, setLayoutOptions } from './diagram/layout.js'
-import { studio, setBend, setExpansion, saveLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './diagram/studio.js'
+import { editableDocks } from './diagram/layout.js'
+import { studio, setBend, setExpansion, saveLayout, switchLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './diagram/studio.js'
 import { importMap, findNode, guide, relations, bundle } from './features/review/review.js'
 import { mountCode } from './features/code/mountCode.svelte.ts'
 import { attachPatch, openDiff } from './features/review/diff.js'
@@ -38,9 +41,14 @@ const workflowBody=source=>source.replace(/^diagram\[[^\n]*?\]\(down\)\r?\n/,'')
 decorate()
 const layoutControl = mountLayout($('#layout'), choice => {
   if (!file || !model.valid) return
-  editStudio(data => setLayoutOptions(data, scope, choice), true)
+  try {change(switchLayout(file.source,model.nodes,board.graph,choice),{reset:true})}
+  catch(error){toast(error.message,6000)}
 })
-const header = mountHeader($('header'), runAction, style)
+const header = mountHeader($('header'), runAction, style, (key,value) => {
+  remember(key,value)
+  if(key==='gridVisibility')setGrid(value)
+  else setLight(value)
+})
 const dialog=$('#modal'), sidebar=$('#sidebar'), inspector=$('#inspector')
 const { state: codeState, pane: codePane } = mountCode($('#code'), {
   onaction: runAction,
@@ -59,11 +67,11 @@ compact.addEventListener('change',()=>sidebar.hidden=small())
 let types, compile, browser, cli, folder='', saveFolder='.braki/', disk=[], file, model, scope=null, selected, edge, code=false
 let allLinks=false,focusFile=null
 let focusChanges=true,trace=null,saveTimer,polling=false,running=false,online=false
-const board=canvas({select,embedded:name=>{
+const board=canvas({select,editLabel,pick,embedded:name=>{
     const files=sourceMap(file)
     return Object.hasOwn(files,name)?{model:compile(name,files[name],files,isDark()),source:files[name]}:null
   },fileView:()=>({all:allLinks,focus:focusFile}),overview:()=>mapMode(false),focusChanges:()=>focusChanges,trace:traceOf,redock,moveLine,edge:selectEdge,add:addBlock,connect,open:openNode,deselect,browse,
-  refresh:()=>render(),position:points=>moveLayout(points)})
+  refresh:()=>render(),position:points=>moveLayout(points),resize:resizeNote})
 const files=()=>[...browser.files,...disk]
 const workspace=()=>file.disk ? disk : browser.files
 const basename = name => name.slice(directory(name).length)
@@ -73,27 +81,44 @@ const sourceMap=f=>Object.fromEntries((f.disk?disk:browser.files).map(d=>[d.name
 const inspect=text=>compile(file.name,text,{...sourceMap(file),[file.name]:text},isDark())
 function remember(key,value) {try {localStorage.setItem(key,value)} catch {}}
 function recall(key) {try {return localStorage.getItem(key)} catch {}}
+function setLight(value) {
+  header.intensity = value
+  board.setLight(value / 100)
+}
+const savedLight = Number(recall('glassIntensity') || header.intensity)
+setLight(Number.isFinite(savedLight) ? Math.max(0, Math.min(150, savedLight)) : header.intensity)
+function setGrid(value) {
+  header.gridVisibility=value
+  $('#board').style.setProperty('--grid-visibility',String(value/100))
+}
+const savedGrid=Number(recall('gridVisibility')||header.gridVisibility)
+setGrid(Number.isFinite(savedGrid)?Math.max(0,Math.min(100,savedGrid)):header.gridVisibility)
 function theme(dark,save=true) {
   document.documentElement.dataset.theme=dark?'dark':'light'
   header.dark = dark
   if (save) remember('theme',document.documentElement.dataset.theme)
-  // The live canvas uses CSS colors. Only the standalone Braki SVG needs
-  // recompiling, so a mode change leaves selection, edits and zoom intact.
   if (file && model) {
     model.svg=inspect(file.source).svg
-    // Embedded SVG images have their own color environment.
-    if(board.graph.frames.some(n=>n.preview))board.draw(model,scope,file.source)
+    // Embedded SVGs need a redraw. Otherwise only computed note ink needs
+    // refreshing, since the other live colors follow CSS variables.
+    if(board.graph.frames.some(n=>n.preview))drawCanvas()
+    else board.refreshNoteInk()
+    noteInspector?.refreshInk()
   }
 }
 const savedStyle = recall('style')
-document.documentElement.dataset.style = Object.hasOwn(themes, savedStyle) ? savedStyle : 'studio'
-// Before Studio was a toggle, only the original blue palette used the compact layout.
+const activeStyle = Object.hasOwn(themes, savedStyle) ? savedStyle : defaultTheme
+document.documentElement.dataset.style = activeStyle
+// Older versions tied density and flowchart shapes to the theme. Migrate
+// those choices before replacing a retired theme with the default.
 const savedDensity = recall('studioMode')
-document.documentElement.dataset.studioMode = savedDensity ?? (themeName() === 'studio' ? 'on' : 'off')
+document.documentElement.dataset.studioMode = savedDensity ?? (savedStyle && savedStyle !== 'studio' ? 'off' : 'on')
 if (savedDensity == null) remember('studioMode', document.documentElement.dataset.studioMode)
 document.documentElement.dataset.jumps=recall('jumps')==='off'?'off':'on'
-document.documentElement.dataset.geometry=recall('geometry')==='flow'||recall('style')==='flow'?'flow':'cards'
-// Earlier versions remembered a second preference for the technical themes.
+const geometry = recall('geometry') ?? savedStyle
+document.documentElement.dataset.geometry = geometry === 'flow' ? 'flow' : 'cards'
+if (savedStyle === 'flow') remember('geometry', document.documentElement.dataset.geometry)
+if (savedStyle && savedStyle !== activeStyle) remember('style', activeStyle)
 const savedMode = recall('theme') || recall('technical-mode')
 theme(savedMode !== 'light', false)
 function canvasPreference(key, value) {
@@ -104,8 +129,8 @@ function canvasPreference(key, value) {
 function style(value,preview=false) {
   if (!preview) remember('style',value)
   document.documentElement.dataset.style=value
-  navigation.blocks.style = value
-  if(model?.valid) board.draw(model,scope,file.source)
+  if (model) drawCanvas()
+  noteInspector?.refreshInk()
 }
 function status() {
   if (!file) return
@@ -194,6 +219,10 @@ function toggleCode(value, range) {
   if (small()) sidebar.hidden=true
   if (value) codePane.focus(range)
 }
+function drawCanvas(reset=false) {
+  board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
+  if(picked.size)showPicked()
+}
 function render(reset=false) {
   codeState.source = file.source
   model=inspect(file.source)
@@ -210,7 +239,7 @@ function render(reset=false) {
     if (n.kind==='group') crumbs.unshift(icon('right',15)+`<button data-open="${n.id}">${esc(n.text)}</button>`)
   }
   $('#crumbs').innerHTML=scope?button('root','flow',fileTitle(file))+crumbs.join(''):''
-  board.draw(model.valid?model:{...model,nodes:[],edges:[]},scope,file.source,reset)
+  drawCanvas(reset)
   context()
   const architecture=!!board.graph.data.architecture
   codeState.canNameBlocks = !!(architecture&&model.valid&&!model.hasSteps&&model.nodeNames&&
@@ -242,7 +271,42 @@ function goIssue(i) {
 }
 
 const deferInspector=inspectorDelay(inspector,window)
+let noteInspector,editing
+const picked=new Set()
+function showPicked(){
+  for(const el of $$('#world .card,#world .frame')){
+    const active=picked.has(el.dataset.id)
+    el.classList.toggle('selected',active)
+    const face=el.querySelector('.face,.grip')
+    if(active)face.setAttribute('aria-pressed','true')
+    else face.removeAttribute('aria-pressed')
+  }
+}
+function pick(id){
+  editing?.blur()
+  if(!picked.size)deselect()
+  if(!picked.delete(id))picked.add(id)
+  showPicked()
+  $('#board').focus({preventScroll:true})
+}
+function editLabel(id) {
+  editing?.blur()
+  deselect()
+  const node=byId(model,id)
+  const card=$$('.card,.frame').find(el=>el.dataset.id===id)
+  if(!node||!card)return
+  if(file.pending)return warnPending()
+  if(small())sidebar.hidden=true
+  editing=inlineLabel(card,node,value=>{
+    editing=null
+    if(value)applyPanel(text=>renameLabel(text,node,value))
+    else if(file.pending)deselect()
+  })
+}
 function deselect() {
+  if(picked.size){picked.clear();showPicked()}
+  if(noteInspector)board.previewNote(selected.id)
+  noteInspector=undefined
   selected=edge=null
   board.handles(null)
   inspector.hidden=true
@@ -292,7 +356,23 @@ function commit(edit) {
   deselect()
   return true
 }
+function resizeNote(id,box) {
+  const node=byId(model,id)
+  if(file.pending){render();return warnPending()}
+  const next=restyle(file.source,node,sizeLook(box),isNoteSize)
+  if(next===file.source)return render()
+  const check=inspect(next)
+  if(!check.valid){render();return toast(check.issues.find(d=>d.error).message)}
+  const keepSelection=selected?.id===id
+  board.keepView([id],()=>change(next,{keepSelection}))
+  if(keepSelection){
+    selected=byId(model,id)
+    noteInspector?.resize(selected,box)
+    $$('.card').find(el=>el.dataset.id===id)?.classList.add('selected')
+  }
+}
 function select(id,{focus=false,pointer=false}={}) {
+  editing?.blur()
   const waitForDoubleClick=pointer && (inspector.hidden || inspector.classList.contains('opening'))
   deselect()
   selected=byId(model,id)
@@ -307,7 +387,7 @@ function select(id,{focus=false,pointer=false}={}) {
   const card=$$('.card,.frame').find(el=>el.dataset.id===id)
   card?.classList.add('selected')
   if (waitForDoubleClick) deferInspector(true)
-  inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
+  noteInspector=inspectNode(selected,model,types,applyPanel,(node,value,shape)=>{
     if (file.pending) return warnPending()
     const next=restyle(file.source,node,value,shape?isShape:isColor)
     const check=inspect(next)
@@ -317,7 +397,8 @@ function select(id,{focus=false,pointer=false}={}) {
     $$('.card,.frame').find(el=>el.dataset.id===id)?.classList.add('selected')
     return selected
   },board.graph.data.architecture?.nodes?.[id],
-    board.graph.toggles.has(id)&&!board.graph.pivot?board.graph.frames.some(n=>n.id===id):undefined)
+    board.graph.toggles.has(id)&&!board.graph.pivot?board.graph.frames.some(n=>n.id===id):undefined,
+    {saved:board.graph.data.noteFonts?.[id],preview:(name,font)=>board.previewNote(id,{name,font})})
   evidence(board.graph.data.architecture?.nodes?.[id])
   relations(board.graph,model,selected,applyPanel)
   if (focus) inspector.querySelector('[name=label]').select()
@@ -365,16 +446,24 @@ function remove() {
   if (edge) {
     if (!edge.source.simple) return locate(edge.source.line)
     commit(text=>removeHints(removeRanges(text,[edge.source.line]),model,new Set([model.edges.indexOf(edge)])))
-  } else if (selected) {
-    const n=selected
-    if (!n.source.alone) {locate(n.source.line);return toast('Edit this shared statement in Code.')}
-    const [a,b]=n.source.line
-    const removed=model.nodes.filter(m=>m.source.range[0]>=a && m.source.range[1]<=b)
-    const attached=model.edges.filter(e=>removed.some(m=>e.from===m.id || e.to===m.id) && (e.source.line[0]<a || e.source.line[1]>b))
-    if (attached.some(e=>!e.source.simple)) {locate(n.source.line);return toast('Remove the shared connections in Code first.')}
-    const ranges=[n.source.line,...attached.map(e=>e.source.line)]
+  } else if (selected||picked.size) {
+    const chosen=picked.size?model.nodes.filter(n=>picked.has(n.id)):[selected]
+    // A selected group already covers all its children. Never splice a line twice.
+    const roots=chosen.filter(n=>!chosen.some(parent=>parent!==n&&
+      parent.kind==='group'&&parent.source.range[0]<n.source.range[0]&&parent.source.range[1]>n.source.range[1]))
+    const shared=roots.find(n=>!n.source.alone)
+    if(shared){locate(shared.source.line);return toast('Edit this shared statement in Code.')}
+    const ranges=roots.map(n=>n.source.line)
+    const covered=([start,end])=>ranges.some(([a,b])=>start>=a&&end<=b)
+    const removed=model.nodes.filter(m=>covered(m.source.range))
     const ids=removed.map(n=>n.id)
     const deleted=new Set(model.edges.flatMap((e,i)=>ids.includes(e.from)||ids.includes(e.to)?[i]:[]))
+    for(const index of deleted){
+      const source=model.edges[index].source
+      if(covered(source.line))continue
+      if(!source.simple){locate(source.line);return toast('Remove the shared connections in Code first.')}
+      ranges.push(source.line)
+    }
     commit(text=>removeHints(position(removeRanges(text,ranges),model.nodes.filter(m=>!removed.includes(m))),model,deleted,ids))
   }
 }
@@ -432,10 +521,9 @@ function addBlock(kind,point) {
   if (!inspect(next).valid) return toast('Check the diagram source before adding this block.')
   focusChanges=false
   change(next)
-  select(result.id,{focus:true})
-  // Measure the final docked canvas, even when replacing an open inspector.
   if (Number.isFinite(point?.x)) board.reveal(result.id)
   else board.fit()
+  editLabel(result.id)
 }
 function browse(point) {
   let heading = 'Add a block'
@@ -584,7 +672,7 @@ async function poll(rescan=false) {
       if (!f) {disk.push(draft(row.name,row.source,row.version,true));changed=true;continue}
       if (f.writing || f.version!==known.get(row.name)) continue
       const previous=f.pending?.version
-      if (receiveDisk(f,row,f===file&&!inspector.hidden)) {
+      if (receiveDisk(f,row,f===file&&(!inspector.hidden||!!editing))) {
         changed=true
         if (f===file) {toast('Updated from disk');refresh=true}
       }
@@ -979,6 +1067,7 @@ window.addEventListener('keydown',e=>{
     if (!$('#menu').hidden) {
       $('#menu').hidden=true
     }
+    else if (picked.size) deselect()
     else if (small() && !sidebar.hidden && !code) sidebar.hidden=true
     else if(board.graph.pivot)mapMode(false)
     else if (!inspector.hidden) deselect()
@@ -1000,7 +1089,8 @@ window.addEventListener('keydown',e=>{
   if (action) {e.preventDefault();actions[action]()}
   if (tool) {e.preventDefault();board.setTool(tool)}
   if (key==='/' ) {e.preventDefault();sidebar.hidden=false;$('#search').focus()}
-  if (key==='enter'&&selected) {e.preventDefault();openNode(selected.id)}
+  if (key==='enter'&&picked.size===1) {e.preventDefault();openNode([...picked][0])}
+  else if (key==='enter'&&selected) {e.preventDefault();openNode(selected.id)}
 })
 window.onbeforeunload=e=>{
   if (file && files().some(f=>f.changes!==f.savedChanges)) {e.preventDefault();e.returnValue=true}
@@ -1015,7 +1105,6 @@ async function init() {
   registerIcons(icons)
   types = blockTypes(builtins)
   navigation.blocks.kinds = types
-  navigation.blocks.style = themeName()
   try {browser=await openDrafts(samples)} catch {
     browser={files:Object.entries(samples).map(([name,text])=>draft(name,text)),offline:true,write:async()=>{throw Error('Browser storage unavailable. Download your draft.')}}
   }
