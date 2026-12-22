@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 267 965" width="267" height="965" role="img" aria-label="Change graph" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<title>Change graph</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="133.5" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">Change graph</text>
+<g transform="translate(24 84)">
+<rect x="0" y="57" width="219" height="800" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="12" y="77.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">src</text>
+<rect x="16" y="94" width="187" height="747" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="28" y="114.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">running</text>
+<rect x="32" y="131" width="155" height="694" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="44" y="151.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">graph</text>
+<rect x="48" y="714" width="123" height="95" rx="10" fill="#f7f8f9" stroke="#b2bac5" stroke-width="1.5"/><text x="60" y="734.75" font-size="13" font-weight="600" text-anchor="start" fill="#2e3847">ui</text>
+<g transform="translate(50.5 -21)"><path d="M8,0H110A8,8 0 0 1 118,8V34A8,8 0 0 1 110,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="59" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">README.md</text></g>
+<g transform="translate(70.5 168)"><path d="M8,0H70A8,8 0 0 1 78,8V34A8,8 0 0 1 70,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="39" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">card.rs</text></g>
+<g transform="translate(66.5 246)"><path d="M8,0H78A8,8 0 0 1 86,8V34A8,8 0 0 1 78,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="43" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">down.rs</text></g>
+<g transform="translate(70.5 324)"><path d="M8,0H70A8,8 0 0 1 78,8V34A8,8 0 0 1 70,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="39" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">mod.rs</text></g>
+<g transform="translate(68 402)"><path d="M8,0H75A8,8 0 0 1 83,8V34A8,8 0 0 1 75,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="41.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">paint.rs</text></g>
+<g transform="translate(59 480)"><path d="M8,0H93A8,8 0 0 1 101,8V34A8,8 0 0 1 93,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="50.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">session.rs</text></g>
+<g transform="translate(64 558)"><path d="M8,0H83A8,8 0 0 1 91,8V34A8,8 0 0 1 83,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="45.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">theme.rs</text></g>
+<g transform="translate(75.5 636)"><path d="M8,0H60A8,8 0 0 1 68,8V34A8,8 0 0 1 60,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="34" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">ui.rs</text></g>
+<g transform="translate(64 751)"><path d="M8,0H83A8,8 0 0 1 91,8V34A8,8 0 0 1 83,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#f0f1f3" stroke="#64748b" stroke-width="1.5" stroke-linejoin="round"/><text x="45.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#2e3847">studio.rs</text></g>
+</g>
+</svg>
