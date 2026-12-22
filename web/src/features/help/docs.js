@@ -150,6 +150,8 @@ Open **Appearance** in the header. Choose **Cards** to see illustrations and ste
 
 The editor opens in **Black Glass** and dark mode. Open the **Appearance** gear and hover over a theme to preview it. Select **CRT Terminal** for monospaced lettering, glowing outlines and a faint reflection on the glass. Click a theme to keep it.
 
+In CRT Terminal, each note looks like a miniature monitor. The ¦>¦ prompt follows the last visible line as you type or resize the note. Use Shift+Enter for a new line. The prompt is part of the theme and stays out of your text.
+
 Both themes support Light and Dark across the editor, canvas and exported Canvas SVG. **Studio mode** gives you smaller controls, a single-column block list and compact cards. Switch it off for a roomier workspace. Flowchart symbols keep their shape, size and icons. Named colors adapt to the mode. Custom hex colors stay exact.
 
 Use **Appearance → Grid visibility** to adjust the grid in either mode. Set it to 0% to hide it or choose Reset to restore 45%. This browser remembers the setting and applies it to Canvas SVG exports. Dots scale with the diagram and fade at the widest views.

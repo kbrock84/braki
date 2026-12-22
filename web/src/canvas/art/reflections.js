@@ -25,7 +25,14 @@ export const reflections = `
     <stop offset=".74" stop-color="#bac6ff" stop-opacity=".08"/>
     <stop offset=".93" stop-color="#ffffff" stop-opacity=".86"/>
     <stop offset="1" stop-color="#e6fcff" stop-opacity=".13"/>
-  </linearGradient>`
+  </linearGradient>
+  <pattern id="braki-scan" width="3" height="3" patternUnits="userSpaceOnUse">
+    <rect width="3" height="1" fill="var(--ink)" opacity=".12"/>
+  </pattern>
+  <radialGradient id="braki-tube" r=".68">
+    <stop offset=".45" stop-opacity="0"/>
+    <stop offset="1" stop-opacity=".5"/>
+  </radialGradient>`
 
 // The same surface follows any flowchart outline. Keep text and icons above it.
 export function glassSurface(path, ink, { note = false } = {}) {

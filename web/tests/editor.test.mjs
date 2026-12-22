@@ -248,6 +248,26 @@ test('glass notes export their translucent surface, writing and custom tint in b
   }
 })
 
+test('CRT notes keep a single prompt on the last visible line after rewrapping', () => {
+  const node=parse('diagram[Ideas]\nnote[Keep the last good snapshot for offline use](#df728e)\n').nodes[0]
+  try {
+    const dataset={style:'crt',theme:'dark'}
+    globalThis.document={documentElement:{dataset}}
+    for(const w of [112,226,480]) {
+      const face=block(node,null,{w,h:82})
+      const rows=[...face.matchAll(/<text x="\d+" y="(\d+)"/g)]
+      const prompt=[...face.matchAll(/class="notePrompt" transform="translate\(0 (\d+)\)"/g)]
+      assert.equal(prompt.length,1)
+      assert.equal(prompt[0][1],rows.at(-1)[1])
+      assert.equal(rows.length>1,w<480)
+    }
+    dataset.style='blackglass'
+    assert.doesNotMatch(block(node),/notePrompt|crtNote/)
+  } finally {
+    delete globalThis.document
+  }
+})
+
 test('docking the inspector moves a zoomed block only on clipped axes', () => {
   // A 226px card and its 10px port were visible before a 288px dock opened.
   assert.deepEqual(revealOffset(700,160,1,1048,734),{x:0,y:0})

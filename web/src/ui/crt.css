@@ -16,7 +16,7 @@
     --ink:#dcffe5;--sub:#94bda4;--faint:#799e88;--border:#1b392b;--edge:#335442;
     --chosen:#113921;--soft:#10251b;
     --label:#08170f;--labelLine:#356048;--line:#627d6d;--wire:#91cca3;
-    --noteEdge:#c6dd86;--noteInk:#efffb0;--paper:#07140d;
+    --noteEdge:#70ff9f;--noteInk:#acffbd;--paper:#07140d;
     --taskGray:#b0c9bc;--taskRed:#ff777b;--taskOrange:#ffad69;--taskYellow:#ffe076;--taskGreen:#6aff95;
     --taskTeal:#49efbc;--taskBlue:#74b9ff;--taskPurple:#cba0ff;--taskPink:#ff8dca;--taskCyan:#68ecff;
     --scan:#8affe306;
@@ -29,7 +29,7 @@
     --bg:#eff6ee;--board:#dce9df;--card:#f3faf4;--dot:#719482;
     --ink:#10281b;--sub:#365844;--faint:#56705f;--border:#b4cdbb;--edge:#7e9d8a;
     --chosen:#c6e8ce;--soft:#dcece0;
-    --line:#688170;--wire:#28583d;--noteEdge:#4d6621;--noteInk:#233904;
+    --line:#688170;--wire:#28583d;--noteEdge:#006436;--noteInk:#003d24;--paper:#deebe1;
     --taskGray:#485d55;--taskRed:#b2273f;--taskOrange:#a84404;--taskYellow:#825700;--taskGreen:#006436;
     --taskTeal:#00685d;--taskBlue:#1556aa;--taskPurple:#6833a8;--taskPink:#a41666;--taskCyan:#005f7a;
     --scan:#15392c08;
@@ -45,6 +45,13 @@
   }
   /* Concentrate the glow along the rim and keep the reflection faint. */
   & .glassLight {opacity:.32}
+  & #board .card:has(.crtNote) textarea.inlineLabel {
+    padding:3px 7px 0 21px;line-height:1.2;height:calc(100% - 18px);
+  }
+  & .editingLabel .notePrompt {visibility:visible}
+  & .noteWriting {
+    text-shadow:0 0 5px color-mix(in srgb,currentColor var(--phosphor),transparent);
+  }
   & .glassBloom {fill:none;stroke-width:6;filter:blur(5px)}
   & .glassGlint {fill-opacity:.09;stroke-width:2.25}
   &[data-theme=light] .glassBloom {fill:none;stroke:var(--tone);stroke-opacity:.62}
