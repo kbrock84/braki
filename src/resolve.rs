@@ -473,6 +473,9 @@ impl Resolver<'_> {
         for (link, pair) in chain.links.iter().zip(stops.windows(2)) {
             let mut look = self.type_look("edge", &[]);
             look.add(self.read_looks(&link.looks, &entry, true, &[]));
+            // Only nodes use palette inheritance. Identical arrow styles must
+            // still compare equal when the router chooses a shared trunk.
+            look.default_color = false;
             look.dashed |= link.dashed;
             let label = link.label.as_ref().map(|l| self.text(l, &entry, &[])).unwrap_or_default();
             for a in &pair[0] {
