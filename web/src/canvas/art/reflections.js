@@ -39,10 +39,10 @@ export function glassSurface(path, ink) {
 
 // Black light excites the edge dye. Light mode replaces the same stops with white.
 const spot = `<radialGradient id="braki-spot" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1">
-  <stop stop-color="#f7dfff"/>
-  <stop offset=".06" stop-color="#dfa0ff" stop-opacity=".94"/>
-  <stop offset=".14" stop-color="#bc61ff" stop-opacity=".78"/>
-  <stop offset=".27" stop-color="#9d3bff" stop-opacity=".56"/>
+  <stop stop-color="#ecd0ff" stop-opacity=".82"/>
+  <stop offset=".08" stop-color="#dfa0ff" stop-opacity=".78"/>
+  <stop offset=".17" stop-color="#bc61ff" stop-opacity=".68"/>
+  <stop offset=".30" stop-color="#9d3bff" stop-opacity=".49"/>
   <stop offset=".57" stop-color="#6a1aff" stop-opacity=".23"/>
   <stop offset="1" stop-color="#4c00ff" stop-opacity="0"/>
 </radialGradient>`

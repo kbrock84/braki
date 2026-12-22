@@ -2,7 +2,7 @@
   --bg:#eaecf3;--card:#e2e6f0;--board:#d8dce7;--dot:#b4bbcc;
   --ink:#141528;--sub:#494e65;--border:#c5cbdb;--edge:#959eb5;--line:#828ba3;
   --accent:#5d36d8;--highlight:#4225af;--chosen:#dad6f5;--wire:#5d599a;--soft:#dfe3ee;
-  --lamp:radial-gradient(closest-side,#fff,#ffffffb3 26%,#ffffff42 64%,transparent);
+  --lamp:radial-gradient(closest-side,#ffffffcc,#ffffffa3 28%,#ffffff3d 63%,transparent);
 }
 :root[data-style=blackglass][data-theme=dark] {
   --bg:#09090e;--card:#0b0c14;--board:#020205;--dot:#1b1b2b;
@@ -11,7 +11,7 @@
   --label:#0e0d1a;--labelLine:#565078;--yes:#07251e;--yesLine:#1d9f86;--yesInk:#7affd7;
   --no:#290b21;--noLine:#c53975;--noInk:#ff9bc1;--paper:#302515;
   --lift:0 8px 22px #0008;
-  --lamp:radial-gradient(closest-side,#912cff59,#6414ff30 29%,#4f00fc0d 65%,transparent);
+  --lamp:radial-gradient(closest-side,#912cff40,#701dff2a 31%,#530cfc0d 65%,transparent);
 }
 :root[data-style=blackglass] {
   & :is(button:not(.port,.swatch),input,textarea,select,kbd,dialog,.bar,.switch,.search,#menu,#appearance,#appearance .pair,#map,#crumbs,.frame) {
