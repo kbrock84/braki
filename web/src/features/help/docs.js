@@ -4,7 +4,7 @@ export const shortcuts = [
   ['Ctrl K','Search loaded diagrams'],['Ctrl P','Search editor actions'],
   ['V','Select and move'],['B','Browse every block'],['C','Connect two blocks'],['H / Space','Pan the canvas'],
   ['T / N','Place text or a note'],['F','Fit the whole diagram'],['+ / −','Zoom in or out'],
-  ['/','Search blocks'],['Enter','Open the selected sub-diagram'],['Delete','Remove selection'],
+  ['/','Search blocks'],['Shift / Ctrl + click','Toggle block selection'],['Enter','Open the selected sub-diagram'],['Delete','Remove selection'],
   ['Ctrl Z','Undo'],['Ctrl Shift Z','Redo'],['Ctrl S','Save now'],['Esc','Cancel or go up a level'],['?','Keyboard shortcuts']
 ]
 export const keys = () => shortcuts.map(([key,name])=>`<div class="key"><span>${name}</span><kbd>${key}</kbd></div>`).join('')
@@ -24,14 +24,26 @@ Use the arrow keys to move, **Enter** to select and **Esc** to close. To print, 
 Choose **Software factory** under **Start with** to make a fresh copy. Expand **Build & review**, then **CI checks**, to see four tests run in parallel. Follow the **Canary rollback** trace from approval to the incident note. You can explore and edit this example without running it.
 
 ## Connect a few blocks
-1. Add an Input. Select its card, change Label to “Subject” and apply. The small name in braces is the permanent reference.
-2. Pick AI agent. In Instructions, write ¦Summarize \${input} in one sentence.¦ Use a result chip to insert the exact reference.
+1. Add an Input. Type “Subject” and press Enter. Open **…** to see the permanent reference in braces.
+2. Pick AI agent. Open **…** and enter ¦Summarize \${input} in one sentence.¦ in Instructions. Use a result chip to insert the exact reference and choose **Apply**.
 3. Press ¦C¦, then choose the input and the agent in order. You can also drag the little + on a card onto another card.
 4. Add a Decision and connect the agent to it. Add two End blocks. Select each outgoing wire from the decision and set its outcome to ¦yes¦ or ¦no¦.
 5. Open Code to see the program. Choose Run to check it before giving the CLI any work.
 
 ## Sketch first
 Use Step, Text and Note to think out loud. A Step is just a waypoint. Agents, scripts and questions do work. Drag a block from the library to put it exactly where you want. Double-click empty space for the library at that point. Drag the background to pan, scroll to zoom and press F to fit.
+
+Click a block to edit its label on the canvas. **Enter** or clicking away saves it. **Esc** cancels. In a note, **Shift+Enter** starts a new line. Hover over a block or focus it with Tab and choose **…** for properties, including colors and workflow instructions.
+
+Hold **Shift**, **Ctrl** or **Cmd** while clicking to add or remove blocks from a selection. **Esc** clears the selection. **Delete** removes selected blocks and their connections together. Undo restores them in one step.
+
+Drag the lower-right corner of a note to resize it. Press Esc during a drag to cancel. For an exact size, open **…**, enter **Width** and **Height** and choose **Apply**. In Code, ¦note[Ideas](320x160)¦ makes a note 320 pixels wide and 160 pixels tall.
+
+Unconnected notes keep their canvas positions during auto layout, including when you switch layout methods. A note inside a group moves with that group. Connect a note with a wire to arrange it with the other blocks.
+
+Under **Font**, choose a family, size, alignment and emphasis. **Auto** picks a high-contrast shade of the note border for the current color mode. Pick a text color or enter its hex value to keep it fixed. Choose **Apply** to save, or **Reset font** and then **Apply** to restore theme defaults.
+
+**Load installed fonts** asks the browser for a list of families when supported. You can also type a name under **Custom family**. The diagram and exported SVG store the family name. If another device lacks that font, its browser uses a fallback. No font files are uploaded.
 
 Use the arrow beside **Auto layout** to choose a layout for this graph. **Auto** adapts to workflows, architecture diagrams and file maps. **Layered** follows dependency levels without wrapping. **Compact** wraps long chains into shorter rows or columns. **Grid** follows source order. Use **Source** to follow the diagram’s direction or choose an arrow to override it on the canvas.
 
@@ -136,9 +148,17 @@ Open **Review** to jump to a changed file, inspect added and removed line counts
   'Shapes and color': `## Change the whole canvas
 Open **Appearance** in the header. Choose **Cards** to see illustrations and step types or **Flowchart** to use conventional symbols. A decision becomes a diamond, input a parallelogram, a database a cylinder and a sub-diagram a subprocess.
 
-Pick Cobalt, Modern, Blueprint, Terminal, Neon, Neon glass or Pixel art. **Studio mode** gives you smaller controls, a single-column block list and compact cards in any theme. Switch it off for a roomier workspace. Flowchart symbols keep their shape and size. Hover over a theme to preview it. Light and Dark change the whole editor, including the canvas, controls and exported Canvas SVG. The editor follows your system setting until you choose a mode. Your choice stays in effect when you switch themes or reopen the editor. Flowchart shapes keep their icons across themes. Named colors adapt to the palette and light or dark mode. Custom hex colors stay exact.
+Black Glass is the default theme. The editor opens in dark mode. Use the **Appearance** gear to switch between Light and Dark. Both modes apply to the editor, canvas and exported Canvas SVG. **Studio mode** gives you smaller controls, a single-column block list and compact cards. Switch it off for a roomier workspace. Flowchart symbols keep their shape, size and icons. Named colors adapt to the mode. Custom hex colors stay exact.
+
+Use **Appearance → Grid visibility** to adjust the grid in either mode. Set it to 0% to hide it or choose Reset to restore 45%. This browser remembers the setting and applies it to Canvas SVG exports. Dots scale with the diagram and fade at the widest views.
+
+In Black Glass, open **Appearance → Glass color** to choose a preset or a custom color for the logo, controls and dark-mode light. Light mode keeps the white light and uses a darker accent. **Light intensity** ranges from 0% (off) to 150%. Reset restores Violet and 50% independently. Hovering over the header, logo, sidebar or a menu temporarily boosts the light there by 10%. This browser remembers your choices across both modes. Canvas SVG exports and reduced-motion mode use fixed reflections.
 
 ## Follow a connection
+Hover over a line to follow its direction. Hover over a block to see all its connections. Lights follow the arrowheads, reverse on two-way connections and pulse in place on lines without arrows. These cues work even when the workflow is idle.
+
+Open **Appearance → Connection effects** to preview the animation. You can enable line and node hover separately and choose how much to dim other connections for each. Tune the fade, speed, size, color, brightness and pulse. Auto spaces the lights by line length. Busy blocks may show fewer lights per line to keep the canvas responsive. Set brightness to zero for dimming alone. Reset restores the defaults. This browser remembers your choices across both modes. Your system’s reduced-motion setting turns the animation off.
+
 Automatic lines use the source block’s task type or architecture role. Picking a color for that block changes its automatic outgoing lines too. Select a connection to set a specific line color or switch back to **Auto**. Traces temporarily highlight the path in the story color. Change graphs highlight change impact.
 
 Automatic routing leaves space for other connections and arrowheads. Straight and curved lines detour when a card blocks the path. To pin a connection, select it and drag either endpoint to a block edge. Choose Auto in the From or To control to release that end.
@@ -148,7 +168,7 @@ Drag any horizontal or vertical part of a line to move it sideways without recon
 A small arc at a crossing means the lines pass over one another without connecting. Toggle **Line jumps** in **Appearance**. The setting also applies to exported canvas SVGs.
 
 ## Make one step stand out
-Select a block, choose a swatch or open the color picker. You can paste a three- or six-digit hex value such as ¦#df347b¦ and press Enter. Custom colors on other blocks appear under **In this diagram**, including colors from nested groups. Use **Reset** to restore the default.
+Open a block’s **…** menu and choose a swatch or open the color picker. You can paste a three- or six-digit hex value such as ¦#df347b¦ and press Enter. Custom colors on other blocks appear under **In this diagram**, including colors from nested groups. Use **Reset** to restore the default.
 
 Choose **Shape** to override a single block even in Cards. **Automatic** returns it to the canvas setting.
 
@@ -158,7 +178,7 @@ Colors and shapes apply immediately. Undo reverses the last change. Use **Apply*
 tests = run("Run tests", "npm test")(hexagon #df347b)
 ~~~
 
-Export **Canvas SVG** to share the current theme, shapes and positions. Export **Braki source** to let someone edit the diagram.`,
+Export **Canvas SVG** to share the current colors, shapes and positions. Export **Braki source** to let someone edit the diagram.`,
   'Sub-diagrams': `A sub-diagram can keep ten related steps under one card. Double-click the card, use the sidebar tree, or choose Open in its inspector. Use the breadcrumb to come back.
 
 ## Steps in one workflow

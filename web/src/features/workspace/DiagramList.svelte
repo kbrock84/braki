@@ -33,6 +33,12 @@
 {/each}
 
 <style>
+  .row, .child {
+    content-visibility: auto;
+    contain-intrinsic-height: auto 35px;
+  }
+  .child { contain-intrinsic-height: auto 32px }
+  :global([data-studio-mode=on]) :is(.row, .child) { contain-intrinsic-height: auto 29px }
   .row {
     display: flex;
     align-items: center;
