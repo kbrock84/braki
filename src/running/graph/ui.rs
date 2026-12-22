@@ -1,4 +1,5 @@
 mod studio;
+use super::expand::Direction;
 use super::screen::Terminal;
 use super::theme::{ACCENT, DIM, FOCUS, INK, PANEL};
 use super::{Graph, Grid, Layout};
@@ -6,6 +7,7 @@ use crossterm::{
     event::{self, Event, KeyCode::*, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind},
     terminal,
 };
+use std::collections::HashSet;
 use std::io;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
@@ -25,6 +27,8 @@ pub struct Explorer {
     pub output: Vec<String>,
     jumps: Vec<(i32, usize)>,
     hide_panel: bool,
+    expanded: HashSet<usize>,
+    direction: Direction,
 }
 impl Explorer {
     pub fn new(graph: Graph, layout: Layout) -> Self {
@@ -43,20 +47,48 @@ impl Explorer {
             active: vec![false; graph.links.len()],
             jumps: vec![],
             hide_panel: false,
+            expanded: HashSet::new(),
+            direction: Direction::Auto,
             graph,
         }
     }
     pub fn select(&mut self, i: usize) {
         let parent = self.graph.nodes[i].parent;
-        if self.scope != parent {
+        if self.scope != parent && !parent.is_some_and(|p| self.layout.frames.contains_key(&p)) {
             self.scope = parent;
-            self.layout = Layout::new(&self.graph, self.scope).fit(&self.graph, self.viewport.0, self.viewport.1);
+            self.expanded.clear();
+            self.reflow();
         }
         self.selected = i;
         self.scroll = 0;
     }
+    fn reflow(&mut self) {
+        self.layout = Layout::arrange(&self.graph, self.scope, self.viewport, self.direction, &self.expanded);
+    }
+    fn expand(&mut self, all: bool) {
+        let parent = self.graph.nodes[self.selected].parent.filter(|id| self.expanded.contains(id));
+        let id = parent.unwrap_or(self.selected);
+        if all && self.expanded.is_empty() {
+            self.expanded.extend(self.layout.cards.iter().copied().filter(|&i| self.graph.nodes[i].group));
+        } else if all || self.expanded.contains(&id) {
+            self.selected = id;
+            if all {
+                self.expanded.clear()
+            } else {
+                self.expanded.remove(&id);
+            }
+        } else if self.graph.nodes[id].group {
+            self.expanded.insert(id);
+        } else {
+            return;
+        }
+        self.reflow();
+    }
     fn open(&mut self) {
         if let Some(i) = self.graph.nodes.iter().position(|n| n.parent == Some(self.selected)) {
+            self.scope = Some(self.selected);
+            self.expanded.clear();
+            self.reflow();
             self.select(i);
         } else {
             self.details = !self.details;
@@ -89,8 +121,9 @@ impl Explorer {
         let n = &self.graph.nodes[self.selected];
         let mut info = format!("{}   /   {}\n{}", n.title, n.kind, n.detail);
         for e in &self.graph.links {
-            let source = self.graph.child(e.from, self.scope) == Some(self.selected);
-            let target = self.graph.child(e.to, self.scope) == Some(self.selected);
+            let parent = self.graph.nodes[self.selected].parent;
+            let source = self.graph.child(e.from, parent) == Some(self.selected);
+            let target = self.graph.child(e.to, parent) == Some(self.selected);
             if source == target {
                 continue;
             }
@@ -113,15 +146,16 @@ impl Explorer {
         let width = if can_dock && !self.hide_panel { w - (w / 4).clamp(31, 42) } else { w };
         if self.viewport != (width, height) {
             self.viewport = (width, height);
-            self.layout = Layout::new(&self.graph, self.scope).fit(&self.graph, width, height);
+            self.reflow();
         }
         let l = &self.layout;
         let (cx, cy) = l.pos[&self.selected];
+        let (cw, ch) = l.size(self.selected);
         let mut grid = Grid::new(w, h);
         let center = |size: i32, window: i32, c: i32| {
             if size <= window { (window - size) / 2 } else { (window / 2 - c).clamp(window - size, 0) }
         };
-        self.offset = (center(l.w, width, cx + l.card_w / 2), center(l.h, height, cy + l.card_h / 2) + top);
+        self.offset = (center(l.w, width, cx + cw / 2), center(l.h, height, cy + ch.min(height) / 2) + top);
         grid.draw(&self.graph, l, self.offset, Some(self.selected), &self.status, &self.active);
         let mut path = vec![];
         let mut next = self.scope;
@@ -141,7 +175,12 @@ impl Explorer {
         grid.shade(0, h - footer.min(3), w, footer.min(3), PANEL);
         grid.put(1, 0, 9, "[braki]", ACCENT);
         grid.put(2, 0, 5, "braki", INK);
-        let stats = format!("{} nodes   {} links", l.cards.len(), l.edges.len());
+        let stats = format!(
+            "{}   {} nodes   {} links",
+            if l.vertical { "↓ Down" } else { "→ Right" },
+            l.cards.len(),
+            l.edges.len()
+        );
         let reserve = if w >= 80 { stats.len() as i32 + 4 } else { 0 };
         if reserve > 0 {
             grid.put(w - reserve - 14, 0, reserve, &stats, DIM)
@@ -219,10 +258,21 @@ impl Explorer {
                         } else if row == 3 {
                             self.hide_panel = true;
                         }
-                    } else if let Some((&i, _)) = self.layout.pos.iter().find(|(_, p)| {
-                        (0..self.layout.card_w).contains(&(x - p.0)) && (0..self.layout.card_h).contains(&(y - p.1))
+                    } else if let Some((&i, _)) = self.layout.pos.iter().find(|(i, p)| {
+                        let (w, h) = self.layout.size(**i);
+                        (0..w).contains(&(x - p.0))
+                            && (0..if self.layout.frames.contains_key(i) { 1 } else { h }).contains(&(y - p.1))
                     }) {
-                        if i == self.selected { self.open() } else { self.select(i) }
+                        if self.layout.frames.contains_key(&i)
+                            || self.graph.nodes[i].group && x - self.layout.pos[&i].0 >= self.layout.card_w - 3
+                        {
+                            self.select(i);
+                            self.expand(false)
+                        } else if i == self.selected {
+                            self.open()
+                        } else {
+                            self.select(i)
+                        }
                     }
                 }
                 MouseEventKind::Down(MouseButton::Right) => self.back(),
@@ -258,6 +308,12 @@ impl Explorer {
         }
         match k.code {
             Char('q') => return Ok(true),
+            Char('x') => self.expand(false),
+            Char('X') => self.expand(true),
+            Char('L') => {
+                self.direction = self.direction.cycle();
+                self.reflow()
+            }
             Char('p') => self.hide_panel = !self.hide_panel,
             Char(d @ '1'..='9') if !self.details => {
                 if let Some(&(_, id)) = self.jumps.get(d as usize - '1' as usize) {
@@ -292,6 +348,8 @@ impl Explorer {
     fn back(&mut self) {
         if self.details {
             self.details = false
+        } else if !self.expanded.is_empty() {
+            self.expand(true)
         } else if let Some(i) = self.scope {
             self.select(i)
         }
@@ -364,6 +422,27 @@ pub fn explore(g: Graph, l: Layout) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn expand_in_place_keeps_external_edges_and_restores_focus() {
+        let (d, _) = braki::diagram(include_str!("../../../examples/checkout.braki"), &Default::default());
+        let graph = Graph::new(&d);
+        let layout = Layout::new(&graph, None);
+        let mut view = Explorer::new(graph, layout);
+        view.draw(120, 36, "VIEW", true);
+        let id = view.graph.nodes.iter().position(|n| n.group).unwrap();
+        view.select(id);
+        view.expand(false);
+        assert_eq!(view.layout.cards.len(), 11);
+        assert!(view.layout.edges.iter().any(|(_, b, _)| *b == id));
+        let child = view.graph.nodes.iter().position(|n| n.parent == Some(id)).unwrap();
+        view.select(child);
+        assert_eq!(view.scope, None);
+        assert!(view.draw(92, 26, "VIEW", true).lines(None).join("\n").contains("Orders API"));
+        view.expand(true);
+        assert_eq!(view.selected, id);
+        assert_eq!(view.layout.cards.len(), 7);
+    }
 
     #[test]
     fn inspector_uses_the_visible_endpoints_and_closes_on_resize() {

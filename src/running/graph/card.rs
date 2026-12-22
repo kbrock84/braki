@@ -41,6 +41,9 @@ impl Grid {
     pub(super) fn cards(&mut self, g: &Graph, l: &Layout, origin: (i32, i32), focus: Option<usize>, status: &[String]) {
         let (w, h) = (l.card_w, l.card_h);
         for &i in &l.cards {
+            if l.frames.contains_key(&i) {
+                continue;
+            }
             let (a, b) = l.pos[&i];
             let (x, y) = (a + origin.0, b + origin.1);
             if x >= self.w || x + w <= 0 || y >= self.h || y + h <= 0 {
@@ -86,7 +89,7 @@ impl Grid {
             let label = clip(&n.title, (available - mark.width() as i32).max(0) as usize);
             let left = if wide { x + inset } else { x + (w - (label.width() + mark.width()) as i32) / 2 };
             self.put(left, title_row, available, &label, INK);
-            self.put(left + label.width() as i32, title_row, 2, mark, tint);
+            self.put(x + w - 3, title_row, 2, mark, tint);
             if h == 2 || h == 4 {
                 let sub = if !state.is_empty() {
                     state.to_string()

@@ -114,8 +114,11 @@ impl Graph {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Layout {
+    pub frames: HashMap<usize, (i32, i32)>,
+    pub bends: HashMap<usize, i32>,
+    pub ranks: HashMap<usize, usize>,
     pub vertical: bool,
     pub card_w: i32,
     pub card_h: i32,
@@ -176,6 +179,6 @@ impl Layout {
             *row += 1;
         }
         let w = (total.len() as i32 - 1) * COL + WIDTH + 2 * margin;
-        Self { cards, edges, pos, w, h: rows * ROW + 1 + detours * 2, card_w: WIDTH, card_h: 4, vertical: false }
+        Self { cards, edges, pos, w, h: rows * ROW + 1 + detours * 2, card_w: WIDTH, card_h: 4, ..Self::default() }
     }
 }

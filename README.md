@@ -71,6 +71,12 @@ Wide terminals also show an inspector with connected nodes and the contents of
 the selected group. Click a numbered row or press its number to jump there.
 Use `p` to hide or show the inspector and `i` for the full details.
 
+Press `x` on a group or click its triangle to expand it in place. Select a
+child and press `x` to collapse back to its group. `X` expands or collapses
+the current layer. Enter still opens a group on its own canvas. Use Shift+L
+to cycle automatic, downward and rightward layout. Expanded frames reflow
+downward while open. These controls leave the source file untouched.
+
 #### Terminal themes
 
 Press `t` while exploring a diagram or following a run. Use ← and → to

@@ -4,8 +4,11 @@ use super::theme::*;
 use super::{Graph, Grid, Layout};
 
 impl Layout {
-    pub fn fit(mut self, g: &Graph, width: i32, height: i32) -> Self {
-        if self.cards.is_empty() || !g.down && self.w <= width && self.h <= height {
+    pub fn fit(self, g: &Graph, width: i32, height: i32) -> Self {
+        self.flow(g, width, height, false, None)
+    }
+    pub(super) fn flow(mut self, g: &Graph, width: i32, height: i32, force: bool, fixed: Option<(i32, i32)>) -> Self {
+        if self.cards.is_empty() || !force && !g.down && self.w <= width && self.h <= height {
             return self;
         }
         let mut levels = vec![0; g.nodes.len()];
@@ -45,17 +48,20 @@ impl Layout {
         let gap = 4;
         let card_w = ((width - 2 * margin + gap) / across - gap).clamp(10, 24);
         let new_w = across * (card_w + gap) - gap + 2 * margin;
-        if new_w > width && self.w <= width {
+        if !force && new_w > width && self.w <= width {
             return self;
         }
         self.vertical = true;
         self.card_h = (height.saturating_add(2) / count).clamp(3, 5) - 2;
+        let (card_w, card_h) = fixed.unwrap_or((card_w, self.card_h));
+        self.card_h = card_h;
         self.card_w = card_w;
-        self.w = new_w;
+        self.w = across * (card_w + gap) - gap + 2 * margin;
         self.h = count * (self.card_h + 2) - 2;
         for (level, row) in rows.iter().enumerate() {
             let left = (self.w - row.len() as i32 * (card_w + gap) + gap) / 2;
             for (col, &i) in row.iter().enumerate() {
+                self.ranks.insert(i, level);
                 self.pos.insert(i, (left + col as i32 * (card_w + gap), level as i32 * (self.card_h + 2)));
             }
         }
@@ -73,11 +79,13 @@ impl Grid {
         status: &[String],
         active: &[bool],
     ) {
-        let (w, h) = (l.card_w, l.card_h);
         let pos = |i| {
             let (x, y) = l.pos[&i];
             (x + origin.0, y + origin.1)
         };
+        for (&i, &size) in &l.frames {
+            self.frame(pos(i), size, &g.nodes[i].title, g.nodes[i].color, focus == Some(i));
+        }
         for &(a, b, k) in &l.edges {
             let edge = &g.links[k];
             let tint = if active.get(k) == Some(&true) {
@@ -88,10 +96,12 @@ impl Grid {
                 WIRE
             };
             let ((x, y), (u, v)) = (pos(a), pos(b));
-            let (cx, tx) = (x + w / 2, u + w / 2);
-            if v == y + h + 2 {
-                let bend = y + h;
-                self.wire((cx, bend - 1), (cx, bend), tint);
+            let (w, h) = l.size(a);
+            let (tw, th) = l.size(b);
+            let (cx, tx) = (x + w / 2, u + tw / 2);
+            if l.ranks[&b] == l.ranks[&a] + 1 {
+                let bend = l.bends.get(&a).map_or(y + h, |b| origin.1 + b);
+                self.wire((cx, y + h - 1), (cx, bend), tint);
                 self.wire((cx, bend), (tx, bend), tint);
                 self.wire((tx, bend), (tx, v), tint);
                 if edge.forward {
@@ -100,27 +110,35 @@ impl Grid {
                 if edge.back {
                     self.put(cx, bend, 1, "▲", tint)
                 }
-                let room = (origin.0 + l.w - tx - 2).min(w + 1).max(0);
+                let right = g.nodes[a]
+                    .parent
+                    .filter(|i| l.frames.contains_key(i))
+                    .map_or(origin.0 + l.w, |i| pos(i).0 + l.size(i).0 - 1);
+                let room = (right - tx - 2).min(l.card_w + 1).max(0);
                 self.caption(tx + 2, v - 1, room, &edge.label, tint);
-            } else if y == v && x != u {
+            } else if l.ranks[&b] == l.ranks[&a] && x != u {
                 let (sx, ex, arrow, reverse) =
-                    if x < u { (x + w, u - 1, "▶", "◀") } else { (x - 1, u + w, "◀", "▶") };
-                self.wire((sx, y + h / 2), (ex, v + h / 2), tint);
+                    if x < u { (x + w, u - 1, "▶", "◀") } else { (x - 1, u + tw, "◀", "▶") };
+                self.wire((sx, y + h / 2), (ex, v + th / 2), tint);
                 if edge.forward {
-                    self.put(ex, v + h / 2, 1, arrow, tint)
+                    self.put(ex, v + th / 2, 1, arrow, tint)
                 }
                 if edge.back {
                     self.put(sx, y + h / 2, 1, reverse, tint)
                 }
             } else {
                 // Feedback returns along the outside rail rather than crossing the main path.
-                let left = cx + tx <= 2 * origin.0 + l.w;
+                let (start, width) = g.nodes[a]
+                    .parent
+                    .filter(|i| l.frames.contains_key(i))
+                    .map_or((origin.0, l.w), |i| (pos(i).0 + 1, l.size(i).0 - 2));
+                let left = cx + tx <= 2 * start + width;
                 let (sx, ex, rail, arrow, reverse) = if left {
-                    (x - 1, u - 1, origin.0, "▶", "◀")
+                    (x - 1, u - 1, start, "▶", "◀")
                 } else {
-                    (x + w, u + w, origin.0 + l.w - 1, "◀", "▶")
+                    (x + w, u + tw, start + width - 1, "◀", "▶")
                 };
-                let (sy, ey) = (y + h / 2, v + h / 2);
+                let (sy, ey) = (y + h / 2, v + th / 2);
                 self.wire((sx, sy), (rail, sy), tint);
                 self.wire((rail, sy), (rail, ey), tint);
                 self.wire((rail, ey), (ex, ey), tint);

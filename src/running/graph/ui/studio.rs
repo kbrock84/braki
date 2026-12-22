@@ -112,6 +112,8 @@ impl Grid {
             key("↔↕", "Move");
             key("Enter", "Open")
         }
+        key("x", "Expand");
+        key("L", "Layout");
         key("t", "Theme");
         key("/", "Find");
         key("q", "Quit");
