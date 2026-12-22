@@ -1,19 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
   import Icon from '../../ui/Icon.svelte'
   import { easings, keys, preferences, ranges, saveSettings, settings, type Settings } from '../../canvas/connection-settings.ts'
   import { illuminate } from '../../canvas/wire-light.js'
 
-  let { onback }: { onback: () => void } = $props()
+  let { reduced, onback }: { reduced: boolean, onback: () => void } = $props()
   let values = $state({ ...settings })
   let preview: SVGSVGElement
-  const media = matchMedia('(prefers-reduced-motion: reduce)')
-  let reduced = $state(media.matches)
-  onMount(() => {
-    const update = () => reduced = media.matches
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  })
   function change(patch: Partial<Settings>) {
     values = { ...values, ...patch }
     saveSettings(values)
@@ -42,7 +34,7 @@
         marker-end={i < 2 ? 'url(#sample-tip)' : undefined} />
     {/each}
   </svg>
-  {#if reduced}<small>System reduced motion is on.</small>{/if}
+  {#if reduced}<small>Reduced motion is on. Turn it off in Appearance to preview animations.</small>{/if}
   <div class="toggles">
     {#each ['lines','nodes'] as key}
       {@const k = key as 'lines' | 'nodes'}

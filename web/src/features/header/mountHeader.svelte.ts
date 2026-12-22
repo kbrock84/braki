@@ -4,7 +4,7 @@ import { defaultGridVisibility, defaultTheme } from '../../canvas/art/themes.js'
 import { defaultLightIntensity } from '../../canvas/glass-settings.ts'
 
 type Action = 'sidebar' | 'file' | 'storage' | 'canvas' | 'code'
-  | 'cards' | 'flow' | 'jumps' | 'studio' | 'light' | 'dark'
+  | 'cards' | 'flow' | 'jumps' | 'studio' | 'light' | 'dark' | 'motion'
   | 'theme' | 'docs' | 'export' | 'run'
 export type HeaderAction = (action: Action, anchor: HTMLButtonElement) => void
 

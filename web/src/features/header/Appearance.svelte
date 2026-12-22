@@ -3,7 +3,7 @@
   import { tick } from 'svelte'
   import { applyGlassColor, defaultLightIntensity, glassColorKey, glassColors, glassPalette, readGlassColor } from '../../canvas/glass-settings.ts'
   import ConnectionEffects from './ConnectionEffects.svelte'
-  import { defaultGridVisibility, themes, themeName } from '../../canvas/art/themes.js'
+  import { defaultGridVisibility, reducedMotion, themes, themeName } from '../../canvas/art/themes.js'
   import type { HeaderAction, SetStyle, SetLevel } from './mountHeader.svelte.ts'
 
   let { current, dark, intensity, gridVisibility, onlevel, onaction, onstyle }: {
@@ -19,6 +19,7 @@
   let trigger: HTMLButtonElement
   let flow = $state(false)
   let jumps = $state(true)
+  let reduced = $state(false)
   let compact = $state(false)
   let effects = $state(false)
   const defaults = Object.fromEntries(Object.entries(themes).map(([key, palette]) => [key, palette[2][1]]))
@@ -57,6 +58,7 @@
     const { geometry, jumps: lines, studioMode } = document.documentElement.dataset
     flow = geometry === 'flow'
     jumps = lines !== 'off'
+    reduced = reducedMotion()
     compact = studioMode === 'on'
     event.currentTarget.style.setProperty('--anchor-x', trigger.getBoundingClientRect().left + 'px')
   }
@@ -78,12 +80,16 @@
 
 <div id="appearance" popover="auto" onbeforetoggle={opening} role="group" aria-label="Appearance">
   {#if effects}
-    <ConnectionEffects onback={() => showEffects(false)} />
+    <ConnectionEffects {reduced} onback={() => showEffects(false)} />
   {:else}
   <div class="pair" role="group" aria-label="Color mode">
     <button aria-pressed={!dark} onclick={e => onaction('light', e.currentTarget)}><Icon name="sun" size={15} />Light</button>
     <button aria-pressed={dark} onclick={e => onaction('dark', e.currentTarget)}><Icon name="moon" size={15} />Dark</button>
   </div>
+  <button class="toggle" role="switch" aria-checked={reduced} title="Use fixed reflections and static connection highlights"
+    onclick={e => { reduced = !reduced; onaction('motion', e.currentTarget) }}>
+    <Icon name="motion" size={16} />Reduced motion
+  </button>
   <h2>Theme</h2>
   {#each Object.entries(themes) as [key, palette]}
     {@const [bg] = palette[dark ? 2 : 1]}
