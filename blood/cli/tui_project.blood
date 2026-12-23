@@ -31,6 +31,9 @@ priv fn project_pick(p:Project)->str needs {std.sys.Host,std.os.Libc, TuiWin} {
     defer {std.sys.Tty.restore(fd,saved) ?? ()}
     if !tui_begin() {return ""}
     defer {tui_end()}
+    let display=TuiDisplay {graphics:tui_graphics()}
+    let mono=(std.sys.Env.var("NO_COLOR") ?? "")!=""
+    defer {tui_erase(mut display)}
     let decoder=TuiDecoder {}
     let sel=0u64
     let filter=""
@@ -56,7 +59,15 @@ priv fn project_pick(p:Project)->str needs {std.sys.Host,std.os.Libc, TuiWin} {
             }
             out.push("\r\n  ↑↓ move   Enter select   n new   Esc back   $message\x1b[J")
         }
-        if !tui_present(out,false) {return ""}
+        if mono {out=out.replace("\x1b[1;36m","").replace("\x1b[36;1m","")}
+        if display.graphics {
+            let y=if create {1u64} else {sel%page+3}
+            tui_list_layer(mut display,size.cols.to_u64(),size.rows.to_u64(),[y],[0x6ee7ff],0x6ee7ff)
+            // Erase text only. ED 2 would discard a cached Kitty layer.
+            out=out.replace("\x1b[2J","\x1b[J")
+        }
+        if !tui_present(mut display,tui_list_text(display.graphics,out),false) {return ""}
+        tui_refresh(mut display)
         for k in tui_read_keys(mut decoder,250) {
             if k.key=="eof" || k.key=="interrupt" {return ""}
             if k.key=="esc" {

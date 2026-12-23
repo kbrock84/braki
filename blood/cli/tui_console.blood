@@ -91,13 +91,16 @@ priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host
     defer {std.sys.Tty.restore(fd,saved) ?? ()}
     defer {tui_end()}
     if !tui_begin() {return tui_fail("cannot start terminal")}
+    let display=TuiDisplay {graphics:tui_graphics()}
+    defer {tui_erase(mut display)}
     let preview=TuiPreview {}
     let decoder=TuiDecoder {}
     let frame=TuiFrame {}
     let last_w=0u64
     let last_h=0u64
     let dirty=true
-    doc.v.indexed=tui_indexed()
+    let base=""
+    doc.v.indexed=!display.graphics && tui_indexed()
     doc.v.mono=(std.sys.Env.var("NO_COLOR") ?? "")!=""
     let chosen=if theme=="" {tui_theme_saved()} else {theme.clone()}
     doc.v.theme=if chosen.starts_with("{") {chosen.clone()}else{tui_theme_load(chosen)}
@@ -109,17 +112,28 @@ priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host
         let h=std.num.min<u64>(size.rows.to_u64(),150)
         let small=w<12 || h<6
         if dirty || w!=last_w || h!=last_h {
-            if small {frame=TuiFrame {text:"\x1b[2JResize"}}
-            else {
+            if small {
+                display.refresh_at=0
+                base=""
+                frame=TuiFrame {text:"\x1b[2JResize"}
+            } else {
                 doc.v.mode=if doc.editing {if tui_dirty(doc) {"EDIT *"} else {"EDIT"}} else {"VIEW"}
-                frame=tui_frame(doc.d,doc.v,w,h)
-                doc.v.selected=frame.selected.clone()
+                // Editing a field only changes the overlay. Reuse both the
+                // native labels and the Kitty placement while typing.
+                if doc.prompt.stage!="" && base!="" && w==last_w && h==last_h {
+                    frame.text=base.clone()
+                } else {
+                    frame=tui_render_frame(doc.d,doc.v,w,h,mut display)
+                    doc.v.selected=frame.selected.clone()
+                    base=if doc.prompt.stage!="" {frame.text.clone()} else {""}
+                }
                 tui_paint(doc,preview,mut frame,w.to_i64(),h.to_i64())
             }
-            if !tui_present(frame.text,doc.v.mouse) {return tui_fail("cannot draw terminal")}
+            if !tui_present(mut display,frame.text,doc.v.mouse) {return tui_fail("cannot draw terminal")}
             dirty=false
             last_w=w;last_h=h
         }
+        tui_refresh(mut display)
         for k in tui_read_keys(mut decoder,180) {
             if k.key=="eof" {return tui_fail("terminal closed")}
             if small && k.key!="interrupt" && k.key!="q" && k.key!="esc" {continue}

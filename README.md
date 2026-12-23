@@ -84,6 +84,20 @@ the current layer. Enter still opens a group on its own canvas. Use Shift+L
 to cycle automatic, downward and rightward layout. Expanded frames reflow
 downward while open. These controls leave the source file untouched.
 
+#### Terminal graphics
+
+In Kitty, try `braki theme glass` and `braki edit examples/checkout.braki`.
+[render.blood](https://github.com/kbrock84/render.blood) draws the cards and
+connections behind native terminal text. The project picker highlights your
+selection and `braki run examples/terminal.braki --tui` highlights active
+steps, including parallel work. The renderer uses the CPU and needs no GPU.
+
+Braki recognizes Kitty, Ghostty and WezTerm sessions. Other terminals, Neovim
+splits, tmux and screen use text by default. Set `BRAKI_RENDERER=text` to
+force text or `BRAKI_RENDERER=kitty` for a terminal that passes Kitty graphics
+commands directly. `NO_COLOR=1` disables graphics. Plain snapshots and redirected
+output stay text-only.
+
 #### Terminal themes
 
 Press `t` while viewing or editing a diagram. Use ← and → to
@@ -212,9 +226,10 @@ The [Blood package and native CLI](blood/README.md) share the diagram engine wit
 
 ### Run the site locally
 
-The editor uses Node 22.12+ and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
+The editor uses Node 22.12+ and [Blood 0.0.20](https://github.com/anomalyco/blood/releases/tag/v0.0.20) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
 
 ```sh
+(cd blood && blood pkg fetch)
 npm --prefix web ci
 npm --prefix web run dev
 ```

@@ -56,10 +56,10 @@ priv fn tui_card_draw(mut g:TuiGrid,b:TuiBox,n:braki.Node,s:TuiScene,tone:u64,fo
     if b.x>=g.w || b.y>=g.h || b.x+b.w<=0 || b.y+b.h<=0 {return}
     let base=if focus {3} else {2}
     let fill=tui_tint(mut g,base,tone,if focus {0.14} else {0.05})
-    tui_fill(mut g,b,fill)
-    tui_border(mut g,b,tone,focus)
+    tui_fill(mut g,b,if g.graphics {0} else {fill})
+    if !g.graphics {tui_border(mut g,b,tone,focus)}
     let row=if b.h<3 {b.y} else {b.y+1}
-    if b.h<3 {
+    if b.h<3 && !g.graphics {
         let side=if focus {"┃"} else {"│"}
         tui_put(mut g,b.x,row,1,side,tone)
         tui_put(mut g,b.x+b.w-1,row,1,side,tone)

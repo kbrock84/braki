@@ -1,0 +1,221 @@
+namespace braki_cli
+
+// Braki owns the raw terminal and input loop (including the workflow channels).
+// render.blood owns pixels, compression and alternating Kitty image IDs. A layer
+// below explicit cell backgrounds lets prompts cover the scene. Native text
+// preserves the user's fonts, wide characters and terminal selection.
+priv struct TuiDisplay {
+    graphics:bool=false
+    stream:render.blood.PixelStream=render.blood.PixelStream.create(782400)
+    packet:str=""
+    refresh_at:u64=0
+    last:str=""
+}
+
+priv fn tui_graphics()->bool needs {std.sys.Env} {
+    if (std.sys.Env.var("NO_COLOR") ?? "")!="" {return false}
+    let mode=std.sys.Env.var("BRAKI_RENDERER") ?? "auto"
+    if mode!="auto" {return mode=="kitty"}
+    for key in ["TMUX","STY","NVIM"] {
+        if (std.sys.Env.var(key) ?? "")!="" {return false}
+    }
+    let term=std.sys.Env.var("TERM") ?? ""
+    if term=="dumb" || term.starts_with("screen") || term.starts_with("tmux") {return false}
+    term=="xterm-kitty" || term=="xterm-ghostty" || (std.sys.Env.var("TERM_PROGRAM") ?? "")=="WezTerm"
+}
+
+priv fn tui_pixels(w:u64,h:u64,bg:u32)->render.blood.Canvas {
+    // Bound memory and work in oversized windows. The placement and input
+    // share the same cell coordinates even if the backing image is smaller.
+    let scale=if w*h>18000 {5u64} else {9u64}
+    let c=render.blood.Canvas.create(w*scale,h*scale*2,w.to_f64()*10.0)
+    c.background(bg)
+    c
+}
+
+priv fn tui_encode(mut display:TuiDisplay,c:render.blood.Canvas,w:u64,h:u64) {
+    if display.stream.current==0 {display.refresh_at=std.perf.now_ns()+240000000}
+    else {display.refresh_at=0}
+    display.stream.encode(c,render.blood.Viewport {left:0,top:0,cols:w,rows:h})
+    // PixelStream's default z=0 would obscure the text. Only the first
+    // command carries a=T. Its base64 data cannot contain this sequence.
+    display.packet=tui_underlay(display.stream.packet)
+}
+
+priv fn tui_underlay(packet:str)->str {
+    packet.replace("\x1b_Ga=T,","\x1b_Ga=T,z=-1073741825,")
+}
+
+// A newly launched Kitty window can discard its first placement while
+// negotiating its initial size. Reassert it once on idle, unless replaced.
+priv fn tui_refresh(mut display:TuiDisplay) needs {std.sys.Stdio} {
+    if display.refresh_at==0 || std.perf.now_ns()<display.refresh_at {return}
+    display.refresh_at=0
+    if display.stream.current==0 {return}
+    let layer=tui_underlay(display.stream.packet)
+    std.sys.Stdio.write_out(layer) ?? ()
+}
+
+priv fn tui_erase(mut display:TuiDisplay) needs {std.sys.Stdio} {
+    if display.graphics {std.sys.Stdio.write_out(display.stream.erase()) ?? ()}
+}
+
+priv fn tui_rgb(hex:str)->u32 {
+    let rgb=std.text.from_hex(hex.strip_prefix("#") ?? "") ?? return 0
+    if rgb.len()!=3 {return 0}
+    (rgb[0].to_u32()<<16) | (rgb[1].to_u32()<<8) | rgb[2].to_u32()
+}
+
+priv fn tui_panel(mut c:render.blood.Canvas,b:TuiBox,tint:u32,fill:u32,focus:bool,glass:bool) {
+    let rect=render.blood.rect(b.x.to_f64()*10.0+2.0,b.y.to_f64()*20.0+3.0,
+        b.w.to_f64()*10.0-4.0,b.h.to_f64()*20.0-6.0)
+    if glass {
+        let lamp=render.blood.xy(rect.x+rect.w*0.32,rect.y)
+        c.glass(rect,render.blood.Glass {tint,lamp,focus:if focus {1.0} else {0.0},power:if focus {0.75} else {0.1}})
+        return
+    }
+    let radius=if focus {2.0} else {5.0}
+    let line=if focus {2.3} else {1.35}
+    if focus {c.panel(render.blood.rect(rect.x-2.0,rect.y-2.0,rect.w+4.0,rect.h+4.0),radius+2.0,tint,0.23)}
+    c.panel(rect,radius,tint)
+    c.panel(render.blood.rect(rect.x+line,rect.y+line,rect.w-line*2.0,rect.h-line*2.0),radius-line,fill)
+}
+
+// Keep the router's sub-cell precision. Anchor each end on the painted
+// rectangle, allowing flow and sequence diagrams to share the same path.
+priv fn tui_anchor(mut point:render.blood.V2,next:render.blood.V2,b:TuiBox) {
+    if b.w<=0 || b.h<=0 {return}
+    if point.x==next.x {
+        point.y=if point.y<next.y {(b.y+b.h).to_f64()*20.0-3.0} else {b.y.to_f64()*20.0+3.0}
+    } else {
+        point.x=if point.x<next.x {(b.x+b.w).to_f64()*10.0-2.0} else {b.x.to_f64()*10.0+2.0}
+    }
+}
+
+priv fn tui_paths(mut c:render.blood.Canvas,s:TuiScene,p:braki.DrawingPlan,f:TuiFrame,tones:Vec<u64>,colors:Vec<u32>) {
+    let seq=s.graph.layout=="sequence"
+    for i in 0..p.routes.len() {
+        let route=p.routes[i]
+        if route.len()<2 {continue}
+        let edge=s.graph.edges[i]
+        let active=edge.from==f.selected || edge.to==f.selected
+        let ink=if active {colors[tones[p.src[i]]]} else {colors[15]}
+        let pts:Vec<render.blood.V2> = []
+        for a in route {
+            let x=if seq {tui_x(a.x).to_f64()*10.0+5.0} else {a.x}
+            let y=if seq {tui_y(a.y).to_f64()*20.0+10.0} else {a.y*1.25}
+            pts.push(render.blood.xy(x+f.off_x.to_f64()*10.0,y+f.off_y.to_f64()*20.0))
+        }
+        let end=pts.len()-1
+        if !seq {
+            let first=pts[0]
+            let last=pts[end]
+            tui_anchor(mut first,pts[1],f.boxes.get(edge.from) ?? TuiBox {})
+            tui_anchor(mut last,pts[end-1],f.boxes.get(edge.to) ?? TuiBox {})
+            pts[0]=first
+            pts[end]=last
+        }
+        let path=render.blood.Path2D {}
+        if end==1 {path.line_to(pts[0]);path.line_to(pts[1])}
+        for k in 1..end {
+            let a=if k==1 {pts[0]} else {pts[k-1].plus(pts[k]).times(0.5)}
+            let b=if k+1==end {pts[end]} else {pts[k+1].plus(pts[k]).times(0.5)}
+            path.bend(a,pts[k],b,7.0)
+        }
+        c.trace(path,if active {2.2} else {1.6},ink)
+        if edge.arrow_start {c.arrowhead(pts[0],pts[0].minus(pts[1]),10.0,10.0,ink)}
+        if edge.arrow_end {c.arrowhead(pts[end],pts[end].minus(pts[end-1]),10.0,10.0,ink)}
+    }
+}
+
+priv fn tui_graph_layer(mut display:TuiDisplay,g:TuiGrid,s:TuiScene,p:braki.DrawingPlan,f:TuiFrame,tones:Vec<u64>,palette:TuiTheme) {
+    let colors:Vec<u32> = []
+    for hex in g.colors {colors.push(tui_rgb(hex))}
+    let c=tui_pixels(g.w.to_u64(),g.h.to_u64(),colors[0])
+    for j in 0..s.graph.groups.len() {
+        let group=s.graph.groups[j]
+        if !group.visible {continue}
+        let b=f.boxes.get(group.id) ?? continue
+        let tint=colors[tones[s.graph.nodes.len()+j]]
+        let fill=render.blood.pigment(colors[0]).mix(render.blood.pigment(tint),0.055).rgb24()
+        tui_panel(mut c,b,tint,fill,group.id==f.selected,false)
+    }
+    if palette.pattern=="dots" {
+        for y in 0..g.h {
+            if (y-f.off_y)%3!=0 {continue}
+            for x in 0..g.w {
+                if (x-f.off_x)%7!=0 {continue}
+                c.disc(render.blood.xy(x.to_f64()*10.0+5.0,y.to_f64()*20.0+10.0),1.2,colors[4],0.9)
+            }
+        }
+    }
+    tui_paths(mut c,s,p,f,tones,colors)
+    for i in 0..s.graph.nodes.len() {
+        let id=s.graph.nodes[i].id
+        let b=f.boxes.get(id) ?? continue
+        if b.x>=g.w || b.y>=g.h || b.x+b.w<=0 || b.y+b.h<=0 {continue}
+        let focus=id==f.selected
+        let tone=colors[tones[i]]
+        let base=colors[if focus {3} else {2}]
+        let fill=render.blood.pigment(base).mix(render.blood.pigment(tone),if focus {0.14} else {0.05}).rgb24()
+        tui_panel(mut c,b,tone,fill,focus,palette.glass)
+    }
+    tui_encode(mut display,c,g.w.to_u64(),g.h.to_u64())
+}
+
+// Keep the run DAG compact. Only repaint its backing layer when the visible
+// step states change. The spinner, elapsed time and streamed text stay cheap.
+priv fn tui_list_layer(mut display:TuiDisplay,w:u64,h:u64,rows:Vec<u64>,inks:Vec<u32>,accent:u32) {
+    if !display.graphics {return}
+    if w<12 || h<5 || w>400 || h>150 {
+        display.last=""
+        display.packet=display.stream.erase()
+        return
+    }
+    let key="$w/$h/$accent"
+    for i in 0..rows.len() {
+        let row=rows[i]
+        let ink=inks[i]
+        key.push("/$row:$ink")
+    }
+    if key==display.last {return}
+    display.last=move key
+    let c=tui_pixels(w,h,0x080e16)
+    let width=w.to_f64()*10.0
+    let bottom=h.to_f64()*20.0-20.0
+    c.panel(render.blood.rect(0.0,0.0,width,20.0),0.0,0x111b29)
+    c.light(render.blood.xy(28.0,0.0),148.0,accent,0.12)
+    c.panel(render.blood.rect(0.0,19.0,width,1.0),0.0,accent,0.52)
+    c.panel(render.blood.rect(0.0,bottom,width,20.0),0.0,0x111b29)
+    for i in 0..rows.len() {
+        let y=20.0*rows[i].to_f64()
+        c.panel(render.blood.rect(0.0,y,width,19.0),2.0,inks[i],0.085)
+        c.panel(render.blood.rect(0.0,y+1.0,2.5,17.0),1.0,inks[i])
+    }
+    tui_encode(mut display,c,w,h)
+}
+
+priv fn tui_run_layer(mut display:TuiDisplay,r:TuiRun,w:u64,h:u64) {
+    if !display.graphics {return}
+    let rows:Vec<u64> = []
+    let inks:Vec<u32> = []
+    let accent=if r.showing_prompt {0xffcf75u32} else if !r.c.done {0x52e0ffu32}
+        else if r.status=="Done" {0x64f5adu32} else {0xff7891u32}
+    for n in 0..r.starts.len() {
+        let start=r.starts[n]
+        if start<r.scroll || start-r.scroll+2>=h {continue}
+        let state=r.rows[n].state
+        if state!="run" && state!="ask" && state!="fail" && state!="blocked" {continue}
+        rows.push(start-r.scroll+1)
+        inks.push(if state=="run" {0x52e0ff} else if state=="ask" {0xffcf75} else {0xff7891})
+    }
+    tui_list_layer(mut display,w,h,rows,inks,accent)
+}
+
+// Explicit foreground keeps the text readable even in light terminal profiles.
+priv fn tui_list_text(graphics:bool,text:str)->str {
+    if !graphics {return text.clone()}
+    let normal="\x1b[0;38;2;220;232;245m"
+    let body=text.replace("\x1b[0m",normal)
+    "$normal$body"
+}

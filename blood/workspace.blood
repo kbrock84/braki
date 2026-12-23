@@ -1,1 +1,5 @@
-Workspace { members: ["braki", "cli", "wasm", "preview"] }
+Workspace {
+    members: ["braki", "cli", "wasm", "preview"]
+    toolchain: "0.0.20"
+    grants: [Grant { via: ["render.blood", "terminal"], caps: [.Env], allow_ffi: true }]
+}

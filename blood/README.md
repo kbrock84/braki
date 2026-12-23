@@ -4,7 +4,7 @@ The `braki` package compiles diagram text, validates workflow graphs and renders
 
 ## Add the library
 
-With Blood 0.0.19, use the full commit ID of a revision containing this directory. Run this in the consuming package, replacing `COMMIT` with that 40-character ID.
+With Blood 0.0.20, use the full commit ID of a revision containing this directory. Run this in the consuming package, replacing `COMMIT` with that 40-character ID.
 
 ```sh
 blood pkg add github:kbrock84/braki@COMMIT --path=blood/braki
@@ -33,17 +33,22 @@ The final argument of each call enables the standalone safe mode. Render options
 
 ## Build the native CLI
 
-Use [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19), Clang, LLD and Node 22.12+ in Linux or WSL. Start in the repository root.
+Use [Blood 0.0.20](https://github.com/anomalyco/blood/releases/tag/v0.0.20), Clang, LLD and Node 22.12+ in Linux or WSL. Start in the repository root.
 
 ```sh
 node blood/assets.mjs
 mkdir -p target/blood
-(cd blood && blood check && blood --frozen test && blood --frozen build braki_cli.main -o ../target/blood/braki)
+(cd blood && blood pkg fetch && blood check && blood --frozen test && blood --frozen build braki_cli.main -o ../target/blood/braki)
 target/blood/braki check examples/checkout.braki
 target/blood/braki view examples/checkout.braki --plain
 target/blood/braki run examples/first-run.braki --plan
 target/blood/braki examples/login.braki -o target/blood/login.svg
 ```
+
+The CLI pins render.blood in `blood/package.lock`. The first fetch needs
+network access. Only the CLI depends on the native renderer. On Linux,
+run `python3 tests/terminal/render.py target/blood/braki` to verify interactive
+frames and fallback behavior in a pseudo-terminal.
 
 The build embeds the guide, CLI help, investigation prompt, TSX helper and live viewer. Regenerate these after changing their sources. Only executable templates need Node at runtime.
 
