@@ -1,0 +1,115 @@
+namespace braki_web
+
+@derive(std.Json)
+struct Choice { key:str, text:str }
+
+fn choices(items:Vec<Choice>, selected:str)->str {
+    let html=""
+    for i in 0..items.len() {
+        let item=items[i]
+        let pick=if selected==item.key {" selected"} else {""}
+        html.push("<option value='${esc(item.key)}'$pick>${esc(item.text)}</option>")
+    }
+    html
+}
+
+fn dropdown(caption:str,key:str,items:Vec<Choice>,selected:str)->str {
+    "<label>$caption<select name='$key'>${choices(items,selected)}</select></label>"
+}
+
+fn panel_head(name:str,svg:str)->str {
+    "<div class='heading'>$svg<h2>${esc(name)}</h2><button data-action='close' class='icon' title='Close' aria-label='Close'>${icon("close",18)}</button></div>"
+}
+
+fn finish_form()->str {
+    "<p class='formError' role='alert'></p><footer>${action_btn("remove","trash","Delete","danger")}<button type='submit' class='primary'>Apply</button></footer></form>"
+}
+
+@derive(std.Json)
+struct NodePanel {
+    title:str, kind:str, id:str, linked:bool, step:bool, writable:bool,
+    expanded:str, label:str, looks:str, work:str, details:str, chips:Vec<str>,
+    shapes:Vec<Choice>, shape:str, kinds:Vec<Choice>, roles:Vec<Choice>, role:str, description:str,
+    width:str, height:str, minWidth:str, minHeight:str, maxSize:str
+}
+
+fn node_panel(n:NodePanel)->str {
+    let html=panel_head(n.title,"<braki-icon/>")
+    if n.expanded=="yes" {html.push(action_btn("expandHere","minus","Collapse in view","border wide"))}
+    if n.expanded=="no" {html.push(action_btn("expandHere","plus","Expand in view","border wide"))}
+    let group=n.kind=="group"
+    let note=n.kind=="note"
+    if group || n.linked {html.push(action_btn("open","layers","Open sub-diagram","border wide"))}
+    let reference=if n.id.is_empty() {"Unnamed block"} else {"{${esc(n.id)}}"}
+    html.push("<div class='ref'>$reference</div><braki-colors/>")
+    html.push("<label>Shape<select id='shape'><option value=''>Automatic</option>${choices(n.shapes,n.shape)}</select></label><form>")
+    if note || n.kind=="text" {html.push("<label>Text<textarea name='label' rows='4'>${esc(n.label)}</textarea></label>")}
+    else {html.push("<label>Label<input name='label' value='${esc(n.label)}' required></label>")}
+    if note {
+        html.push("<braki-fonts/><div class='duo'><label>Width<input name='width' value='${esc(n.width)}' type='number' required min='${esc(n.minWidth)}' max='${esc(n.maxSize)}'></label>")
+        html.push("<label>Height<input name='height' value='${esc(n.height)}' type='number' required min='${esc(n.minHeight)}' max='${esc(n.maxSize)}'></label></div>")
+    }
+    if !n.roles.is_empty() {
+        html.push(dropdown("Architecture role","role",n.roles,n.role))
+        html.push("<label>Responsibility<textarea name='responsibility' maxlength='1000' rows='3'>${esc(n.description)}</textarea></label>")
+    } else if !group && !n.linked {html.push(dropdown("Type","kind",n.kinds,n.kind))}
+    if n.step {
+        let agent=n.kind=="claude" || n.kind=="gpt" || n.kind=="grok" || n.kind=="prompt"
+        let label=match n.kind {"run"=>"Command","input"=>"Default value","ask"=>"Question details",_=>"Instructions"}
+        let hint=if n.kind=="run" {"git status"} else if agent {"Use the label as instructions"} else {"Optional"}
+        html.push("<label>$label<textarea name='work' rows='5' placeholder='$hint'>${esc(n.work)}</textarea></label>")
+        if n.kind!="input" && !n.chips.is_empty() {
+            html.push("<small>Insert a result</small><div class='chips'>")
+            for i in 0..n.chips.len() {
+                let id=esc(n.chips[i])
+                html.push("<button type='button' data-result='$id'>&#36;{$id}</button>")
+            }
+            html.push("</div>")
+        }
+        if agent {
+            let check=if n.writable {"checked"} else {""}
+            html.push("<label class='check'><input type='checkbox' name='write' $check> Allow agent to edit files</label>")
+        }
+    } else if !group {
+        html.push("<label>Details<textarea name='details' rows='2' placeholder='One detail per line'>${esc(n.details)}</textarea></label>")
+    }
+    if !group {html.push("<label>Looks and options<input name='looks' value='${esc(n.looks)}' placeholder='dashed, thick'></label>")}
+    html.push(finish_form())
+    html.push("<div class='stack'>")
+    html.push(action_btn("link","connect","Connect to…",""))
+    html.push(action_btn("locate","code","Find in code",""))
+    html.push("</div>")
+    html
+}
+
+@derive(std.Json)
+struct WirePanel {
+    source:str, target:str, simple:bool, outcome:str, label:str, start:str, end:str, route:str, pattern:str, tip:str,
+    color:str, auto:bool, sides:Vec<Choice>, routes:Vec<Choice>, strokes:Vec<Choice>, arrows:Vec<Choice>
+}
+fn inspector_render(payload:str)->str fails { InvalidView } {
+    let mode=std.json.decode<MenuMode>(payload) ?? fail InvalidView {}
+    if mode.view=="node" {return node_panel(std.json.decode<NodePanel>(payload) ?? fail InvalidView {})}
+    if mode.view!="edge" { fail InvalidView {} }
+    let w=std.json.decode<WirePanel>(payload) ?? fail InvalidView {}
+    let html=panel_head("Connection",icon("connect",18))
+    html.push("<p>${esc(w.source)} → ${esc(w.target)}</p>")
+    if w.simple {
+        html.push("<form><label>Outcome<input name='outcome' value='${esc(w.outcome)}' placeholder='yes, no, ok, failed…' pattern='[^{}]*'></label>")
+        html.push("<small>Follow this path only for this result. Leave empty for the default path.</small>")
+        html.push("<label>Label<input name='label' value='${esc(w.label)}' placeholder='Optional description'></label>")
+        html.push("<small>Drag a line to bend it. Drag a round endpoint to reconnect it.</small><div class='duo'>")
+        html.push(dropdown("From","start",w.sides,w.start))
+        html.push(dropdown("To","end",w.sides,w.end))
+        html.push("</div>")
+        html.push(dropdown("Routing","route",w.routes,w.route))
+        html.push("<div class='duo'>")
+        html.push(dropdown("Stroke","pattern",w.strokes,w.pattern))
+        html.push(dropdown("Arrow","tip",w.arrows,w.tip))
+        let check=if w.auto {"checked"} else {""}
+        html.push("</div><div class='duo'><label>Line color<input name='color' value='${esc(w.color)}' type='color'></label><label class='check'><input name='auto' type='checkbox' $check> Auto</label></div><small>Auto follows the source block&#8217;s color or task type.</small>")
+        html.push(finish_form())
+    } else {html.push("<p>This connection shares a statement or has custom styling. Change it in Code.</p>")}
+    html.push(action_btn("locate","code","Find in code",""))
+    html
+}

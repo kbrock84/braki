@@ -1,0 +1,27 @@
+namespace braki_web
+
+@derive(std.Json)
+struct Diagnostic { file:str, line:u64, message:str, hint:str, error:bool }
+@derive(std.Json)
+struct Editor { filename:str, canNameBlocks:bool, issues:Vec<Diagnostic> }
+
+fn code_render(payload:str)->str fails { InvalidView } {
+    let state=std.json.decode<Editor>(payload) ?? fail InvalidView {}
+    let name=esc(state.filename)
+    let html="<div class='sectionHead'><h2 id='filename' title='$name'>$name</h2>"
+    if state.canNameBlocks {
+        html.push("<button class='name-blocks' data-code='nameSystems' title='Replace numbered IDs with names from block labels'>Name blocks</button>")
+    }
+    html.push("<button title='Preview Braki SVG' data-code='preview'>Preview</button>")
+    html.push("<button class='icon' type='button' aria-label='Copy code' title='Copy code' data-code='copy'>${icon("copy",18)}</button></div>")
+    html.push("<div id='editor'><pre id='lines' aria-hidden='true'></pre><div id='syntax'><pre id='highlight' aria-hidden='true'></pre>")
+    html.push("<textarea id='source' aria-label='Braki source' autocomplete='off' autocapitalize='off' spellcheck='false' wrap='off'></textarea></div></div>")
+    html.push("<div id='issues'>")
+    for i in 0..state.issues.len() {
+        let issue=state.issues[i]
+        let css=if issue.error {"issue danger"} else {"issue"}
+        html.push("<button data-issue='$i' class='$css'>${esc(issue.file)} L${issue.line} · ${esc(issue.message)} ${esc(issue.hint)}</button>")
+    }
+    html.push("</div>")
+    html
+}

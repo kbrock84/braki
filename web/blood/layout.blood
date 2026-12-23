@@ -1,0 +1,49 @@
+namespace braki_web
+
+@derive(std.Json)
+struct LayoutState { method:str, direction:str }
+
+fn layout_render(payload:str)->str fails { InvalidView } {
+    let s=std.json.decode<LayoutState>(payload) ?? fail InvalidView {}
+    let methods:Vec<str> = ["auto","layered","compact","grid"]
+    let names:Vec<str> = ["Auto","Layered","Compact","Grid"]
+    let hints:Vec<str> = ["Adapt to the diagram","Follow dependency levels","Wrap long chains","Keep source order"]
+    let symbols:Vec<str> = ["arrange","flow","layers","grid"]
+    let current=0u64
+    let options=""
+    for i in 0..methods.len() {
+        let id=methods[i]
+        let chosen=id==s.method
+        if chosen {current=i}
+        let name=names[i]
+        let hint=hints[i]
+        options.push("<button class='method' data-method='$id' aria-pressed='$chosen'>")
+        options.push(icon(symbols[i],18))
+        options.push("<span>$name<small>$hint</small></span>")
+        if chosen { options.push(icon("check",15)) }
+        options.push("</button>")
+    }
+    let label=names[current]
+    let html="<button class='apply' data-action='arrange' aria-label='Auto layout' title='Reapply $label layout and reset manual edits in this view'>"
+    html.push(icon(symbols[current],16))
+    html.push("<span>$label")
+    if s.method=="auto" {html.push(" layout")}
+    html.push("</span></button><button class='options' aria-label='Layout options' title='Layout options' popovertarget='layout-options'>")
+    html.push(icon("chevron",15))
+    html.push("</button><div id='layout-options' popover='auto' role='group' aria-label='Layout options'><h2>Layout for this graph</h2>$options<h2>Direction</h2><div class='directions' role='group' aria-label='Direction'>")
+    let source=s.direction=="source"
+    html.push("<button data-direction='source' title='Follow diagram source' aria-pressed='$source'>Source</button>")
+    let dirs:Vec<str> = ["Right","Down","Left","Up"]
+    for i in 0..dirs.len() {
+        let dir=dirs[i]
+        let angle=i*90
+        let chosen=s.direction==dir
+        html.push("<button data-direction='$dir' title='$dir' aria-label='$dir' aria-pressed='$chosen'><span style='transform:rotate(")
+        html.push("$angle")
+        html.push("deg)'>")
+        html.push(icon("arrow",16))
+        html.push("</span></button>")
+    }
+    html.push("</div><p>Each combination keeps its own manual positions and routes.</p></div>")
+    html
+}

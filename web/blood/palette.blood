@@ -1,0 +1,46 @@
+namespace braki_web
+
+@derive(std.Json)
+struct OptionRow {
+    label:str, icon:str, group:str, path:str, shortcut:str, current:bool
+}
+@derive(std.Json)
+struct PaletteState { diagrams:bool, modifier:str, items:Vec<OptionRow> }
+
+fn palette_render(payload:str)->str fails { InvalidView } {
+    let s=std.json.decode<PaletteState>(payload) ?? fail InvalidView {}
+    let modkey=esc(s.modifier)
+    let mode=if s.diagrams {"diagrams"} else {"actions"}
+    let prompt=if s.diagrams {"Search by title, file or path…"} else {"Search editor actions…"}
+    let glyph=if s.diagrams {"search"} else {"terminal"}
+    let html="<dialog id='palette' aria-label='Search $mode'><div class='modes'>"
+    html.push("<button data-mode='diagrams' aria-pressed='${s.diagrams}'>Diagrams <kbd>$modkey K</kbd></button>")
+    html.push("<button data-mode='actions' aria-pressed='${!s.diagrams}'>Actions <kbd>$modkey P</kbd></button>")
+    html.push("<button class='icon' aria-label='Close' title='Close (Esc)'>${icon("close",16)}</button></div>")
+    html.push("<div class='field'>${icon(glyph,18)}<input role='combobox' aria-label='Search $mode' aria-controls='palette-list' aria-autocomplete='list' aria-expanded='true' autocomplete='off' spellcheck='false' placeholder='$prompt'></div>")
+    html.push("<div id='palette-list' role='listbox' aria-label='Search $mode'>")
+    let count=s.items.len()
+    for i in 0..count {
+        let row=s.items[i]
+        html.push("<button type='button' role='option' id='result-$i' tabindex='-1' aria-selected='${i==0}'>")
+        html.push(icon(row.icon,16))
+        html.push("<span class='label'>${esc(row.label)}")
+        if !row.path.is_empty() {
+            let path=esc(row.path)
+            html.push("<small title='$path'>$path</small>")
+        }
+        html.push("</span>")
+        if row.current {html.push("<span class='current'>Current</span>")}
+        let group=esc(row.group)
+        html.push("<span class='group' title='$group'>$group</span>")
+        if !row.shortcut.is_empty() {
+            let key=esc(row.shortcut.replace("Ctrl",s.modifier))
+            html.push("<kbd>$key</kbd>")
+        }
+        html.push("</button>")
+    }
+    if count==0 {html.push("<p>No matching $mode. Try a different search.</p>")}
+    let unit=if count==1 {"result"} else {"results"}
+    html.push("</div><div class='hints'><span role='status'>$count $unit</span><span>↑ ↓ Navigate</span><span>↵ Select</span><span>Esc Close</span></div></dialog>")
+    html
+}

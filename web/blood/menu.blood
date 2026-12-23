@@ -1,0 +1,73 @@
+namespace braki_web
+
+fn action_btn(action:str,glyph:str,label:str,style:str)->str {
+    "<button type='button' class='$style' data-action='$action'>${icon(glyph,18)}${esc(label)}</button>"
+}
+
+@derive(std.Json)
+struct MenuMode { view:str }
+@derive(std.Json)
+struct FileMenu { disk:bool, connected:bool }
+@derive(std.Json)
+struct PlanRow { text:str, kind:str, looks:str, work:str }
+@derive(std.Json)
+struct WorkflowPlan {
+    disk:bool, connected:bool, factory:bool, folder:str, runnable:bool, hasSteps:bool,
+    errors:Vec<Diagnostic>, steps:Vec<PlanRow>
+}
+
+fn menu_render(payload:str)->str fails { InvalidView } {
+    let mode=std.json.decode<MenuMode>(payload) ?? fail InvalidView {}
+    if mode.view=="file" {
+        let state=std.json.decode<FileMenu>(payload) ?? fail InvalidView {}
+        let html=action_btn("diagrams","search","Search diagrams","")
+        html.push(action_btn("commands","terminal","All actions",""))
+        html.push(action_btn("rename","edit","Rename diagram",""))
+        html.push(action_btn("duplicate","copy","Duplicate",""))
+        html.push(action_btn("embed","layers","Embed diagram",""))
+        html.push(action_btn("storage","saved","Storage details",""))
+        if !state.disk {
+            if state.connected {html.push(action_btn("toDisk","terminal","Save copy to CLI",""))}
+            html.push(action_btn("delete","trash","Delete draft","danger"))
+        }
+        return html
+    }
+    if mode.view=="export" {
+        let html=action_btn("download","download","Braki source (.braki)","")
+        html.push(action_btn("art","canvas","Canvas SVG",""))
+        html.push(action_btn("svg","code","Braki SVG",""))
+        html.push(action_btn("copy","copy","Copy source",""))
+        return html
+    }
+    if mode.view!="plan" { fail InvalidView {} }
+    let state=std.json.decode<WorkflowPlan>(payload) ?? fail InvalidView {}
+    if !state.runnable {
+        let html=if state.hasSteps {"<p>Resolve these issues before running.</p>"} else {"<p>Add an AI agent, Decision or Script block to make this drawing runnable.</p>"}
+        for i in 0..state.errors.len() {
+            let issue=state.errors[i]
+            html.push("<p>Line ${issue.line} · ${esc(issue.message)} ${esc(issue.hint)}</p>")
+        }
+        html.push(action_btn("code","code","Open code","border"))
+        html.push(" ")
+        html.push(action_btn("runDocs","book","Run guide",""))
+        return html
+    }
+    let html=if state.disk {"<p>The CLI will open a separate live page for approval in ${esc(state.folder)}.</p>"} else {"<p>Run from a local folder with the Braki CLI. Your browser draft stays here.</p>"}
+    if state.factory {
+        html.push("<p>This example uses Node.js and Claude Haiku. Run in an empty folder. Claude receives the example data and can read local files. The canary replays sample traffic locally. Try a cap of 30 seconds to pass or 60 to roll back.</p>")
+    }
+    html.push("<div class='plan'>")
+    for i in 0..state.steps.len() {
+        let row=state.steps[i]
+        html.push("<div class='step'><braki-art>$i</braki-art><div><b>${esc(row.text)}</b><small>${esc(row.kind)} ${esc(row.looks)}</small>")
+        if !row.work.is_empty() {html.push("<code>${esc(row.work)}</code>")}
+        html.push("</div></div>")
+    }
+    html.push("</div><small>Review the complete plan in the live page before starting. Scripts run with your permissions.</small><footer>")
+    html.push(action_btn("runDocs","book","Run guide",""))
+    if !state.connected {html.push(action_btn("connect","terminal","Connect CLI","primary"))}
+    else if state.disk {html.push(action_btn("launch","play","Open live run","primary"))}
+    else {html.push(action_btn("saveRun","copy","Save copy to CLI","primary"))}
+    html.push("</footer>")
+    html
+}

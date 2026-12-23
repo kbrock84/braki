@@ -5,3 +5,6 @@ web/dist/
 web/public/braki.wasm
 web/public/architecture-prompt.txt
 web/public/guide.md
+web/.generated/
+web/blood/.blood/
+web/blood/icons.blood

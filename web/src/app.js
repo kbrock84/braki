@@ -1,4 +1,5 @@
-import { $, $$, decorate, icon, button, esc, menu, modal, toast, download, inspectorDelay } from './ui/ui.js'
+import {render as bloodView} from './blood.js'
+import { $, $$, icon, button, esc, menu, modal, toast, download, inspectorDelay } from './ui/ui.js'
 import { add, append, byId, compiler, connection, ident, label, named, position, quoted, removeRanges,
   replace, samples as examples, title, view } from './diagram/model.js'
 import factory from './diagram/software-factory.braki?raw'
@@ -7,11 +8,11 @@ import { canvas } from './canvas/canvas.js'
 import { isNoteSize, sizeLook } from './diagram/notes.js'
 import { inlineLabel, renameLabel } from './features/inspector/inline-label.js'
 import { editSource, endTyping, moveHistory } from './diagram/history.ts'
-import { mountLayout } from './features/layout/mountLayout.svelte.ts'
-import { mountPalette } from './features/palette/mountPalette.svelte.ts'
+import { mountLayout } from './features/layout/mountLayout.ts'
+import { mountPalette } from './features/palette/mountPalette.ts'
 import { commands } from './features/palette/commands.ts'
-import { mountHeader } from './features/header/mountHeader.svelte.ts'
-import { mountSidebar } from './features/workspace/mountSidebar.svelte.ts'
+import { mountHeader } from './features/header/mountHeader.ts'
+import { mountSidebar } from './features/workspace/mountSidebar.ts'
 import { blockTypes, roleFor } from './features/blocks/catalog.ts'
 import { openPicker } from './features/blocks/openPicker.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
@@ -25,7 +26,7 @@ import { size } from './canvas/drawing.js'
 import { editableDocks } from './diagram/layout.js'
 import { studio, setBend, setExpansion, saveLayout, switchLayout, freePosition, annotate, edgeKeys, reachable, remap, removeHints } from './diagram/studio.js'
 import { importMap, findNode, guide, relations, bundle } from './features/review/review.js'
-import { mountCode } from './features/code/mountCode.svelte.ts'
+import { mountCode } from './features/code/mountCode.ts'
 import { attachPatch, openDiff } from './features/review/diff.js'
 import { readPatch } from './features/review/patch.js'
 import { architecture, flowScope, legacyName, nameSystems } from './features/architecture/architecture.js'
@@ -38,7 +39,12 @@ const samples={[starter]:factory,...examples}
 const workflowBody=source=>source.replace(/^diagram\[[^\n]*?\]\(down\)\r?\n/,'')
   .replace(/^\/\/ @(studio|position) .*$/gm,'').trim()
 
-decorate()
+for(const el of $$("[data-icon]")){
+  const label=el.textContent
+  el.innerHTML=bloodView("glyph",el.dataset.icon)
+  if(label)el.append(Object.assign(document.createElement("span"),{textContent:label}))
+  if(el.title)el.setAttribute("aria-label",el.title)
+}
 const layoutControl = mountLayout($('#layout'), choice => {
   if (!file || !model.valid) return
   try {change(switchLayout(file.source,model.nodes,board.graph,choice),{reset:true})}
@@ -736,20 +742,17 @@ async function toDisk() {
 function run() {
   if (file.pending) return warnPending()
   if (running) return modal('Workflow in progress','<p>Open the live page to approve, answer questions or stop. Its private link is in your CLI terminal.</p>')
-  if (!model.runnable) {
-    return modal('Check workflow',`<p>${model.hasSteps?'Resolve these issues before running.':'Add an AI agent, Decision or Script block to make this drawing runnable.'}</p>
-      ${model.issues.filter(d=>d.error).map(d=>`<p>Line ${d.line} · ${esc(d.message)} ${esc(d.hint)}</p>`).join('')}
-      ${button('code','code','Open code','border')} ${button('runDocs','book','Run guide')}`)
-  }
-  const plan=model.nodes.filter(n=>n.source.step).map(n=>`<div class="step">${sprite(n.kind)}<div><b>${esc(n.text)}</b><small>${esc(title(n.kind))} ${esc(n.source.looks.join(' '))}</small>
-    ${n.source.work?`<code>${esc(n.source.work)}</code>`:''}</div></div>`).join('')
-  modal('Run '+fileTitle(file),`<p>${file.disk?`The CLI will open a separate live page for approval in ${esc(folder)}.`:
-    'Run from a local folder with the Braki CLI. Your browser draft stays here.'}</p>
-    ${workflowBody(file.source)===workflowBody(factory)?'<p>This example uses Node.js and Claude Haiku. Run in an empty folder. Claude receives the example data and can read local files. The canary replays sample traffic locally. Try a cap of 30 seconds to pass or 60 to roll back.</p>':''}
-    <div class="plan">${plan}</div><small>Review the complete plan in the live page before starting. Scripts run with your permissions.</small>
-    <footer>${button('runDocs','book','Run guide')}
-    ${!cli?button('connect','terminal','Connect CLI','primary'):file.disk?button('launch','play','Open live run','primary'):button('saveRun','copy','Save copy to CLI','primary')}</footer>`)
+  const steps=model.nodes.filter(n=>n.source.step)
+  const content=bloodView('menu',{
+    view:'plan',connected:!!cli,disk:!!file.disk,folder,
+    factory:workflowBody(file.source)===workflowBody(factory),
+    runnable:!!model.runnable,hasSteps:!!model.hasSteps,
+    errors:model.issues.filter(d=>d.error).map(d=>({file:d.file||'',line:d.line||0,message:d.message,hint:d.hint||'',error:true})),
+    steps:steps.map(n=>({text:n.text||'',kind:title(n.kind),looks:n.source.looks.join(' '),work:n.source.work||''}))
+  }).replace(/<braki-art>(\d+)<\/braki-art>/g,(_,i)=>sprite(steps[i].kind))
+  modal(model.runnable?'Run '+fileTitle(file):'Check workflow',content)
 }
+
 async function launch() {
   await saveNow()
   if (file.pending) return warnPending()
@@ -763,15 +766,10 @@ async function launch() {
   else modal('Review in the live page','<p>Your CLI is running with --no-open. Follow the private live link in your terminal to approve this run.</p>')
 }
 function fileMenu(el) {
-  menu(el,button('diagrams','search','Search diagrams')+button('commands','terminal','All actions')+
-    button('rename','edit','Rename diagram')+button('duplicate','copy','Duplicate')+
-    button('embed','layers','Embed diagram')+button('storage','saved','Storage details')+
-    (cli&&!file.disk?button('toDisk','terminal','Save copy to CLI'):'')+
-    (!file.disk?button('delete','trash','Delete draft','danger'):''))
+  menu(el,bloodView('menu',{view:'file',disk:!!file.disk,connected:!!cli}))
 }
 function exportMenu(el) {
-  menu(el,button('download','download','Braki source (.braki)')+button('art','canvas','Canvas SVG')+
-    button('svg','code','Braki SVG')+button('copy','copy','Copy source'))
+  menu(el,bloodView('menu',{view:'export'}))
 }
 function svg(name,content) {
   if(!content || !model.valid) return toast('Resolve diagram errors before exporting.')

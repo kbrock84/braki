@@ -125,7 +125,7 @@ The review and architecture commands each offer one snapshot through a private, 
 
 ### Run the site locally
 
-With Node 22.12+ and Rust installed, run these commands from the repository root.
+The editor uses Node 22.12+, Rust, and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -135,7 +135,7 @@ npm --prefix web run dev
 
 Visit [the local editor](http://127.0.0.1:4173/). To pair with that preview, set `BRAKI_EDITOR_ORIGIN` to `http://127.0.0.1:4173` in a second terminal before running `cargo run -- edit path/to/folder`. The URL must match the preview exactly.
 
-`npm --prefix web test` builds the WebAssembly module and tests the editor. `npm --prefix web run build` creates the static site in `web/dist`. Serve the directory at the site root with `application/wasm` for `.wasm` files. The [editor review workflow](examples/editor-review.braki) checks usability, file integrity and run permissions. [See the review instructions](examples/README.md#ones-that-run).
+`npm --prefix web test` builds both WebAssembly modules and tests the editor. `npm --prefix web run build` creates the static site in `web/dist`. Serve the directory at the site root with `application/wasm` for `.wasm` files. The [editor review workflow](examples/editor-review.braki) checks usability, file integrity and run permissions. [See the review instructions](examples/README.md#ones-that-run).
 
 ## What's in the box
 

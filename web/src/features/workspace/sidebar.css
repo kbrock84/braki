@@ -1,0 +1,24 @@
+#diagrams .project { display: flex; align-items: center; justify-content: space-between }
+#diagrams .project small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#diagrams .project button { padding: 4px 7px; color: var(--accent); font-size: 12px }
+
+#diagrams input { width: 100%; margin-block: 4px; padding: 6px 9px; font-size: 12px }
+#diagrams summary {
+  color: var(--sub); cursor: pointer; padding: 5px 10px;
+  font: 12px var(--mono); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+#diagrams summary:hover { color: var(--ink) }
+#diagrams details:not([open]) summary.current { color: var(--highlight); font-weight: 600 }
+#diagrams summary span:last-child { float: right; margin-left: 6px }
+#diagrams details .row { margin-left: 10px }
+
+#diagrams .row, #diagrams .child {
+  content-visibility: auto;
+  contain-intrinsic-height: auto 35px;
+}
+#diagrams .child { contain-intrinsic-height: auto 32px }
+[data-studio-mode=on] #diagrams :is(.row, .child) { contain-intrinsic-height: auto 29px }
+#diagrams .row { display: flex; align-items: center; border-radius: 6px }
+#diagrams .row.chosen button { color: inherit; font-weight: inherit }
+#diagrams .diagram { min-width: 0; flex: 1 }
+#diagrams .row button:focus-visible, #diagrams .child:focus-visible { outline-offset: -2px }

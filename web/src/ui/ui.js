@@ -30,12 +30,6 @@ export const icon = (key, size=18) => `<svg width="${size}" height="${size}" vie
 export const $ = s => document.querySelector(s)
 export const $$ = s => [...document.querySelectorAll(s)]
 export const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]))
-export function decorate() {
-  for (const el of $$('[data-icon]')) {
-    el.innerHTML = icon(el.dataset.icon) + (el.textContent ? `<span>${el.textContent}</span>` : '')
-    if (el.title) el.setAttribute('aria-label', el.title)
-  }
-}
 export const button = (action, key, label, css='') => `<button type="button" class="${css}" data-action="${action}">${key ? icon(key) : ''}${esc(label)}</button>`
 export const close = `<button data-action="close" class="icon" title="Close" aria-label="Close">${icon('close')}</button>`
 

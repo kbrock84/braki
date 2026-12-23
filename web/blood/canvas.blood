@@ -1,0 +1,61 @@
+namespace braki_web
+
+// Only the host's SVG artist fills <braki-art>. All diagram text is escaped here.
+@derive(std.Json)
+struct Tile {
+    id:str, text:str, kind:str, count:u64, linked:bool, hasTab:bool,
+    style:str, tabStyle:str, titleWidth:str, badge:str, status:str, preview:bool
+}
+@derive(std.Json)
+struct Surface { view:str, valid:bool, sequence:bool, tiles:Vec<Tile> }
+
+fn toggle_group(t:Tile, opened:bool)->str {
+    let action=if opened {"Collapse"} else {"Expand"}
+    let detail=if t.linked {"Linked diagram"} else if t.count==1 {"1 block"} else {"${t.count} blocks"}
+    let html="<button class='toggle' style='${esc(t.tabStyle)}' data-toggle='${esc(t.id)}' aria-expanded='$opened' aria-label='$action ${esc(t.text)}' aria-description='Sub-diagram · $detail' title='$action sub-diagram in place · $detail'>"
+    if !opened {
+        html.push(icon("layers",13))
+        if !t.linked {html.push("<span>${t.count}</span>")}
+    }
+    html.push(icon("chevron", if opened {18u64} else {13u64}))
+    html.push("</button>")
+    html
+}
+
+fn canvas_render(payload:str)->str fails { InvalidView } {
+    let s=std.json.decode<Surface>(payload) ?? fail InvalidView {}
+    if s.view=="empty" {
+        if s.valid {
+            return "<img src='mark.svg' width='52' alt=''><h2>What happens first?</h2><button type='button' class='border' data-action='browse'>${icon("plus",18)}Add a block</button>"
+        }
+        return "<h2>Check the diagram source</h2><button type='button' class='border' data-action='code'>${icon("code",18)}Open code</button>"
+    }
+    if s.view!="frames" && s.view!="cards" { fail InvalidView {} }
+    let html=""
+    for i in 0..s.tiles.len() {
+        let t=s.tiles[i]
+        let id=esc(t.id)
+        let name=esc(t.text)
+        let style=esc(t.style)
+        let tools="<button class='blockProperties' aria-label='Properties for $name' title='Block properties'>${icon("more",16)}</button>"
+        if s.view=="frames" {
+            html.push("<div class='frame' data-id='$id' style='$style'><div class='frameHeader' style='--title-width:${esc(t.titleWidth)}px'>")
+            html.push(toggle_group(t,true))
+            html.push("<button class='grip' title='Drag to move · Double-click to open'><span>$name</span> <small>${t.count}</small></button>")
+            if t.linked {html.push("<small>Linked</small>")}
+            else {html.push("<button data-inside='$id' title='Add inside $name'>${icon("plus",15)}</button>")}
+            html.push("$tools<button data-open='$id' title='Open sub-diagram'>${icon("open",15)}</button></div>")
+            if t.preview {html.push("<braki-art>$i</braki-art>")}
+        } else {
+            let hint=if t.kind=="group" || t.linked {" · Double-click to open"} else {""}
+            html.push("<div class='card' data-id='$id' style='$style'><button class='face' aria-label='$name' title='$name$hint'><braki-art>$i</braki-art></button>")
+            if t.kind=="note" && !s.sequence {html.push("<button class='resizeNote' aria-label='Resize note' title='Drag to resize note'></button>")}
+            html.push(tools)
+            if t.hasTab {html.push(toggle_group(t,false))}
+        }
+        if !t.badge.is_empty() {html.push("<span class='badge status ${esc(t.status)}'>${esc(t.badge)}</span>")}
+        if s.view=="cards" {html.push("<button class='port' aria-label='Connect from $name' title='Click to add a connected block · Drag to connect'>+</button>")}
+        html.push("</div>")
+    }
+    html
+}
