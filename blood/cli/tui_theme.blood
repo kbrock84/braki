@@ -12,7 +12,7 @@ priv fn tui_builtin(id:str)->str {
     }
 }
 
-priv struct TuiTheme { colors:Vec<str>, pattern:str }
+priv struct TuiTheme { colors:Vec<str>, pattern:str, mono:bool=false }
 
 priv fn tui_palette(value:str)->Option<TuiTheme> {
     let raw=if tui_builtin(value)!="" {"{\"extends\":\"$value\"}"} else {value.clone()}

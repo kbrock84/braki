@@ -15,6 +15,50 @@ test "terminal edits preserve instructions, comments and neighbouring styles" {
     assert !next.contains("run(") && next.contains("b = [Tests]") && !next.contains("{a:ok}")
 }
 
+test "renaming shorthand steps keeps work separate from the new label" {
+    for kind in ["run","claude","prompt","gpt","grok"] {
+        let src="a = $kind(\"echo \\\"hello\\\"\",)(blue) // keep"
+        let idx=braki.tui_index(src,Map.new(),"a")
+        let renamed=braki.tui_rename(src,idx.items.get("a")?,"Report")
+        assert renamed==src.replace("(\"echo","(\"Report\", \"echo")
+        let d=braki.compile(renamed,"test.braki",Map.new(),false)
+        assert d.nodes[0].text=="echo \"hello\"" && d.nodes[0].label=="Report"
+    }
+    for kind in ["ask","input"] {
+        let src="a = $kind(\"Old\")"
+        let idx=braki.tui_index(src,Map.new(),"a")
+        assert braki.tui_rename(src,idx.items.get("a")?,"New")==src.replace("Old","New")
+    }
+}
+
+test "style edits skip color names used as model arguments" {
+    for style in ["model red","model red red"] {
+        let src="a = gpt(\"Title\", \"Prompt\")($style)"
+        let idx=braki.tui_index(src,Map.new(),"a")
+        assert braki.tui_color_source(src,idx.items.get("a")?,"teal")==src.replace(style,"model red teal")
+    }
+}
+
+test "multiline chains do not expose individual links to canvas edits" {
+    let src="a = [A]\nb = [B]\nc = [C]\nd = [D]\n{a} > {b} // continues\n\n> {c}\n"
+    for id in ["a","b","c"] {
+        let idx=braki.tui_index(src,Map.new(),id)
+        assert idx.links.is_empty()
+    }
+    let idx=braki.tui_index(src,Map.new(),"a")
+    let next=tui_delete(src,idx.items.get("a")?,idx)
+    // The unresolved reference makes the canvas reject the deletion.
+    assert tui_error(braki.compile(next,"test.braki",Map.new(),false))!=""
+}
+
+test "deletion removes subtree pins and keeps later notes at exact browser coordinates" {
+    let src="note[First]\ng = group[Gone] {\n  [X]\n  n = [Y]\n  note[Z]\n}\nnote[Last]\n"
+    let hints="// @position #1 11 22\r\n// @position g 0 0\r\n// @position n 1 2\r\n// @position #3 3 4\r\n// @position #4 -53 81\r\n"
+    let idx=braki.tui_index("$src$hints",Map.new(),"g")
+    let next=tui_delete("$src$hints",idx.items.get("g")?,idx)
+    assert next=="note[First]\n\nnote[Last]\n// @position #1 11 22\r\n// @position #2 -53 81\r\n"
+}
+
 test "moving a block leaves notes and embedded prompt examples alone" {
     let src="a = ask(\"Go?\", \"Read this\n// @position a 40 78\n\")\n// @position memo 10 26\n// @studio {}\n"
     let moved=tui_repin(src,["a"],.Some(TuiBox {x: -8,y:2}))
@@ -22,6 +66,38 @@ test "moving a block leaves notes and embedded prompt examples alone" {
     assert pins.get("a")?.x== -8 && pins.get("a")?.y==2
     assert pins.get("memo")?.y==1
     assert tui_repin(moved,["a"],.None)==src
+}
+
+test "layout-only containers never become navigation scopes" {
+    let source="a=[Alpha]\nb=[Beta]\ncolumn { {a}, {b} }\n{a} > {b}"
+    let d=braki.compile(source,"column.braki",Map.new(),false)
+    let v=TuiView {selected:"a"}
+    let frame=tui_frame(d,v,80,24)
+    tui_cycle(d,mut v,frame,true)
+    assert v.scope=="" && v.selected=="b"
+    assert tui_frame(d,v,80,24).cards.len()==2
+    let nested=braki.compile("g=group[Box] {\n row {\na=[Alpha]\nb=[Beta]\n}\n}\n{a} > {b}","row.braki",Map.new(),false)
+    v.selected="g"
+    tui_open(nested,mut v)
+    assert v.scope=="g" && v.selected=="a"
+    v.query="Beta"
+    tui_find(nested,mut v,false)
+    assert v.scope=="g" && v.selected=="b"
+}
+
+test "monochrome frames retain cursor positioning and overlay text" {
+    let d=braki.compile("[Alpha] > [Beta]","flow.braki",Map.new(),false)
+    let frame=tui_frame(d,TuiView {mono:true},80,24)
+    assert !frame.text.contains("\x1b[") && frame.text.contains("Beta")
+    assert frame.text.split("\r\n").len()==24
+    for line in frame.text.split("\r\n") {assert tui_width(line)==80}
+    let palette=tui_palette("crt") ?? TuiTheme {colors:[],pattern:"none"}
+    palette.mono=true
+    let g=tui_grid(7,1,palette)
+    tui_put(mut g,0,0,7,"Overlay",7)
+    let text=""
+    tui_overlay(mut text,g,7,3,false)
+    assert text=="\x1b[4;8HOverlay"
 }
 
 test "keyboard navigation enters groups and expand all stops after one level" {

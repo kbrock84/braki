@@ -35,6 +35,7 @@ pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
     let (p,vertical)=tui_arrange(s,v,width,height)
     let f=tui_positions(s,p,v,width,height,top,true)
     let palette=tui_palette(v.theme) ?? (tui_palette("crt") ?? return f)
+    palette.mono=v.mono
     let g=tui_grid(cols,rows,palette)
     let tones=tui_tones(mut g,s)
     tui_canvas(mut g,s,p,f,tones,palette.pattern)
@@ -47,7 +48,11 @@ pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
     let label=if s.graph.title=="" {"Untitled"} else {s.graph.title.clone()}
     tui_put(mut g,11,0,cols-mode-stats-12,label,6)
     if stats>0 {
-        let dir=if s.graph.layout=="sequence" {"Sequence"} else if vertical {"↓ Down"} else {"→ Right"}
+        let auto=v.direction=="" || v.direction=="auto"
+        let dir=if s.graph.layout=="sequence" {"Sequence"}
+            else if auto && s.graph.placing.direction=="up" {"↑ Up"}
+            else if auto && s.graph.placing.direction=="left" {"← Left"}
+            else if vertical {"↓ Down"} else {"→ Right"}
         tui_put(mut g,cols-mode-stats,0,stats,"$dir   ${f.cards.len()} nodes   ${p.src.len()} links",5)
     }
     if cols>=18 {

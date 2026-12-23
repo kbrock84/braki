@@ -218,7 +218,7 @@ priv fn tui_submit(mut doc:TuiDoc,p:TuiPrompt) needs {std.sys.Host} {
         },
         "delete"=>{
             if p.pos==0 {return}
-            next=tui_repin(braki.tui_remove_source(src,it,doc.idx.links),[id.clone()],.None)
+            next=tui_delete(src,it,doc.idx)
         },
         "source"=>{tui_apply(mut doc,text,id,"source");return},
         "statement"=>{if text.trim()=="" {return};next=braki.tui_append(src,doc.idx,"",text)},

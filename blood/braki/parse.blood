@@ -14,7 +14,7 @@ pub struct Item {
 }
 priv struct Endpoint { id:str, outcome:str="", ref_only:bool=false, start:u64=0 }
 priv struct Reference { id:str, start:u64, group:str="", words:Vec<str> = [] }
-priv struct PendingLink { line:LineLink, left:Vec<Endpoint>, right:Vec<Endpoint>, group:str, source:str }
+priv struct PendingLink { line:LineLink, left:Vec<Endpoint>, right:Vec<Endpoint>, group:str, source:str, chained:bool }
 priv struct Definition { path:str="", words:Vec<str> = [], at:u64=0 }
 priv struct Parsed {
     colors:Map<str,str>

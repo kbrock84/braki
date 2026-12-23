@@ -75,7 +75,9 @@ priv fn tui_card_draw(mut g:TuiGrid,b:TuiBox,n:braki.Node,s:TuiScene,tone:u64,fo
     } else {
         mut_left=std.num.max<i64>(1,(b.w-tui_width(n.label).to_i64()-mark)/2)
     }
-    tui_put(mut g,b.x+mut_left,row,b.w-mut_left-1-mark,n.label,6)
+    let room=b.w-mut_left-1-mark
+    if tui_width(n.label).to_i64()>room {g.clipped_titles.insert(n.id.clone())}
+    tui_put(mut g,b.x+mut_left,row,room,n.label,6)
     if mark>0 {tui_put(mut g,b.x+b.w-3,row,2," ▸",tone)}
     if b.h>3 {
         let detail=""
