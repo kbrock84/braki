@@ -2,7 +2,7 @@ namespace braki_cli
 
 priv struct TuiRun {
     c:Control=Control {}, color:bool=false, focus:u64=0, answer:str="", summary:str="", status:str="Running"
-    rows:Vec<RunRow> = [], current:Map<u64,u64> = Map.new()
+    lanes:u64=0, height:u64=0, rows:Vec<RunRow> = [], current:Map<u64,u64> = Map.new()
     lines:Vec<str> = [], width:u64=0, target:u64=0, showing_output:bool=false, showing_prompt:bool=false
     follow:bool=true, output:bool=false, history:bool=false
     scroll:u64=0, limit:u64=0, page:i64=1, accept_at:u64=0
@@ -131,7 +131,7 @@ priv fn tui_question_text(r:TuiRun)->str {
 }
 
 // Only rewrap on new events, content changes or resize, never on a scroll or clock tick.
-priv fn tui_run_body(mut r:TuiRun,w:u64,asking:bool) {
+priv fn tui_run_body(mut r:TuiRun,w:u64,h:u64,asking:bool) {
     let lines:Vec<str> = []
     if asking {
         let rail=run_ink(r.color,"33","│")
@@ -140,9 +140,22 @@ priv fn tui_run_body(mut r:TuiRun,w:u64,asking:bool) {
             for row in tui_wrap(line,w-2) {lines.push("$rail ${run_ink(r.color,tone,row)}")}
         }
     } else {
+        let graph=r.lanes>0 && r.lanes*2+16<=w
+        let roomy=graph && h>=2*r.rows.len()+2 && !r.output
         for n in 0..r.rows.len() {
+            if roomy && n>0 {
+                let join=run_rail(r,n,"join")
+                let fork=run_rail(r,n-1,"fork")
+                if fork!="" {lines.push("   $fork")}
+                if join!="" {lines.push("   $join")}
+                if fork=="" && join=="" {lines.push("   ${run_rail(r,n-1,"below")}")}
+            }
+            // Never draw a join and a new fork as a path past the decision.
+            let split=graph && !roomy && r.rows[n].joins && r.rows[n].forks
+            if split {lines.push("   ${run_rail(r,n,"join")}")}
             if n==r.focus {r.target=lines.len()}
-            run_step_lines(mut lines,r.rows[n],n,w,r.color,r.output)
+            let mode=if roomy {"point"} else if split {"split"} else if graph {"compact"} else {"numbers"}
+            run_step_lines(mut lines,r,n,w,mode)
         }
         if r.summary!="" {
             r.target=lines.len()
@@ -157,8 +170,9 @@ priv fn tui_run_body(mut r:TuiRun,w:u64,asking:bool) {
 priv fn tui_run_frame(mut r:TuiRun,title:str,w:u64,h:u64,seconds:u64)->str {
     if w<20 || h<5 {return "\x1b[2JResize"}
     let asking=r.c.question!="" && !r.history
-    if r.width!=w || r.showing_output!=r.output || r.showing_prompt!=asking {
-        tui_run_body(mut r,w,asking)
+    if r.width!=w || r.height!=h || r.showing_output!=r.output || r.showing_prompt!=asking {
+        tui_run_body(mut r,w,h,asking)
+        r.height=h
         r.width=w
         r.showing_output=r.output
         r.showing_prompt=asking

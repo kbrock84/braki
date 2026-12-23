@@ -2,7 +2,8 @@ namespace braki_cli
 
 priv struct RunRow {
     label:str, state:str="queued", info:str="", output:str=""
-    rail:str=" ", parents:str="", attempt:u64=0
+    parents:str="", attempt:u64=0, branch:str="", decision:bool=false
+    lane:u64=0, joins:bool=false, forks:bool=false, below:Vec<u64> = [], retry:str=""
 }
 
 priv fn tui_ordinal(index:u64)->str {
@@ -19,7 +20,6 @@ priv fn tui_run_init(plan:braki.RunPlan,color:bool)->TuiRun {
     let pending=Set.new<u64>()
     for i in plan.inputs {if plan.incoming[i].is_empty() {order.push(i)}}
     for i in plan.used {if !order.contains(i) {pending.insert(i)}}
-    let rails:Map<u64,str> = Map.new()
     while !pending.is_empty() {
         let wave:Vec<u64> = []
         for i in plan.used {
@@ -39,25 +39,70 @@ priv fn tui_run_init(plan:braki.RunPlan,color:bool)->TuiRun {
             }
             if wave.is_empty() {break}
         }
-        for k in 0..wave.len() {
-            let i=wave[k]
+        for i in wave {
             let _=pending.remove(i)
             order.push(i)
-            if wave.len()>1 {rails.insert(i,if k==0 {"╭"} else if k+1==wave.len() {"╰"} else {"├"})}
         }
     }
     for n in 0..order.len() {r.current.insert(order[n],n)}
     for i in order {
         let parents:Vec<str> = []
+        let branch=""
         for edge in plan.arrows {
             if edge.dst!=i {continue}
             let n=r.current.get(edge.src) ?? continue
-            let branch=if edge.answer=="" {""} else {" · ${edge.answer}"}
-            parents.push("${tui_ordinal(n)}$branch")
+            branch=tui_clean(edge.answer)
+            let suffix=if branch=="" {""} else {" · $branch"}
+            parents.push("${tui_ordinal(n)}$suffix")
         }
         let step=plan.steps[i]
         let label=if step.label=="" {step.node.id.clone()} else {step.label.clone()}
-        r.rows.push(RunRow {label,rail:rails.get(i) ?? " ",parents:std.text.join(parents,", ")})
+        if parents.len()!=1 {branch=""}
+        r.rows.push(RunRow {label,branch,decision:step.kind=="ask",parents:std.text.join(parents,", ")})
     }
+    run_lanes(mut r,plan)
     r
+}
+
+// Each live lane holds the row it must reach. Only consume lanes arriving
+// here. Other paths continue through this row, even between unrelated forks.
+priv fn run_lanes(mut r:TuiRun,plan:braki.RunPlan) {
+    let empty=r.rows.len()
+    let lanes:Vec<u64> = []
+    for n in 0..empty {
+        let lane=lanes.len()
+        for k in 0..lanes.len() {
+            if lanes[k]==n {
+                if lane==lanes.len() {lane=k} else {r.rows[n].joins=true}
+                lanes[k]=empty
+            }
+        }
+        if lane==lanes.len() {lane=run_free_lane(mut lanes,empty)}
+        r.rows[n].lane=lane
+        for edge in plan.arrows {
+            if (r.current.get(edge.src) ?? empty)!=n {continue}
+            let dst=r.current.get(edge.dst) ?? continue
+            if dst<=n {
+                let label=if edge.answer=="" {""} else {" ${tui_clean(edge.answer)}"}
+                r.rows[n].retry.push("$label ↶ ${tui_ordinal(dst)}")
+                continue
+            }
+            let k=lane
+            if lanes[lane]!=empty {
+                r.rows[n].forks=true
+                k=run_free_lane(mut lanes,empty)
+            }
+            lanes[k]=dst
+        }
+        // Fall back to explicit dependencies for exceptionally wide graphs.
+        if lanes.len()>16 {r.lanes=0;return}
+        r.rows[n].below=lanes.clone()
+    }
+    r.lanes=lanes.len()
+}
+
+priv fn run_free_lane(mut lanes:Vec<u64>,empty:u64)->u64 {
+    for k in 0..lanes.len() {if lanes[k]==empty {return k}}
+    lanes.push(empty)
+    lanes.len()-1
 }

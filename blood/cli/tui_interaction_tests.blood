@@ -190,12 +190,19 @@ test "status view orders a fork and join and preserves the decision" {
     assert plan.errors.is_empty()
     let r=tui_run_init(plan,true)
     assert r.rows.len()==4 && r.rows[3].parents=="02, 03"
-    assert r.rows[1].rail=="╭" && r.rows[2].rail=="╰"
+    assert r.rows[1].lane!=r.rows[2].lane
+    r.color=false
+    let graph=tui_run_frame(mut r,"Demo",44,12,0)
+    assert graph.contains("├─╮") && graph.contains("├─╯")
+    assert graph.contains("○ │") && graph.contains("│ ○")
+    r.color=true
     tui_receive(mut r,"{\"event\":\"started\",\"index\":1}")
     tui_receive(mut r,"{\"event\":\"started\",\"index\":2}")
     tui_receive(mut r,"{\"event\":\"finished\",\"index\":1,\"seconds\":1,\"code\":0}")
     let frame=tui_run_frame(mut r,"Demo",44,8,2)
-    assert frame.contains("1;36m") && frame.contains("← 02, 03")
+    assert frame.contains("1;36m")
+    r.output=true
+    assert tui_run_frame(mut r,"Demo",44,8,2).contains("← 02, 03")
     assert r.rows[1].state=="ok" && r.rows[2].state=="run"
     tui_receive(mut r,"{\"kind\":\"choice\",\"step\":3,\"question\":\"Ship?\"}")
     assert r.rows[3].state=="ask"
@@ -242,4 +249,16 @@ test "follow the remaining worker and reset a repeated decision" {
     assert r.rows[2].attempt==2 && r.rows[2].info==""
     tui_receive(mut r,"{\"event\":\"failed\",\"index\":3}")
     assert r.rows[3].state=="blocked" && !r.rows[3].info.contains("1.00s")
+}
+
+test "a compact decision joins parallel work before branching on the answer" {
+    let src="a = run(\"Build\", \"echo hi\")\nb = run(\"Fast\", \"echo a\")\nc = run(\"Slow\", \"echo b\")\nd = ask(\"Ship?\")\n{a} > {b} > {d}\n{a} > {c} > {d}\n{d:yes} > ok[Ship]\n{d:no} > end[Hold]"
+    let plan=braki.run_build(braki.compile(src,"flow.braki",Map.new(),false),"")
+    assert plan.errors.is_empty()
+    let r=tui_run_init(plan,false)
+    let small=tui_run_frame(mut r,"Demo",40,10,0)
+    assert small.contains("├─╯") && small.contains("◆─╮")
+    assert small.contains("yes › Ship") && small.contains("no › Hold")
+    let tall=tui_run_frame(mut r,"Demo",40,20,0)
+    assert tall.contains("├─╮") && !tall.contains("◆─╮")
 }

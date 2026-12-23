@@ -1,0 +1,61 @@
+namespace braki_cli
+
+// A column is either a through path, an incoming leg of a join, or an
+// outgoing leg of a fork. Crossings don't consume unrelated through paths.
+priv fn run_rail(r:TuiRun,n:u64,mode:str)->str {
+    let row=r.rows[n]
+    let empty=r.rows.len()
+    let result=""
+    let first=row.lane
+    let last=row.lane
+    let above:Vec<u64> = []
+    if n>0 {above=r.rows[n-1].below.clone()}
+    let below=row.below
+    let up:Vec<bool> = []
+    let down:Vec<bool> = []
+    let targets:Vec<u64> = []
+    for k in 0..r.lanes {
+        let a=if k<above.len() {above[k]} else {empty}
+        let b=if k<below.len() {below[k]} else {empty}
+        let incoming=a==n
+        let outgoing=b!=empty && (incoming || a==empty)
+        if mode=="join" {outgoing=false}
+        if mode=="fork" || mode=="split" {incoming=false}
+        up.push(incoming)
+        down.push(outgoing)
+        targets.push(if mode=="join" {a} else {b})
+        if incoming || outgoing {
+            first=std.num.min<u64>(first,k)
+            last=std.num.max<u64>(last,k)
+        }
+    }
+    let spacer=mode=="join" || mode=="fork"
+    if spacer && first==last {return ""}
+    for k in 0..r.lanes {
+        let left=k>first && k<=last
+        let right=k>=first && k<last
+        let vertical=targets[k]<empty
+        let glyph=if vertical {"│"} else {" "}
+        let tone=if vertical {run_mark(r.rows[targets[k]].state).1} else {"2"}
+        if mode!="below" {
+            if k==row.lane && !spacer {
+                glyph=if row.decision {"◆"} else if row.state=="queued" || row.state=="skip" {"○"} else {"●"}
+                tone=run_mark(row.state).1
+            } else if mode!="point" {
+                if k==row.lane || (up[k] && down[k]) {
+                    glyph=if left && right {"┼"} else if left {"┤"} else {"├"}
+                    tone=run_mark(row.state).1
+                } else if up[k] {
+                    glyph=if left && right {"┴"} else if left {"╯"} else {"╰"}
+                    tone=run_mark(row.state).1
+                } else if down[k] {
+                    glyph=if left && right {"┬"} else if left {"╮"} else {"╭"}
+                } else if left && right {glyph=if vertical {"┼"} else {"─"}}
+            } else if down[k] && !up[k] {glyph=" "}
+            else if up[k] {glyph=" "}
+        }
+        let bar=if right && mode!="below" && mode!="point" {"─"} else {" "}
+        result.push(run_ink(r.color,tone,"$glyph$bar"))
+    }
+    result
+}

@@ -16,23 +16,33 @@ priv fn run_mark(state:str)->(str,str) {
     }
 }
 
-priv fn run_step_lines(mut lines:Vec<str>,row:RunRow,n:u64,w:u64,color:bool,output:bool) {
+priv fn run_step_lines(mut lines:Vec<str>,r:TuiRun,n:u64,w:u64,mode:str) {
+    let row=r.rows[n]
+    let color=r.color
     let (mark,tone)=run_mark(row.state)
     let number=tui_ordinal(n)
-    let lead="${run_ink(color,"2",number)} ${run_ink(color,"35",row.rail)} ${run_ink(color,tone,mark)} "
-    let indent=tui_width(number)+10
+    let graph=mode!="numbers"
+    let rail=if graph {run_rail(r,n,mode)} else {""}
+    let under=if graph {run_rail(r,n,"below")} else {""}
+    let prefix=run_ink(color,"2",number)
+    let lead="$prefix $rail${run_ink(color,tone,mark)} "
+    let indent=tui_width(number)+8+if graph {r.lanes*2} else {0}
     let width=w-indent
-    let pad=" ".repeat(indent)
+    let next=" ".repeat(tui_width(number)+1)
+    next.push(under)
+    let pad="$next       "
     let again=if row.attempt>1 {" #${row.attempt}"} else {""}
-    let name=tui_clean("${row.label}$again")
-    let parents=if row.parents=="" {""} else {tui_clean("← ${row.parents}")}
+    let branch=if row.branch!="" && graph {"${row.branch} › "} else {""}
+    let name=tui_clean("$branch${row.label}$again${row.retry}")
+    let multi_choice=row.branch=="" && row.parents.contains(" · ")
+    let parents=if row.parents=="" || (graph && !r.output && !multi_choice) {""} else {tui_clean("← ${row.parents}")}
     let info=tui_clean(row.info.trim())
     let detail=if parents!="" && info!="" {"$info  $parents"} else {"$info$parents"}
     let shade=if row.state=="queued" || row.state=="skip" {"2"} else if row.state=="run" {"1;36"} else {"1"}
-    let prefix=lead
+    let start=lead
     for part in tui_wrap(name,width) {
-        lines.push("$prefix${run_ink(color,shade,part)}")
-        prefix=pad.clone()
+        lines.push("$start${run_ink(color,shade,part)}")
+        start=pad.clone()
     }
     if detail!="" {
         let used=tui_width(name)+tui_width(detail)
@@ -44,9 +54,9 @@ priv fn run_step_lines(mut lines:Vec<str>,row:RunRow,n:u64,w:u64,color:bool,outp
             for part in tui_wrap(detail,width) {lines.push("$pad${run_ink(color,"36",part)}")}
         }
     }
-    if output && row.output!="" {
+    if r.output && row.output!="" {
         for line in row.output.lines() {
-            for part in tui_wrap(line,w-6) {lines.push("    ${run_ink(color,"2;36","│")} $part")}
+            for part in tui_wrap(line,width+5) {lines.push("$next  ${run_ink(color,"2;36",part)}")}
         }
     }
 }
