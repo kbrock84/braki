@@ -14,11 +14,11 @@ priv fn tui_ordinal(index:u64)->str {
 // Reference upstream row numbers so joins, alternatives and retries stay explicit.
 priv fn tui_run_init(plan:braki.RunPlan,color:bool)->TuiRun {
     let r=TuiRun {color}
-    let order=plan.inputs.clone()
+    // Collecting a value up front doesn't remove its incoming control edges.
+    let order:Vec<u64> = []
     let pending=Set.new<u64>()
-    for i in plan.used {
-        if plan.steps[i].kind!="input" {pending.insert(i)}
-    }
+    for i in plan.inputs {if plan.incoming[i].is_empty() {order.push(i)}}
+    for i in plan.used {if !order.contains(i) {pending.insert(i)}}
     let rails:Map<u64,str> = Map.new()
     while !pending.is_empty() {
         let wave:Vec<u64> = []

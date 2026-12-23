@@ -10,15 +10,30 @@ priv fn tui_title(n:braki.Node)->str {
     let label=std.text.join(tui_clean(n.label).split_whitespace()," ")
     if label!="" {label} else if n.name!="" {n.name.clone()} else {n.id.clone()}
 }
-priv fn tui_projection(d:braki.Diagram,v:TuiView)->TuiScene {
-    let scene=TuiScene{graph:braki.Diagram{title:d.title.clone(),layout:d.layout.clone(),placing:d.placing.clone()}}
+// Layout-only containers do not form navigable scopes. Resolve them once
+// for the same hierarchy in rendering, keyboard navigation and search.
+priv fn tui_hierarchy(d:braki.Diagram)->(Map<str,str>,Set<str>) {
     let parents=Map.new<str,str>()
     let visible=Set.new<str>()
-    let seq=d.layout=="sequence"
     for group in d.groups {
         parents.insert(group.id.clone(),group.group.clone())
         if group.visible {visible.insert(group.id.clone())}
     }
+    (parents,visible)
+}
+priv fn tui_parent(group:str,parents:Map<str,str>,visible:Set<str>,seq:bool)->str {
+    if seq {return ""}
+    let id=group.clone()
+    for _ in 0..parents.len() {
+        if id=="" || visible.contains(id) {break}
+        id=parents.get_cloned(id) ?? ""
+    }
+    id
+}
+priv fn tui_projection(d:braki.Diagram,v:TuiView)->TuiScene {
+    let scene=TuiScene{graph:braki.Diagram{title:d.title.clone(),layout:d.layout.clone(),placing:d.placing.clone()}}
+    let (parents,visible)=tui_hierarchy(d)
+    let seq=d.layout=="sequence"
     for n in d.nodes {scene.all.push(n.clone())}
     for n in d.inputs {scene.all.push(n.clone())}
     for g in d.groups {
@@ -31,12 +46,7 @@ priv fn tui_projection(d:braki.Diagram,v:TuiView)->TuiScene {
         let id=n.id.clone()
         scene.ids.insert(id.clone(),i)
         scene.titles.insert(id.clone(),n.label.clone())
-        let container=n.group.clone()
-        for _ in 0..parents.len() {
-            if container=="" || visible.contains(container) {break}
-            container=parents.get_cloned(container) ?? ""
-        }
-        if seq {container=""}
+        let container=tui_parent(n.group,parents,visible,seq)
         n.group=container.clone()
         scene.all[i]=n.clone()
         if seq && n.kind=="group" {continue}

@@ -152,6 +152,7 @@ priv fn tui_preview(mut v:TuiView,mut preview:TuiPreview,key:str) needs {std.sys
 }
 priv fn tui_paint(doc:TuiDoc,preview:TuiPreview,mut f:TuiFrame,w:i64,h:i64) {
     let .Some(palette)=tui_palette(doc.v.theme) else {return}
+    palette.mono=doc.v.mono
     if f.cards.is_empty() {
         let grid=tui_grid(w,h,palette)
         tui_put(mut grid,1,0,w-2,"[braki]   ${doc.file}",7)

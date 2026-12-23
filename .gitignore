@@ -1,4 +1,5 @@
 target/
+.wrangler/
 node_modules/
 npm/dist/
 web/dist/

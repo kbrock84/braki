@@ -55,6 +55,20 @@ test "workflow instructions preserve results, step limits and model options" {
     assert d.nodes[0].text=="Build $${task}"
 }
 
+test "text cannot shadow a step result in either declaration order" {
+    let text="ticket = \"fixed\""
+    let step="ticket = input(\"Ticket\")"
+    let files=Map.new<str,str>()
+    files.insert("kit.braki",text.clone())
+    for source in ["$text\n$step","$step\n$text","$step\nuse(\"kit.braki\")"] {
+        let d=compile(source,"work.braki",files,false)
+        assert d.diagnostics.len()==1
+        assert d.diagnostics[0].message=="'ticket' is also the name of some text"
+        assert !d.diagnostics[0].warning
+    }
+    assert compile("$text\nticket = [Box]","work.braki",files,false).diagnostics.is_empty()
+}
+
 test "misplaced styles include the location and a correction" {
     let d=compile("[A]\n[B](bleu)","test",Map.new(),false)
     assert d.diagnostics[0].line==2

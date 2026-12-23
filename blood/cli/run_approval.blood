@@ -52,8 +52,14 @@ priv fn run_key(desk:RunDesk, signature:str)->str {
 // An edited script invalidates both remembered approvals and pending questions.
 priv fn run_signature(desk:RunDesk, step:braki.RunStep)->str needs {std.sys.Fs} fails {braki.RunError} {
     let parts:Vec<str> = ["command"]
-    for arg in step.args {
+    // Only exempt data operands for literal, non-interpreting readers. Keep
+    // hashing the executable and all files named by any other command.
+    let readers:Vec<str> = ["wc","cat","head","tail","cut","uniq","tr","cksum","sha256sum","sha512sum"]
+    let data_only=desk.settings.tui && readers.contains(step.args[0].source)
+    for i in 0..step.args.len() {
+        let arg=step.args[i]
         parts.push(arg.source.clone())
+        if data_only && i>0 {continue}
         let file=if std.path.is_abs_in(std.path.host_flavor(),arg.source) {arg.source} else {std.path.join_in(std.path.host_flavor(),desk.folder,arg.source)}
         if (std.sys.Fs.stat(file) ?? continue).kind is .File {
             let bytes=std.sys.Fs.read(file) ?? fail braki.RunError {message:"cannot verify $file"}
@@ -125,20 +131,23 @@ priv fn run_review(bus:LiveBus,mut desk:RunDesk,plan:braki.RunPlan,shown:str) ne
 
 // Recheck the batch after any sibling review question and before dispatch.
 priv fn run_verify(desk:RunDesk,job:RunJob) needs {std.sys.Fs} fails {braki.RunError} {
-    let approved=desk.reviewed.get(job.i) ?? ""
+    if job.step.kind!="run" {return}
+    let approved=if desk.settings.tui {desk.reviewed.get(job.i) ?? ""} else {job.approval.clone()}
+    if !desk.settings.tui && approved=="" {return}
     if approved=="" || approved!=run_signature(desk,job.step)? {
         fail braki.RunError {message:"command files changed since review. Restart to review the updated run"}
     }
 }
 
-priv fn run_allow(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, argv:Vec<str>) needs {std.sys.Host} fails {braki.RunError} {
-    if run_allowed(desk.settings,step) {return}
+priv fn run_allow(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, argv:Vec<str>)->str needs {std.sys.Host} fails {braki.RunError} {
+    if run_allowed(desk.settings,step) {return ""}
     let written=run_display(step.args)
     let key=run_signature(desk,step)?
     let req=RunQuestion {i:.Some(i),label:step.label.clone(),display:braki.run_quoted(argv),written:written.clone(),
-        key,missing:"nobody is here to allow this; pass --allow \"${braki.run_clean(written)}\"",
+        key:key.clone(),missing:"nobody is here to allow this; pass --allow \"${braki.run_clean(written)}\"",
         always:"$written in this folder, whatever the values are"}
     run_permission(bus,desk,req,step)?
+    key
 }
 
 priv fn run_input(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64)->str needs {std.sys.Host} fails {braki.RunError} {

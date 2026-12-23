@@ -34,7 +34,11 @@ priv fn tui_receive(mut r:TuiRun,raw:str) {
         if cli_field(raw,"kind")=="choice" {
             let i=c.u64_or("step",0) ?? 0
             r.focus=r.current.get(i) ?? 0
-            if r.focus<r.rows.len() {r.rows[r.focus].state="ask"}
+            if r.focus<r.rows.len() {
+                r.rows[r.focus].state="ask"
+                r.rows[r.focus].attempt+=1
+                r.rows[r.focus].info=""
+            }
         }
         r.c.id+=1
         r.c.question=raw.clone()
@@ -77,13 +81,27 @@ priv fn tui_receive(mut r:TuiRun,raw:str) {
             r.rows[pos].info=info
             r.rows[pos].output=out
         },
-        "failed"=>r.rows[pos].state="fail",
+        "failed"=>{
+            if r.rows[pos].state=="run" {r.rows[pos].state="fail"}
+            else {
+                // A pre-dispatch failure has no duration, result or output.
+                r.rows[pos].attempt=0
+                r.rows[pos].state="blocked"
+                r.rows[pos].info="Not started"
+                r.rows[pos].output=""
+            }
+        },
         "left"=>{
             if r.rows[pos].state!="fail" && r.rows[pos].state!="set" {r.rows[pos].state="ok"}
             let answer=cli_field(raw,"answer")
             if answer!="" {r.rows[pos].info.push(" → $answer")}
         },
         _=>return
+    }
+    if r.rows[pos].state!="run" {
+        for n in 0..r.rows.len() {
+            if r.rows[n].state=="run" {r.focus=n;break}
+        }
     }
 }
 

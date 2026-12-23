@@ -11,7 +11,7 @@ priv fn run_mark(state:str)->(str,str) {
     match state {
         "run"=>("▶ run ","1;36"), "ask"=>("? ask ","1;33"),
         "ok"=>("✓ done","32"), "set"=>("✓ set ","34"),
-        "fail"=>("× fail","1;31"), "stop"=>("■ stop","31"),
+        "blocked"=>("! stop","1;31"), "fail"=>("× fail","1;31"), "stop"=>("■ stop","31"),
         "skip"=>("– skip","2"), _=>("○ wait","2")
     }
 }

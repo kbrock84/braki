@@ -31,7 +31,7 @@ priv fn run_leave(bus:LiveBus,desk:RunDesk, plan:braki.RunPlan, i:u64, answer:Op
 
 priv struct RunJob {
     step:braki.RunStep, i:u64, round:u64, folder:str, minutes:f64
-    env:Option<Vec<str>> = .None, prefix:str, argv:Vec<str> = [], input:str=""
+    approval:str="", env:Option<Vec<str>> = .None, prefix:str, argv:Vec<str> = [], input:str=""
 }
 
 priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u64)->RunJob needs { std.sys.Host } fails {braki.RunError} {
@@ -39,7 +39,7 @@ priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u
         prefix:"${desk.notes}/${i+1}-${run_slug(step.node.id)}-$round"}
     if step.kind=="run" {
         job.argv=run_argv(step.args,desk.results)?
-        if !desk.settings.tui {run_allow(bus,desk,step,i,job.argv)?}
+        if !desk.settings.tui {job.approval=run_allow(bus,desk,step,i,job.argv)?}
         job.input=run_input_json(desk.results)
     } else {
         if desk.tokens>=desk.settings.tokens {
@@ -140,14 +140,10 @@ priv fn run_loop(bus:LiveBus,mut desk:RunDesk, plan:braki.RunPlan) needs {std.sy
             jobs.push(move job)
         }
         if jobs.is_empty() { continue }
-        if desk.settings.tui {
-            for job in jobs {
-                if job.step.kind=="run" {
-                    run_verify(desk,job) catch {braki.RunError {message}=>{
-                        run_failed(bus,desk,job.i,job.step,message)?
-                    } }
-                }
-            }
+        for job in jobs {
+            run_verify(desk,job) catch {braki.RunError {message}=>{
+                run_failed(bus,desk,job.i,job.step,message)?
+            } }
         }
         for job in jobs {
             run_event(bus,desk,job.i,job.step,"started","\"time\":${job.round}")

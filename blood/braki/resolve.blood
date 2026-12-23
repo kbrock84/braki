@@ -258,6 +258,12 @@ priv fn compile_one(source:str,name:str,files:Map<str,str>,safe:bool,workspace:b
         }
         data.source=source.clone()
         let rows=read_block(mut p,mut data,"","",0)?
+        for item in data.items {
+            let name=item.node.name
+            if item.node.step && data.text_at.contains(name) {
+                fail Fault {at:item.first,message:"'$name' is also the name of some text"}
+            }
+        }
         for key in data.locals.items_view() {
             let def=data.types.get(key) ?? continue
             let _=make_look(data,key,[],def.at)?

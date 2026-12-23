@@ -20,7 +20,8 @@ priv fn tui_positions(s:TuiScene,p:braki.DrawingPlan,v:TuiView,w:i64,h:i64,top:i
     f.off_x=tui_center(area.x,area.w,w,card.x+std.num.min<i64>(w,card.w)/2)
     f.off_y=top+tui_center(area.y,area.h,h,card.y+std.num.min<i64>(h,card.h)/2)
     f.limit=TuiPan {x:std.num.max<i64>(0,area.w-w),y:std.num.max<i64>(0,area.h-h)}
-    f.page=std.num.max<i64>(1,h-1)
+    let extent=if f.limit.y==0 {w} else {h}
+    f.page=std.num.max<i64>(1,extent-1)
     if v.pan is .Some(pos) {
         if f.limit.x>0 {f.off_x= -area.x-tui_slot_limit(pos.x,0,f.limit.x)}
         if f.limit.y>0 {f.off_y=top-area.y-tui_slot_limit(pos.y,0,f.limit.y)}
@@ -96,9 +97,10 @@ pub fn tui_snapshot(d:braki.Diagram,w:u64,h:u64)->str {
     let height=if h==0 {1000000} else {std.num.min<u64>(1000000,h).to_i64()}
     let (p,_)=tui_arrange(s,v,width,height)
     let bounds=tui_rect(braki.svg_bounds(p))
-    let text=tui_clip("[braki]  ${d.title}",width.to_u64())
+    let text=std.text.join(tui_wrap("[braki]  ${d.title}",width.to_u64()),"\n")
     text.push("\n")
     let fits=bounds.w<=width && bounds.h*bounds.w<=1000000 && bounds.w>0 && bounds.h>0
+    let clipped=Set.new<str>()
     if fits {
         let f=tui_positions(s,p,v,bounds.w,bounds.h,0,false)
         let palette=tui_palette("crt") ?? return ""
@@ -107,20 +109,27 @@ pub fn tui_snapshot(d:braki.Diagram,w:u64,h:u64)->str {
         tui_canvas(mut grid,s,p,f,colors,"none")
         text.push(tui_lines(grid,false,false))
         text.push("\n")
-    } else {
-        for n in s.graph.nodes {
-            text.push(std.text.join(tui_wrap("• ${n.label}",width.to_u64()),"\n"))
-            text.push("\n")
-        }
+        clipped=grid.clipped_titles.clone()
     }
-    let ambiguous= !fits
+    // Plain output has no inspector. Preserve full endpoint names and
+    // messages in the connection list, and list clipped isolated cards too.
+    let connections= !fits
     let seen=Set.new<str>()
     let targets=Set.new<str>()
     for i in 0..s.graph.edges.len() {
         let e=s.graph.edges[i]
-        if e.label!="" || p.routes[i].len()!=2 || !seen.insert(e.from.clone()) || !targets.insert(e.to.clone()) {ambiguous=true}
+        let repeated=seen.contains(e.from) || targets.contains(e.to)
+        seen.insert(e.from.clone())
+        targets.insert(e.to.clone())
+        if clipped.contains(e.from) || clipped.contains(e.to) || tui_width(e.label).to_i64()>tui_x(p.captions[i].w) {connections=true}
+        if d.layout!="sequence" && (e.label!="" || p.routes[i].len()!=2 || repeated) {connections=true}
     }
-    if ambiguous && !s.graph.edges.is_empty() && (!fits || d.layout!="sequence") {
+    for n in s.graph.nodes {
+        if fits && (!clipped.contains(n.id) || seen.contains(n.id) || targets.contains(n.id)) {continue}
+        text.push(std.text.join(tui_wrap("• ${n.label}",width.to_u64()),"\n"))
+        text.push("\n")
+    }
+    if connections && !s.graph.edges.is_empty() {
         text.push(tui_clip("Connections",width.to_u64()))
         text.push("\n")
         let section=""

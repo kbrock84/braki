@@ -1,4 +1,20 @@
 namespace braki_cli
+
+test "compact sequence captions occupy a separate row and survive clipping" {
+    let src="diagram[Flow](sequence,compact)\na=[A]\nb=[B]\n{a} -1> {b}\n{b} -2> {a}\n{a} -3> {b}\n{b} -4> {a}\n{a} -5> {b}\n{b} -6> {a}\n{b} -remember- note[Important]\n{a} -the user sends a request to delete their account> {b}"
+    let d=braki.compile(src,"messages.braki",Map.new(),false)
+    let text=tui_snapshot(d,0,0)
+    let drawing=text.splitn("Connections",2)[0].clone()
+    assert drawing.contains("remember")
+    let lines=drawing.lines()
+    for i in 0..lines.len() {
+        if lines[i].contains("5") {
+            assert !lines[i].contains("◀") && lines[i+1].contains("▶")
+        }
+    }
+    assert drawing.contains("5") && text.contains("the user sends a request to delete their account")
+}
+
 test "terminal sequence frames retain alternate outcomes" {
     let source="diagram[Logging in](sequence)\nu=user[User]\na=[App]\nx=api[Auth]\nd=db[Accounts]\n{u} -email and password> {a} -sign in> {x}\n{x} -find account> {d}\n{d} ~account~> {x}\n{x} -check password> {x}\n{x} - note[Slow on purpose: bcrypt]\ngroup[password is wrong](red) {\n{x} ~401~> {a}\n{a} -try again> {u}\n}\ngroup[password is right](green) {\n{x} ~session token~> {a}\n{a} -home page> {u}\n}"
     let d=braki.compile(source,"auth.braki",Map.new(),false)

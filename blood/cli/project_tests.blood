@@ -1,0 +1,34 @@
+namespace braki_cli
+
+test "discovery walks empty parents but only grants access to diagram folders" {
+    provide {std.sys.Host} {
+        let tmp=std.r#test.TempDir.with_prefix("braki-discovery")?
+        defer {std.r#test.TempDir.close_quiet(move tmp)}
+        let root=tmp.path()
+        std.sys.Fs.make_dir_all("$root/other/nested")?
+        std.sys.write_text("$root/other/nested/example.braki","[Diagram]")?
+        std.sys.write_text("$root/other/.hidden.braki","[Hidden]")?
+        let p=Project {root:root.clone(),discover:true,recursive:true}
+        scan_project(mut p)
+        assert project_file(p,"other/x.braki",true)==""
+        assert project_file(p,"other/nested/new.braki",true)!=""
+        assert project_file(p,"top.braki",true)!=""
+        assert project_file(p,".braki/new.braki",true)!=""
+        std.sys.Fs.remove("$root/other/nested/example.braki")?
+        scan_project(mut p)
+        assert project_file(p,"other/nested/new.braki",true)==""
+    }
+}
+
+test "first saves publish complete diagrams without replacing an existing file" {
+    provide {std.sys.Host} {
+        let tmp=std.r#test.TempDir.with_prefix("braki-save")?
+        defer {std.r#test.TempDir.close_quiet(move tmp)}
+        let root=tmp.path()
+        let file="$root/diagram.braki"
+        assert project_save(file,"[Original]","")
+        assert !project_save(file,"[Conflict]","")
+        assert project_read(file)?=="[Original]"
+        assert std.sys.Fs.list(root)?.len()==1
+    }
+}

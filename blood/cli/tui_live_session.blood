@@ -21,6 +21,7 @@ pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Ch
     let last_w=0u64
     let last_h=0u64
     let started=0u64
+    let ended=0u64
     let last=0u64
     while true {
         let fresh=false
@@ -32,6 +33,7 @@ pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Ch
                 started=std.perf.now_ns()
             }
             tui_receive(mut r,raw)
+            if r.c.done {ended=std.perf.now_ns()}
             dirty=true
         }
         if fresh && tui_queued_stop(mut decoder) {return 130}
@@ -39,7 +41,8 @@ pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Ch
         let w=std.num.min<u64>(size.cols.to_u64(),400)
         let h=std.num.min<u64>(size.rows.to_u64(),150)
         let small=w<20 || h<5
-        let seconds=if started==0 {0u64} else if r.c.done {last} else {(std.perf.now_ns()-started)/1000000000}
+        let now=if r.c.done {ended} else {std.perf.now_ns()}
+        let seconds=if started==0 {0u64} else {(now-started)/1000000000}
         let pending=r.c.question!=""
         if dirty || w!=last_w || h!=last_h || (!pending && !r.c.done && seconds!=last) {
             let frame=tui_run_frame(mut r,d.title,w,h,seconds)

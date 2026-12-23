@@ -637,12 +637,14 @@ function connectionDialog() {
     modal('Braki CLI',`<p>${online?'Connected to':'Lost connection to'} <strong>${esc(folder)}</strong>. Only .braki files in this folder${navigation.discover?' and discovered subfolders':''} are shared.</p>
     ${!file.disk?button('toDisk','copy','Save copy to CLI','wide border'):''}
     ${button('disconnect','plug','Disconnect this tab','wide border')}
-    <small>Stop braki edit --browser in the terminal to revoke the link for every tab.</small>`)
+    <small>Press Ctrl+C in the terminal to revoke the link for every tab.</small>`)
     return
   }
   modal('Connect CLI',`<p>Work on local diagrams with your agent and run workflows on this machine.</p>
     ${previewOrigin ? `<p>For this preview, set <code>BRAKI_EDITOR_ORIGIN</code> to <code>${esc(previewOrigin)}</code> in a new terminal.</p>` : ''}
-    <p>Open a connected tab from your project folder.</p><pre>braki edit --browser</pre>
+    <p>In your project folder, use the command for your CLI.</p>
+    <p>Rust release</p><pre>braki edit</pre>
+    <p>Blood build</p><pre>braki edit --browser</pre>
     <p>Keep the terminal open. Press Ctrl+C to disconnect.</p>
     <p>To connect this tab, add <code>--no-open</code> and paste the private link below.</p>
     <form id="pair"><label>Private link from the terminal<input autofocus type="password" name="link" required autocomplete="off" placeholder="Paste the link here"></label>

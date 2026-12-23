@@ -56,7 +56,7 @@ priv fn tui_inspector(mut g:TuiGrid,s:TuiScene,mut f:TuiFrame,n:braki.Node,color
     tui_put(mut g,x+2,bottom-1,w-4,if f.jumps.is_empty() {"i  Open details"} else {"1–${f.jumps.len()}  Jump to node"},7)
 }
 
-priv fn tui_details(mut g:TuiGrid,n:braki.Node,v:TuiView,s:TuiScene)->u64 {
+priv fn tui_details(mut g:TuiGrid,n:braki.Node,v:TuiView,s:TuiScene,mut f:TuiFrame) {
     let w=std.num.min<i64>(g.w,82)
     let x=(g.w-w)/2
     let h=std.num.max<i64>(3,g.h-2)
@@ -85,5 +85,6 @@ priv fn tui_details(mut g:TuiGrid,n:braki.Node,v:TuiView,s:TuiScene)->u64 {
         tui_put(mut g,x+2,2+(i-start).to_i64(),room,rows[i],if i==0 {7} else {6})
     }
     tui_put(mut g,x+2,h-1,room,"↑↓ scroll    Esc close",5)
-    std.num.max<u64>(count,rows.len())-count
+    f.detail_max=std.num.max<u64>(count,rows.len())-count
+    f.page=std.num.max<i64>(1,count.to_i64()-1)
 }

@@ -3,10 +3,12 @@ namespace braki_cli
 priv struct TuiTarget { id:str, label:str, parent:str, kind:str }
 priv fn tui_targets(d:braki.Diagram)->Vec<TuiTarget> {
     let items:Vec<TuiTarget> = []
-    for n in d.nodes {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:n.group.clone(),kind:n.kind.clone()})}
-    for n in d.inputs {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:n.group.clone(),kind:n.kind.clone()})}
+    let (parents,visible)=tui_hierarchy(d)
+    let seq=d.layout=="sequence"
+    for n in d.nodes {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:tui_parent(n.group,parents,visible,seq),kind:n.kind.clone()})}
+    for n in d.inputs {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:tui_parent(n.group,parents,visible,seq),kind:n.kind.clone()})}
     for n in d.groups {
-        if n.visible {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:n.group.clone(),kind:"group"})}
+        if !seq && n.visible {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:tui_parent(n.group,parents,visible,seq),kind:"group"})}
     }
     items
 }
@@ -29,7 +31,7 @@ priv fn tui_expand(d:braki.Diagram,mut v:TuiView,all:bool) {
     v.pan=.None
     let id=if v.expanded.contains(t.parent) {t.parent} else {t.id}
     if all && v.expanded.is_empty() {
-        for g in d.groups {if g.visible && g.group==v.scope {v.expanded.insert(g.id.clone())}}
+        for g in tui_targets(d) {if g.kind=="group" && g.parent==v.scope {v.expanded.insert(g.id.clone())}}
     } else if all || v.expanded.contains(id) {
         v.selected=id.clone()
         if all {v.expanded=Set.new()} else {let _=v.expanded.remove(id)}
