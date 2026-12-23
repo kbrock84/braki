@@ -3,7 +3,7 @@ namespace braki_cli
 // Project the visible scene, preserving stable IDs and original edge indexes
 // so runtime updates and edits address the source graph, even across frames.
 priv struct TuiScene {
-    graph:braki.Diagram, originals:Vec<u64> = [], all:Vec<braki.Node> = []
+    graph:braki.Diagram, all:Vec<braki.Node> = []
     ids:Map<str,u64> = Map.new(), titles:Map<str,str> = Map.new()
 }
 priv fn tui_title(n:braki.Node)->str {
@@ -79,7 +79,6 @@ priv fn tui_projection(d:braki.Diagram,v:TuiView)->TuiScene {
         edge.label=tui_clean(label)
         edge.outcome=""
         scene.graph.edges.push(move edge)
-        scene.originals.push(i)
     }
     scene
 }

@@ -71,3 +71,39 @@ test "live approval needs a deliberate answer for every new prompt" {
     assert tui_answer(mut r,enter,900000000).is_none()
     assert (tui_answer(mut r,TuiKey {key:"n"},1000000000) ?? "")=="no"
 }
+
+test "scroll a graph without changing selection, then recenter" {
+    let d=braki.compile("[One] > [Two] > [Three] > [Four] > [Five] > [Six]","flow.braki",Map.new(),false)
+    let finding=false
+    for direction in ["down","right"] {
+        let v=TuiView {direction:direction.clone()}
+        let f=tui_frame(d,v,38,10)
+        v.selected=f.selected.clone()
+        let wheel=tui_escape("<65;10;4M")
+        for _ in 0..40 {tui_navigate(d,mut v,f,wheel,mut finding)}
+        let end=tui_frame(d,v,38,10)
+        assert f.selected==end.selected
+        if direction=="down" {assert end.pan.y==end.limit.y && end.off_y<f.off_y}
+        else {assert end.pan.x==end.limit.x && end.off_x<f.off_x}
+        tui_navigate(d,mut v,end,TuiKey {key:"page-up"},mut finding)
+        let back=tui_frame(d,v,38,10)
+        assert back.off_y>end.off_y || back.off_x>end.off_x
+        tui_navigate(d,mut v,back,TuiKey {key:"home"},mut finding)
+        let home=tui_frame(d,v,38,10)
+        assert home.off_x==f.off_x && home.off_y==f.off_y
+    }
+}
+
+test "run split tracks parallel completions, shows output on demand and strips escapes" {
+    let d=braki.compile("[Build] > [Test]","flow.braki",Map.new(),false)
+    let r=TuiRun {}
+    tui_receive(d,mut r,"{\"event\":\"started\",\"index\":0}")
+    tui_receive(d,mut r,"{\"event\":\"started\",\"index\":1}")
+    tui_receive(d,mut r,"{\"event\":\"finished\",\"index\":1,\"seconds\":1,\"code\":1,\"errors\":\"bad\\u001b[2J\"}")
+    tui_receive(d,mut r,"{\"event\":\"left\",\"index\":1}")
+    let text=tui_run_frame(mut r,"Demo",38,6,1)
+    assert text.contains("[run] Build") && text.contains("[fail] Test") && !text.contains("bad")
+    r.output=true
+    let expanded=tui_run_frame(mut r,"Demo",38,6,1)
+    assert expanded.contains("bad") && !expanded.contains("\x1b[2J")
+}

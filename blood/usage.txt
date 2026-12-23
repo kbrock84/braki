@@ -31,7 +31,7 @@ Use - as the file to read from stdin, and -o - to write to stdout.
 
 When running:
       --live            show it on a page in your browser, and answer there
-      --tui             watch and control the workflow in a native terminal graph
+      --tui             follow steps, inspect output and answer prompts in a terminal
       --no-open         print the address instead of opening it (also for edit --browser, review and architecture)
       --plan            only show what would run
       --set name=value  answer an input or a question, instead of being asked

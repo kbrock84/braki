@@ -207,6 +207,7 @@ priv fn tui_submit(mut doc:TuiDoc,p:TuiPrompt) needs {std.sys.Host} {
             let ids:Vec<str> = []
             for t in tui_targets(doc.d) {if t.parent==doc.v.scope && t.kind!="note" {ids.push(t.id.clone())}}
             next=tui_repin(braki.tui_direction(src,text.lower()),ids,.None)
+            doc.v.pan=.None
             doc.v.direction=""
         },
         "rename"=>{if text.trim()=="" {return};next=braki.tui_rename(src,it,text)},
