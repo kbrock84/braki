@@ -15,6 +15,8 @@
 }
 * {box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
 body {margin:0;height:100dvh;overflow:hidden}
+.startupError {max-width:420px;margin:0 auto;padding:clamp(16px,20vh,160px) 24px 24px;max-height:100dvh;overflow:auto}
+.startupError p {margin:12px 0 20px;color:var(--sub);line-height:1.5}
 [hidden] {display:none!important}
 button,input,select,textarea {font:inherit;color:inherit}
 button {cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 11px;height:36px;border:1px solid transparent;border-radius:7px;background:transparent;font-size:14px;font-weight:500;user-select:none}

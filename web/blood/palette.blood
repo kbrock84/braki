@@ -7,8 +7,8 @@ struct OptionRow {
 @derive(std.Json)
 struct PaletteState { diagrams:bool, modifier:str, items:Vec<OptionRow> }
 
-fn palette_render(payload:str)->str {
-    let s=std.json.decode<PaletteState>(payload) ?? return ""
+fn palette_render(payload:str)->str fails { InvalidView } {
+    let s=std.json.decode<PaletteState>(payload) ?? fail InvalidView {}
     let modkey=esc(s.modifier)
     let mode=if s.diagrams {"diagrams"} else {"actions"}
     let prompt=if s.diagrams {"Search by title, file or path…"} else {"Search editor actions…"}

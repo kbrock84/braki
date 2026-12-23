@@ -16,10 +16,10 @@ struct WorkflowPlan {
     errors:Vec<Diagnostic>, steps:Vec<PlanRow>
 }
 
-fn menu_render(payload:str)->str {
-    let mode=std.json.decode<MenuMode>(payload) ?? return ""
+fn menu_render(payload:str)->str fails { InvalidView } {
+    let mode=std.json.decode<MenuMode>(payload) ?? fail InvalidView {}
     if mode.view=="file" {
-        let state=std.json.decode<FileMenu>(payload) ?? return ""
+        let state=std.json.decode<FileMenu>(payload) ?? fail InvalidView {}
         let html=action_btn("diagrams","search","Search diagrams","")
         html.push(action_btn("commands","terminal","All actions",""))
         html.push(action_btn("rename","edit","Rename diagram",""))
@@ -39,7 +39,8 @@ fn menu_render(payload:str)->str {
         html.push(action_btn("copy","copy","Copy source",""))
         return html
     }
-    let state=std.json.decode<WorkflowPlan>(payload) ?? return ""
+    if mode.view!="plan" { fail InvalidView {} }
+    let state=std.json.decode<WorkflowPlan>(payload) ?? fail InvalidView {}
     if !state.runnable {
         let html=if state.hasSteps {"<p>Resolve these issues before running.</p>"} else {"<p>Add an AI agent, Decision or Script block to make this drawing runnable.</p>"}
         for i in 0..state.errors.len() {

@@ -9,15 +9,16 @@ struct HeaderBar {
     disk: bool, inMemory: bool, running: bool, code: bool
 }
 
-fn header_render(payload: str) -> str {
-    let part = std.json.decode<HeaderPart>(payload) ?? return ""
+fn header_render(payload: str) -> str fails { InvalidView } {
+    let part = std.json.decode<HeaderPart>(payload) ?? fail InvalidView {}
     if part.section == "appearance" {
-        return appearance_panel(std.json.decode<AppearancePanel>(payload) ?? return "")
+        return appearance_panel(std.json.decode<AppearancePanel>(payload) ?? fail InvalidView {})
     }
     if part.section == "effects" {
-        return effects_panel(std.json.decode<EffectsPanel>(payload) ?? return "")
+        return effects_panel(std.json.decode<EffectsPanel>(payload) ?? fail InvalidView {})
     }
-    header_bar(std.json.decode<HeaderBar>(payload) ?? return "")
+    if part.section != "bar" { fail InvalidView {} }
+    header_bar(std.json.decode<HeaderBar>(payload) ?? fail InvalidView {})
 }
 
 fn header_save_label(h: HeaderBar) -> str {

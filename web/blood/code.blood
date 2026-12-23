@@ -5,8 +5,8 @@ struct Diagnostic { file:str, line:u64, message:str, hint:str, error:bool }
 @derive(std.Json)
 struct Editor { filename:str, canNameBlocks:bool, issues:Vec<Diagnostic> }
 
-fn code_render(payload:str)->str {
-    let state=std.json.decode<Editor>(payload) ?? return ""
+fn code_render(payload:str)->str fails { InvalidView } {
+    let state=std.json.decode<Editor>(payload) ?? fail InvalidView {}
     let name=esc(state.filename)
     let html="<div class='sectionHead'><h2 id='filename' title='$name'>$name</h2>"
     if state.canNameBlocks {

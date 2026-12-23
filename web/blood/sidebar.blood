@@ -120,8 +120,8 @@ fn workspace_results(p:WorkspaceView) -> str {
     h
 }
 
-fn workspace_render(payload:str) -> str {
-    let p = std.json.decode<WorkspaceView>(payload) ?? WorkspaceView {view:""}
+fn workspace_render(payload:str) -> str fails { InvalidView } {
+    let p = std.json.decode<WorkspaceView>(payload) ?? fail InvalidView {}
     if p.view == "shell" { return workspace_shell() }
     if p.view == "picker" { return workspace_picker(p.all) }
     if p.view == "results" { return workspace_results(p) }
@@ -133,6 +133,7 @@ fn workspace_render(payload:str) -> str {
         } else { h.push("<span>Connect CLI</span>${icon("right",15)}") }
         return h
     }
+    if p.view != "tree" { fail InvalidView {} }
     let h = ""
     if p.connected {
         if p.discover { workspace_project(mut h,p) }

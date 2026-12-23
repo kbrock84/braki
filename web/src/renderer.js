@@ -10,7 +10,7 @@ function buffer(wasm) {
   return bytes => {
     if (bytes > capacity) {
       const size = Math.max(4096, 2 ** Math.ceil(Math.log2(bytes)))
-      const next = wasm.blood_alloc(size, 16)
+      const next = wasm.blood_alloc(size, 16) >>> 0
       if (!next) throw Error('Unable to allocate UI buffer')
       if (ptr) wasm.blood_free(ptr, capacity)
       ptr = next
@@ -20,8 +20,22 @@ function buffer(wasm) {
   }
 }
 
+export async function loadRenderer(response) {
+  if (!response.ok) throw Error('Editor UI request failed (HTTP ' + response.status + ')')
+  // Static servers sometimes send the correct bytes as application/octet-stream.
+  const type = response.headers.get('content-type')?.trim().toLowerCase()
+  const { instance } = type === 'application/wasm' && WebAssembly.instantiateStreaming
+    ? await WebAssembly.instantiateStreaming(response)
+    : await WebAssembly.instantiate(await response.arrayBuffer())
+  return createRenderer(instance)
+}
+
 export function createRenderer(instance) {
   const wasm = instance.exports
+  if (!(wasm.memory instanceof WebAssembly.Memory) ||
+      !['blood_alloc', 'blood_free', 'braki_ui'].every(key => typeof wasm[key] === 'function')) {
+    throw Error('Incompatible editor UI module')
+  }
   wasm.__wasm_call_ctors?.()
   const encoder = new TextEncoder()
   const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -33,7 +47,12 @@ export function createRenderer(instance) {
     const src = input(Math.max(1, data.length))
     new Uint8Array(wasm.memory.buffer, src.ptr, data.length).set(data)
     let dest = output(8192)
-    const paint = () => wasm.braki_ui(parts[name], src.ptr, data.length, dest.ptr, dest.capacity)
+    const paint = () => {
+      const length = wasm.braki_ui(parts[name], src.ptr, data.length, dest.ptr, dest.capacity) >>> 0
+      // bridge.blood reserves this value for a failed decode, never a buffer size.
+      if (length === 0xffffffff) throw Error('Invalid ' + name + ' view data')
+      return length
+    }
     let len = paint()
     if (len > dest.capacity) {
       dest = output(len)

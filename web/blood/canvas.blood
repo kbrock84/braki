@@ -22,14 +22,15 @@ fn toggle_group(t:Tile, opened:bool)->str {
     html
 }
 
-fn canvas_render(payload:str)->str {
-    let s=std.json.decode<Surface>(payload) ?? return ""
+fn canvas_render(payload:str)->str fails { InvalidView } {
+    let s=std.json.decode<Surface>(payload) ?? fail InvalidView {}
     if s.view=="empty" {
         if s.valid {
             return "<img src='mark.svg' width='52' alt=''><h2>What happens first?</h2><button type='button' class='border' data-action='browse'>${icon("plus",18)}Add a block</button>"
         }
         return "<h2>Check the diagram source</h2><button type='button' class='border' data-action='code'>${icon("code",18)}Open code</button>"
     }
+    if s.view!="frames" && s.view!="cards" { fail InvalidView {} }
     let html=""
     for i in 0..s.tiles.len() {
         let t=s.tiles[i]

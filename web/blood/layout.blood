@@ -3,8 +3,8 @@ namespace braki_web
 @derive(std.Json)
 struct LayoutState { method:str, direction:str }
 
-fn layout_render(payload:str)->str {
-    let s=std.json.decode<LayoutState>(payload) ?? LayoutState {method:"auto",direction:"source"}
+fn layout_render(payload:str)->str fails { InvalidView } {
+    let s=std.json.decode<LayoutState>(payload) ?? fail InvalidView {}
     let methods:Vec<str> = ["auto","layered","compact","grid"]
     let names:Vec<str> = ["Auto","Layered","Compact","Grid"]
     let hints:Vec<str> = ["Adapt to the diagram","Follow dependency levels","Wrap long chains","Keep source order"]

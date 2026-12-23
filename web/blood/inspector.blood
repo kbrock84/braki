@@ -87,10 +87,11 @@ struct WirePanel {
     source:str, target:str, simple:bool, outcome:str, label:str, start:str, end:str, route:str, pattern:str, tip:str,
     color:str, auto:bool, sides:Vec<Choice>, routes:Vec<Choice>, strokes:Vec<Choice>, arrows:Vec<Choice>
 }
-fn inspector_render(payload:str)->str {
-    let mode=std.json.decode<MenuMode>(payload) ?? return ""
-    if mode.view=="node" {return node_panel(std.json.decode<NodePanel>(payload) ?? return "")}
-    let w=std.json.decode<WirePanel>(payload) ?? return ""
+fn inspector_render(payload:str)->str fails { InvalidView } {
+    let mode=std.json.decode<MenuMode>(payload) ?? fail InvalidView {}
+    if mode.view=="node" {return node_panel(std.json.decode<NodePanel>(payload) ?? fail InvalidView {})}
+    if mode.view!="edge" { fail InvalidView {} }
+    let w=std.json.decode<WirePanel>(payload) ?? fail InvalidView {}
     let html=panel_head("Connection",icon("connect",18))
     html.push("<p>${esc(w.source)} → ${esc(w.target)}</p>")
     if w.simple {

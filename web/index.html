@@ -18,6 +18,15 @@
 </head>
 <body>
   <!-- blood-shell -->
+  <template id="startup-error">
+    <section class="startupError" aria-labelledby="startup-title">
+      <div role="alert">
+        <h1 id="startup-title">Braki could not load the editor</h1>
+        <p>Check your connection and reload the page. Your saved diagrams are unchanged.</p>
+      </div>
+      <button class="primary" id="retry-startup">Reload editor</button>
+    </section>
+  </template>
   <noscript>Enable JavaScript to edit Braki diagrams locally.</noscript>
 </body>
 </html>
