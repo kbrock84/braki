@@ -93,6 +93,7 @@ priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host
     if !tui_begin() {return tui_fail("cannot start terminal")}
     let display=TuiDisplay {graphics:tui_graphics()}
     defer {tui_erase(mut display)}
+    let studio=Studio {font:render.blood.OutlineFont {height:0.0}}
     let preview=TuiPreview {}
     let decoder=TuiDecoder {}
     let frame=TuiFrame {}
@@ -105,6 +106,7 @@ priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host
     let chosen=if theme=="" {tui_theme_saved()} else {theme.clone()}
     doc.v.theme=if chosen.starts_with("{") {chosen.clone()}else{tui_theme_load(chosen)}
     if tui_palette(doc.v.theme).is_none() {doc.v.theme="crt"}
+    doc.v.hide_panel=display.graphics && doc.v.theme=="glass"
     doc.v.pins=tui_pins(doc.source)
     while doc.action=="" {
         let size=tui_size(0i32) ?? return tui_fail("cannot read terminal dimensions")
@@ -112,7 +114,10 @@ priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host
         let h=std.num.min<u64>(size.rows.to_u64(),150)
         let small=w<12 || h<6
         if dirty || w!=last_w || h!=last_h {
+            studio.wires.clear()
+            studio.backdrop=.None
             if small {
+                studio.active=false
                 display.refresh_at=0
                 base=""
                 frame=TuiFrame {text:"\x1b[2JResize"}
@@ -123,21 +128,40 @@ priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host
                 if doc.prompt.stage!="" && base!="" && w==last_w && h==last_h {
                     frame.text=base.clone()
                 } else {
-                    frame=tui_render_frame(doc.d,doc.v,w,h,mut display)
+                    let canvas=display.graphics && doc.v.theme=="glass" && w>=74 && h>=20 &&
+                        doc.v.hide_panel && !doc.v.details && !doc.v.panel_help && !preview.active && doc.d.layout!="sequence"
+                    let drawn:Option<TuiFrame> = if canvas {studio_frame(mut studio,mut display,doc,w,h,size)} else {.None}
+                    studio.active=drawn.is_some()
+                    frame=drawn ?? tui_render_frame(doc.d,doc.v,w,h,mut display)
                     doc.v.selected=frame.selected.clone()
                     base=if doc.prompt.stage!="" {frame.text.clone()} else {""}
                 }
-                tui_paint(doc,preview,mut frame,w.to_i64(),h.to_i64())
+                tui_paint(doc,preview,mut frame,w.to_i64(),h.to_i64(),studio.active)
             }
-            if !tui_present(mut display,frame.text,doc.v.mouse) {return tui_fail("cannot draw terminal")}
+            if !tui_present(mut display,frame.text,doc.v.mouse,studio.active && doc.prompt.stage=="" && !doc.finding) {return tui_fail("cannot draw terminal")}
             dirty=false
             last_w=w;last_h=h
         }
         tui_refresh(mut display)
-        for k in tui_read_keys(mut decoder,180) {
+        let animate=w==last_w && h==last_h && studio.active && !studio.wires.is_empty() && doc.prompt.stage=="" && !doc.finding
+        let keys=tui_read_keys(mut decoder,if animate {48i32} else {180i32})
+        // Animation ticks reuse the fully composed scene. No re-layout or
+        // font rasterization until the next real input or window resize.
+        if animate && keys.is_empty() {
+            let c=studio.backdrop.clone() ?? continue
+            studio_sparks(studio,mut c)
+            tui_encode(mut display,c,w,h)
+            if !tui_present(mut display,frame.text,doc.v.mouse,true) {return tui_fail("cannot draw terminal")}
+        }
+        for k in keys {
             if k.key=="eof" {return tui_fail("terminal closed")}
             if small && k.key!="interrupt" && k.key!="q" && k.key!="esc" {continue}
-            tui_handle(mut doc,frame,mut preview,k,w.to_i64(),h.to_i64())
+            let canvas=studio.active && doc.prompt.stage=="" && !doc.finding && !preview.active
+            if k.key=="hover" && !canvas {continue}
+            let event=if canvas {studio_event(mut studio,mut doc,frame,k)} else {k.clone()}
+            let previous=doc.v.theme.clone()
+            if event.key!="" {tui_handle(mut doc,frame,mut preview,event,w.to_i64(),h.to_i64())}
+            if display.graphics && previous!=doc.v.theme {doc.v.hide_panel=doc.v.theme=="glass"}
             if doc.action!="" {break}
             dirty=true
         }

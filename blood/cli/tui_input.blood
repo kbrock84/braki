@@ -14,7 +14,7 @@ priv fn tui_mouse_key(seq:str,release:bool)->TuiKey {
     let y=std.num.parse_u64(fields[2]) ?? 0
     if x==0 || y==0 || x>10000 || y>10000 {return TuiKey {}}
     let key=if release {"release"} else {
-        match b {0=>"click",2=>"back",32=>"drag",64=>"wheel-up",65=>"wheel-down",
+        match b {0=>"click",2=>"back",32=>"drag",35=>"hover",64=>"wheel-up",65=>"wheel-down",
             66|68=>"wheel-left",67|69=>"wheel-right",_=>""}
     }
     TuiKey {key,x:x.to_i64()-1,y:y.to_i64()-1}
@@ -105,10 +105,10 @@ priv fn tui_begin()->bool needs {std.sys.Stdio,TuiWin} {
     true
 }
 priv fn tui_end() needs {std.sys.Stdio} {
-    std.sys.Stdio.write_out("\x1b[?2026l\x1b[0m\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l") ?? ()
+    std.sys.Stdio.write_out("\x1b[?2026l\x1b[0m\x1b[?2004l\x1b[?1003l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l") ?? ()
 }
-priv fn tui_present(mut display:TuiDisplay,frame:str,mouse:bool) ->bool needs {std.sys.Stdio} {
-    let enable=if mouse {"\x1b[?1002h\x1b[?1006h"} else {"\x1b[?1006l\x1b[?1002l"}
+priv fn tui_present(mut display:TuiDisplay,frame:str,mouse:bool,hover:bool=false) ->bool needs {std.sys.Stdio} {
+    let enable=if mouse && hover {"\x1b[?1003h\x1b[?1006h"} else if mouse {"\x1b[?1003l\x1b[?1002h\x1b[?1006h"} else {"\x1b[?1003l\x1b[?1006l\x1b[?1002l"}
     let layer=display.packet.clone()
     display.packet.clear()
     std.sys.Stdio.write_out("\x1b[?2026h$enable\x1b[H\x1b[0m$frame\x1b[0m$layer\x1b[?2026l") ?? return false

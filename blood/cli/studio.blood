@@ -1,0 +1,106 @@
+namespace braki_cli
+
+priv fn studio_supported(s:Studio,text:str)->bool {
+    for code in text.chars() {if code>126 && !s.font.extra.contains(code) {return false}}
+    true
+}
+
+priv fn studio_background(s:Studio,mut c:render.blood.Canvas) {
+    c.background(0)
+    let step=s.view.zoom*20.0
+    while step<15.0 {step*=2.0}
+    let offset=s.view.offset
+    let y=offset.y-(offset.y/step).floor()*step
+    while y<s.height {
+        let x=offset.x-(offset.x/step).floor()*step
+        while x<s.width {
+            c.disc(pt(x,y),0.85,0x38334e,0.48)
+            x+=step
+        }
+        y+=step
+    }
+    if !s.still {c.light(s.mouse,286.0,0x811dff,0.121)}
+}
+
+// Keep the plan in diagram units. Only the camera changes when zooming or panning.
+priv fn studio_frame(mut s:Studio,mut display:TuiDisplay,doc:TuiDoc,w:u64,h:u64,size:std.sys.Winsize)->Option<TuiFrame> {
+    if s.font.glyphs.is_empty() {s.font=render.blood.default_font()}
+    let scene=tui_projection(doc.d,doc.v)
+    let d=scene.graph
+    for n in d.nodes {if !studio_supported(s,n.label) {return .None}}
+    for g in d.groups {if !studio_supported(s,g.label) {return .None}}
+    for e in d.edges {if !studio_supported(s,e.label) {return .None}}
+    d.title=d.title.replace("›",">")
+    if !studio_supported(s,d.title) {return .None}
+    let dir=if doc.v.direction=="" || doc.v.direction=="auto" {d.placing.direction.clone()} else {doc.v.direction.clone()}
+    let p=tui_plan(scene,doc.v,120,60,dir!="right" && dir!="left",true)
+    let f=tui_positions(scene,p,doc.v,120,60,0,true)
+    let b=braki.svg_bounds(p)
+    let width=w.to_f64()*10.0
+    let px=size.x_pixels.to_u64()
+    let py=size.y_pixels.to_u64()
+    let native=px>=w*4 && py>=h*8 && px*py<=3600000 && size.cols.to_u64()==w && size.rows.to_u64()==h
+    let height=if native {width*py.to_f64()/px.to_f64()} else {h.to_f64()*20.0}
+    if height<390.0 {return .None}
+    s.cell=pt(width/w.to_f64(),height/h.to_f64())
+    if s.width!=width || s.height!=height || s.scope!=doc.v.scope || s.fit {
+        s.width=width;s.height=height
+        s.side=if width>=980.0 && height>=590.0 {220.0} else {0.0}
+        s.scope=doc.v.scope.clone()
+        s.view.zoom=((width-s.side-70.0)/b.w.max(1.0)).min((height-205.0)/b.h.max(1.0)).min(1.08).max(0.04)
+        s.view.offset=studio_center(s).minus(pt(b.x+b.w*0.5,b.y+b.h*0.5).times(s.view.zoom))
+        s.fit=false
+    }
+    if s.selection!=f.selected && doc.drag=="" {
+        s.selection=f.selected.clone()
+        let i=p.ids.get(f.selected) ?? p.boxes.len()
+        if i<p.boxes.len() {
+            let r=studio_box(s.view,p.boxes[i])
+            if r.x<s.side || r.x+r.w>width || r.y<56.0 || r.y+r.h>height-62.0 {
+                s.view.offset=s.view.offset.plus(studio_center(s).minus(pt(r.x+r.w/2.0,r.y+r.h/2.0)))
+            }
+        }
+    }
+    s.buttons.clear()
+    s.hot=""
+    let scale=if w*h>18000 {5u64} else {10u64}
+    let c=render.blood.Canvas.create(if native {px} else {w*scale},if native {py} else {h*scale*2},width)
+    studio_background(s,mut c)
+    let g=tui_grid(1,1,tui_palette(doc.v.theme) ?? return .None)
+    let tones=tui_tones(mut g,scene)
+    let colors:Vec<u32> = []
+    for j in 0..d.groups.len() {
+        let r=studio_box(s.view,p.boxes[d.nodes.len()+j])
+        if r.w<=0.0 {continue}
+        studio_plate(mut c,r,0x0b0912)
+        s.buttons.push(StudioButton {box:area(r.x,r.y,r.w,30.0*s.view.zoom),key:"expand/${d.groups[j].id}"})
+        c.text_box(s.font,area(r.x+8.0,r.y,r.w-16.0,30.0*s.view.zoom),"-  ${d.groups[j].label}",
+            render.blood.TextStyle {height:15.0*s.view.zoom,color:VIOLET})
+    }
+    for i in 0..d.nodes.len() {
+        let n=d.nodes[i]
+        let r=studio_box(s.view,p.boxes[i])
+        if s.mouse.x>s.side && s.mouse.y>56.0 && area(r.x,r.y,r.w+12.0,r.h).contains(s.mouse) {s.hot=n.id.clone()}
+        colors.push(if tones[i]>=16 {tui_rgb(g.colors[tones[i]])} else {studio_accent(studio_kind(n.kind))})
+    }
+    for i in 0..d.edges.len() {
+        let e=d.edges[i]
+        let src=p.ids.get(e.from) ?? colors.len()
+        studio_wire(mut s,mut c,p,i,e,if src<colors.len() {colors[src]} else {VIOLET})
+    }
+    for i in 0..d.nodes.len() {
+        let n=d.nodes[i]
+        let count=0u64
+        if n.kind=="group" {for child in scene.all {if child.group==n.id {count+=1}}}
+        studio_card(mut s,mut c,studio_box(s.view,p.boxes[i]),n,colors[i],n.id==f.selected,count,doc.editing)
+    }
+    studio_map(mut s,mut c,p,b,colors)
+    studio_chrome(mut s,mut c,doc,d)
+    if !s.wires.is_empty() {
+        s.backdrop=.Some(c.clone())
+        studio_sparks(s,mut c)
+    }
+    tui_encode(mut display,c,w,h)
+    f.text="\x1b[J"
+    .Some(move f)
+}

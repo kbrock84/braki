@@ -1,0 +1,59 @@
+namespace braki_cli
+
+// Adapted from render.blood/examples/braki/src/drawing.blood (Apache-2.0).
+// Braki supplies the resolved user color and the real block kind.
+priv fn studio_icon(mut c: render.blood.Canvas, p: render.blood.V2, z: f64, k: u64, col: u32) {
+    let a = 7.0 * z
+    let w = 1.55 * z
+    let x = p.x
+    let y = p.y
+    let l = render.blood.xy(x - a, y)
+    let r = render.blood.xy(x + a, y)
+    let t = render.blood.xy(x, y - a)
+    let b = render.blood.xy(x, y + a)
+    let tl = render.blood.xy(x - a, y - a)
+    let tr = render.blood.xy(x + a, y - a)
+    let bl = render.blood.xy(x - a, y + a)
+    let br = render.blood.xy(x + a, y + a)
+    if k == 0 || k == 1 || k == 6 {
+        c.stroke(tl, tr, w, col, 1.0)
+        c.stroke(tr, br, w, col, 1.0)
+        c.stroke(bl, tl, w, col, 1.0)
+        c.stroke(bl, br, w, col, 1.0)
+        if k == 1 {
+            c.stroke(render.blood.xy(x - 4.0*z, y - 3.0*z), p, w, col, 1.0)
+            c.stroke(render.blood.xy(x - 4.0*z, y + 3.0*z), p, w, col, 1.0)
+            c.stroke(render.blood.xy(x + z, y + 3.0*z), render.blood.xy(x + 4.0*z, y + 3.0*z), w, col, 1.0)
+        } else {
+            c.stroke(render.blood.xy(x - 4.0*z, y - 2.0*z), render.blood.xy(x + 4.0*z, y - 2.0*z), w, col, 1.0)
+            c.stroke(render.blood.xy(x - 4.0*z, y + 2.0*z), render.blood.xy(x + z, y + 2.0*z), w, col, 1.0)
+            if k == 6 { c.stroke(bl, render.blood.xy(x - 3.0*z, y + 10.0*z), w, col, 1.0) }
+        }
+    } else if k == 2 {
+        c.panel(render.blood.rect(l.x, y - 5.0*z, 2.0*a, 11.0*z), 3.0*z, col)
+        c.panel(render.blood.rect(l.x + w, y - 3.5*z, 11.0*z, 8.0*z), 2.0*z, 0x211934)
+        c.disc(render.blood.xy(x - 2.5*z, y), z, col, 1.0)
+        c.disc(render.blood.xy(x + 2.5*z, y), z, col, 1.0)
+        c.stroke(t, render.blood.xy(x, y - 5.0*z), w, col, 1.0)
+        c.disc(render.blood.xy(x, y - 8.0*z), w, col, 1.0)
+    } else if k == 3 || k == 4 {
+        let dy = if k == 3 { 2.5*z } else { 0.0 }
+        c.stroke(l, t, w, col, 1.0)
+        c.stroke(t, r, w, col, 1.0)
+        c.stroke(l, render.blood.xy(x, b.y - dy), w, col, 1.0)
+        c.stroke(r, render.blood.xy(x, b.y - dy), w, col, 1.0)
+        if k == 3 {
+            c.stroke(render.blood.xy(l.x, y + 4.0*z), render.blood.xy(x, b.y + z), w, col, 1.0)
+            c.stroke(render.blood.xy(r.x, y + 4.0*z), render.blood.xy(x, b.y + z), w, col, 1.0)
+        } else { c.disc(p, w, col, 1.0) }
+    } else if k == 5 {
+        c.stroke(bl, tr, w, col, 1.0)
+        c.stroke(t, tr, w, col, 1.0)
+        c.stroke(r, tr, w, col, 1.0)
+        c.stroke(b, br, w, col, 1.0)
+    } else {
+        c.ring(p, a, w, col, 1.0)
+        c.stroke(render.blood.xy(x - 3.0*z, y), render.blood.xy(x - z, y + 2.0*z), w, col, 1.0)
+        c.stroke(render.blood.xy(x - z, y + 2.0*z), render.blood.xy(x + 3.0*z, y - 2.0*z), w, col, 1.0)
+    }
+}

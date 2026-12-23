@@ -51,7 +51,20 @@ priv fn link_turn(l:XY,r:XY,horizontal:bool,lane:f64)->Vec<XY> {
     [l,pt(l.x,lane),pt(r.x,lane),r]
 }
 
-pub fn route_links(d:Diagram,mut p:DrawingPlan) {
+// Rectangular cards can spread diagonal branches along the edge. Prefer
+// a different elbow when a returning branch would retrace a previous one.
+priv fn shared_lane(routes:Vec<Vec<XY>>,k:u64,path:Vec<XY>)->bool {
+    if path.len()!=4 {return false}
+    let a=path[1]
+    let b=path[2]
+    for i in 0..k {
+        let q=routes[i]
+        if q.len()!=4 || a.x!=q[1].x || a.x!=q[2].x {continue}
+        if a.y.min(b.y)<q[1].y.max(q[2].y) && q[1].y.min(q[2].y)<a.y.max(b.y) {return true}
+    }
+    false
+}
+pub fn route_links(d:Diagram,mut p:DrawingPlan,spread:bool=false) {
     let bounds=svg_bounds(p)
     let pairs=Set.new<u64>()
     for k in 0..p.src.len() {
@@ -103,13 +116,28 @@ pub fn route_links(d:Diagram,mut p:DrawingPlan) {
             let sx=if mid_x(a)<mid_x(b) {1.0} else {-1.0}
             let l=link_point(d,p,i,sx,0.0)
             let r=link_point(d,p,j,-sx,0.0)
+            if spread && vgap>=14.0 {
+                let shift=if l.y<r.y {9.0} else {-9.0}
+                l.y+=shift;r.y-=shift
+            }
             path=link_turn(l,r,true,(l.x+r.x)/2.0)
             cost=link_cost(p,path,i,j)
+            if spread && vgap>=14.0 && shared_lane(p.routes,k,path) {
+                let sy=if mid_y(a)<mid_y(b) {1.0} else {-1.0}
+                let start=link_point(d,p,i,0.0,sy)
+                let elbow:Vec<XY> = [start,pt(start.x,r.y),r]
+                let score=link_cost(p,elbow,i,j)
+                if score<cost+500.0 {path=move elbow;cost=score}
+            }
         }
         if vgap>=14.0 && !duplicate {
             let sy=if mid_y(a)<mid_y(b) {1.0} else {-1.0}
             let l=link_point(d,p,i,0.0,sy)
             let r=link_point(d,p,j,0.0,-sy)
+            if spread && std.f64.abs(l.x-r.x)>=90.0 {
+                let shift=if l.x<r.x {30.0} else {-30.0}
+                l.x+=shift;r.x-=shift
+            }
             let option=link_turn(l,r,false,(l.y+r.y)/2.0)
             let score=link_cost(p,option,i,j)
             if score<cost {cost=score

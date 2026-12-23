@@ -113,7 +113,7 @@ priv fn tui_command(mut doc:TuiDoc,key:str) needs {std.sys.Host} {
     }
     doc.outcome="";doc.dest="";doc.branch=key=="b";doc.work=""
     if (key=="b" || key=="c") && (id=="" || id.starts_with("#")) {doc.v.message="Name this block in Source before connecting it";return}
-    if key=="g" {doc.kind="group";tui_field(mut doc,"label","braki.Group name");return}
+    if key=="g" {tui_block_name(mut doc,"group");return}
     if key=="a" || key=="b" {
         tui_pick(mut doc,"kind","Add a block",["Step","Decision","Note","Service","Database","Queue","Person","Cloud","End","Input","Script","Human approval","Claude","GPT","Grok","Agent"])
         return
@@ -149,6 +149,10 @@ priv fn tui_command(mut doc:TuiDoc,key:str) needs {std.sys.Host} {
     }
 }
 
+priv fn tui_block_name(mut doc:TuiDoc,kind:str) {
+    doc.kind=kind.clone()
+    tui_field(mut doc,"label",if kind=="group" {"Group name"} else {"Block name"})
+}
 priv fn tui_submit(mut doc:TuiDoc,p:TuiPrompt) needs {std.sys.Host} {
     let key=p.stage
     let text=if p.options.is_empty() {p.text} else {p.options[p.pos]}
@@ -160,8 +164,7 @@ priv fn tui_submit(mut doc:TuiDoc,p:TuiPrompt) needs {std.sys.Host} {
         "discard"=>{if text=="discard" {doc.action="quit"};return},
         "kind"=>{
             let kinds=["","if","note","api","db","queue","user","cloud","end","input","run","ask","claude","gpt","grok","prompt"]
-            doc.kind=kinds[p.pos].clone()
-            tui_field(mut doc,"label","Block name")
+            tui_block_name(mut doc,kinds[p.pos])
             return
         },
         "label"=>{

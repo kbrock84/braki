@@ -75,9 +75,10 @@ pub fn tui_theme_load(name:str)->str needs {std.sys.Host} {
 }
 pub fn tui_theme_saved()->str needs {std.sys.Host} {
     let dir=tui_theme_dir()
-    if dir=="" {return "crt"}
-    let saved=project_read("$dir/selected") ?? return "crt"
-    if tui_theme_load(saved)!="" {saved} else {"crt"}
+    let fallback=if tui_graphics() {"glass"} else {"crt"}
+    if dir=="" {return fallback}
+    let saved=project_read("$dir/selected") ?? return fallback
+    if tui_theme_load(saved)!="" {saved} else {fallback}
 }
 priv fn tui_theme_prepare(dir:str)->bool needs {std.sys.Fs} {
     let app=std.path.parent_in(std.path.host_flavor(),dir) ?? return false

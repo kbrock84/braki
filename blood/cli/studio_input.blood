@@ -1,0 +1,80 @@
+namespace braki_cli
+
+// Translate pointer coordinates back to the same diagram grid used by
+// keyboard movement and persisted @studio positions.
+priv fn studio_event(mut s:Studio,mut doc:TuiDoc,f:TuiFrame,k:TuiKey)->TuiKey needs {std.sys.Host} {
+    let key=k.key.clone()
+    let pointer=key=="click" || key=="drag" || key=="release" || key=="hover" || key.starts_with("wheel-")
+    let anchor=studio_center(s)
+    if pointer {
+        let old=s.mouse
+        anchor=pt((k.x.to_f64()+0.5)*s.cell.x,(k.y.to_f64()+0.5)*s.cell.y)
+        s.mouse=anchor
+        if key=="hover" {return TuiKey {}}
+        if key=="drag" || key=="release" {
+            if s.dragging {
+                s.view.offset=s.view.offset.plus(anchor.minus(old))
+                s.dragging=key=="drag"
+                return TuiKey {}
+            }
+            if doc.drag=="" {return TuiKey {}}
+        }
+        if key=="click" {
+            s.dragging=false
+            for j in 0..s.buttons.len() {
+                let hit=s.buttons[s.buttons.len()-1-j]
+                if hit.box.contains(anchor) {key=hit.key.clone();break}
+            }
+            if key=="click" && (anchor.x<s.side || anchor.y<56.0) {return TuiKey {}}
+        }
+        if key=="drag" || key=="click" || key=="release" {
+            let pos=s.view.world(anchor)
+            let at=TuiKey {key:key.clone(),x:(pos.x/10.0).floor().to_i64()+f.off_x,y:(pos.y/16.0).floor().to_i64()+f.off_y}
+            if key=="click" && (s.pan || tui_hit(doc.v,f,at)=="") {s.dragging=true}
+            else if !doc.editing || !tui_move(mut doc,f,at) {tui_navigate(doc.d,mut doc.v,f,at,mut doc.finding)}
+            return TuiKey {}
+        }
+        if key=="map" {
+            s.view.offset=studio_center(s).minus(s.mini.world(anchor).times(s.view.zoom))
+            return TuiKey {}
+        }
+        if key.starts_with("branch/") || key.starts_with("expand/") {
+            tui_select(doc.d,mut doc.v,key[7..key.len()])
+            if key.starts_with("branch/") {tui_command(mut doc,"b")} else {tui_expand(doc.d,mut doc.v,false)}
+            return TuiKey {}
+        }
+        if !key.starts_with("wheel-") {anchor=studio_center(s)}
+    }
+    if doc.editing {
+        let n=std.num.parse_u64(key) ?? 0
+        if n>=1 && n<=8 {
+            let kinds=["input","run","prompt","group","if","","note","end"]
+            tui_command(mut doc,"a")
+            if doc.prompt.stage=="kind" {tui_block_name(mut doc,kinds[n-1])}
+            return TuiKey {}
+        }
+    }
+    match key {
+        "F"|"home"=>s.fit=true,
+        "m"=>{s.mouse=pt(-500.0,-500.0);return k.clone()},
+        "M"=>s.still=!s.still,
+        "pan"=>s.pan=true,
+        "select"=>s.pan=false,
+        "esc"=>{if !s.pan {return k.clone()};s.pan=false},
+        "wheel-up"|"+"|"="=>s.view.zoom_at(anchor,(s.view.zoom*1.15).min(3.0)),
+        "wheel-down"|"-"=>s.view.zoom_at(anchor,(s.view.zoom/1.15).max(0.04)),
+        "0"=>s.view.zoom_at(anchor,1.0),
+        "ctrl-left"|"wheel-left"=>s.view.offset.x+=60.0,
+        "ctrl-right"|"wheel-right"=>s.view.offset.x-=60.0,
+        "ctrl-up"=>s.view.offset.y+=60.0,
+        "ctrl-down"=>s.view.offset.y-=60.0,
+        "page-up"=>s.view.offset.y+=s.height*0.7,
+        "page-down"=>s.view.offset.y-=s.height*0.7,
+        _=>{
+            if key=="L" {s.fit=true}
+            if pointer {return TuiKey {key}}
+            return k.clone()
+        }
+    }
+    TuiKey {}
+}

@@ -35,7 +35,7 @@ priv fn tui_ranks(d:braki.Diagram,p:braki.DrawingPlan)->Vec<u64> {
     levels
 }
 
-priv fn tui_slots(mut p:braki.DrawingPlan,d:braki.Diagram,vertical:bool,w:i64,h:i64) {
+priv fn tui_slots(mut p:braki.DrawingPlan,d:braki.Diagram,vertical:bool,w:i64,h:i64,studio:bool) {
     let ranks=tui_ranks(d,p)
     let levels:u64=0
     for r in ranks {levels=std.num.max<u64>(levels,r+1)}
@@ -43,8 +43,8 @@ priv fn tui_slots(mut p:braki.DrawingPlan,d:braki.Diagram,vertical:bool,w:i64,h:
     for r in ranks {counts[r]+=1}
     let depth:i64=0
     let rows=levels.to_i64()
-    let compact=vertical && h<rows*6-3
-    let ordinary:i64=if vertical && h<rows*7 {3} else {4}
+    let compact=!studio && vertical && h<rows*6-3
+    let ordinary:i64=if studio {3} else if vertical && h<rows*7 {3} else {4}
     let order:Vec<u64> = []
     for i in 0..d.nodes.len() {if d.nodes[i].kind!="note" {order.push(i)}}
     for i in 0..d.nodes.len() {if d.nodes[i].kind=="note" {order.push(i)}}
@@ -56,7 +56,8 @@ priv fn tui_slots(mut p:braki.DrawingPlan,d:braki.Diagram,vertical:bool,w:i64,h:
         let width=if vertical {tui_slot_limit((w-7)/count-4,12,29)}
             else {tui_slot_limit((w-2)/levels.to_i64()-6,13,28)}
         if width%2==0 {width-=1}
-        let gap=if vertical {4} else {3}
+        if studio {width=19}
+        let gap=if studio {if vertical {8} else {5}} else if vertical {4} else {3}
         let major=if vertical {height} else {width}
         let minor=if vertical {width} else {height}
         let start= -(count*(minor+gap)-gap)/2
@@ -75,10 +76,11 @@ priv fn tui_slots(mut p:braki.DrawingPlan,d:braki.Diagram,vertical:bool,w:i64,h:
             if vertical && h>=levels.to_i64()*7 {step=4}
             if !vertical {step=std.num.max<i64>(step,tui_x(p.captions[k].w)+2)}
         }
+        if studio {step=std.num.max<i64>(step,if vertical {6} else {8})}
         depth+=major+step
     }
 }
-priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool)->braki.DrawingPlan {
+priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool,studio:bool=false)->braki.DrawingPlan {
     let d=scene.graph.clone()
     let auto=v.direction=="" || v.direction=="auto"
     let requested=d.placing.direction.clone()
@@ -93,8 +95,8 @@ priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool)->braki.Draw
         width=tui_slot_limit((w-8)/std.num.max<i64>(1,participants)-5,10,26)
     }
     for node in d.nodes {
-        let size=if sequence && node.kind=="note" {tui_slot_limit(tui_width(node.label).to_i64()+2,width,25)} else {width}
-        cards.push(braki.SvgNode{title:braki.LabelBlock{},details:braki.LabelBlock{},box:braki.box_at(0.0,0.0,size.to_f64()*10.0,64.0)})
+        let size=if studio {19} else if sequence && node.kind=="note" {tui_slot_limit(tui_width(node.label).to_i64()+2,width,25)} else {width}
+        cards.push(braki.SvgNode{title:braki.LabelBlock{},details:braki.LabelBlock{},box:braki.box_at(0.0,0.0,size.to_f64()*10.0,if studio {47.0} else {64.0})})
     }
     let p=braki.layout_plan(d,cards)
     for i in 0..p.captions.len() {
@@ -116,7 +118,7 @@ priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool)->braki.Draw
         }
         return p
     }
-    if d.groups.is_empty() {tui_slots(mut p,d,vertical,w,h)}
+    if d.groups.is_empty() {tui_slots(mut p,d,vertical,w,h,studio)}
     else {braki.flow_layout(d,mut p)}
     if v.direction=="" || v.direction=="auto" {
         for i in 0..p.boxes.len() {
@@ -138,8 +140,8 @@ priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool)->braki.Draw
         p.captions[i].x=0.0
         p.captions[i].y=0.0
     }
-    braki.route_links(d,mut p)
-    tui_lanes(mut p)
+    braki.route_links(d,mut p,studio)
+    if !studio {tui_lanes(mut p)}
     p
 }
 priv fn tui_arrange(scene:TuiScene,v:TuiView,w:i64,h:i64)->(braki.DrawingPlan,bool) {

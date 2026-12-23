@@ -1,0 +1,114 @@
+namespace braki_cli
+
+// The glass and wire treatments follow render.blood/examples/braki (Apache-2.0).
+// World coordinates and endpoints come from the same plan that Braki edits.
+priv struct StudioWire { path:render.blood.Path2D, ink:u32, tag:render.blood.Rect, reverse:bool }
+priv fn studio_box(view:render.blood.View2D,b:braki.SvgBox)->render.blood.Rect {
+    let a=view.screen(pt(b.x,b.y))
+    area(a.x,a.y,b.w*view.zoom,b.h*view.zoom)
+}
+
+priv fn studio_wire(mut s:Studio,mut c:render.blood.Canvas,p:braki.DrawingPlan,i:u64,e:braki.Edge,tone:u32) {
+    let route=p.routes[i]
+    if route.len()<2 {return}
+    let z=s.view.zoom
+    let path=render.blood.Path2D {}
+    let pts:Vec<render.blood.V2> = []
+    for point in route {pts.push(s.view.screen(pt(point.x,point.y)))}
+    let end=pts.len()-1
+    if end==1 {path.line_to(pts[0]);path.line_to(pts[1])}
+    for k in 1..end {
+        let a=if k==1 {pts[0]} else {pts[k-1].plus(pts[k]).times(0.5)}
+        let b=if k+1==end {pts[end]} else {pts[k+1].plus(pts[k]).times(0.5)}
+        path.bend(a,pts[k],b,9.0*z)
+    }
+    let lit=!s.still && (s.hot==e.from || s.hot==e.to || (s.hot=="" && path.near(s.mouse,6.0)))
+    let fade=!s.still && s.hot!="" && !lit
+    let col=if fade {render.blood.pigment(0).mix(render.blood.pigment(tone),0.25).rgb24()} else {tone}
+    c.trace(path,(1.7*z).max(1.0),col)
+    if e.arrow_end {c.arrowhead(pts[end],pts[end].minus(pts[end-1]),9.0*z,10.0*z,col)}
+    if e.arrow_start {c.arrowhead(pts[0],pts[0].minus(pts[1]),9.0*z,10.0*z,col)}
+    let tag=area(0.0,0.0,0.0,0.0)
+    if e.label!="" {
+        let label=tui_clip(e.label,32).replace("…","...")
+        let mid=path.at(path.length*0.5)
+        let b=studio_box(s.view,p.captions[i])
+        let w=s.font.measure(label,15.5*z)+17.0*z
+        if b.w>0.0 {mid=pt(b.x+b.w*0.5,b.y+b.h*0.5)}
+        tag=area(mid.x-w*0.5,mid.y-12.0*z,w,24.0*z)
+        let key=label.lower()
+        let ink=if key.starts_with("yes") || key=="ok" {0x7affd7u32} else if key=="no" || key=="failed" {0xff9bc1u32} else {tone}
+        let dye=render.blood.pigment(0x090812)
+        c.panel(tag,0.0,dye.mix(render.blood.pigment(ink),0.54).rgb24())
+        c.panel(area(tag.x+1.0,tag.y+1.0,w-2.0,tag.h-2.0),0.0,dye.mix(render.blood.pigment(ink),0.105).rgb24())
+        studio_caption(s,mut c,tag,label,15.5*z,ink)
+    }
+    if lit {s.wires.push(StudioWire {path:move path,ink:col,tag,reverse:e.arrow_start && !e.arrow_end})}
+}
+
+priv fn studio_sparks(s:Studio,mut c:render.blood.Canvas) {
+    let z=s.view.zoom
+    let elapsed=std.perf.now_ns().to_f64()/1000000000.0
+    for wire in s.wires {
+        let length=wire.path.length/z
+        let count=(length/82.0).ceil().max(1.0).min(8.0).to_u64()
+        for i in 0..count {
+            let phase=elapsed/(length/95.0).max(2.5).min(9.5)+i.to_f64()/count.to_f64()
+            let t=phase-phase.floor()
+            let pos=wire.path.at((if wire.reverse {1.0-t} else {t})*wire.path.length)
+            if pos.x<s.side+6.0 || pos.y<98.0 || pos.y>s.height-67.0 || wire.tag.contains(pos) {continue}
+            if s.width-s.side>=920.0 && studio_map_box(s).contains(pos) {continue}
+            c.light(pos,10.0*z,wire.ink,0.47)
+            c.disc(pos,1.55*z,0xffffff,0.88)
+        }
+    }
+}
+
+priv fn studio_card(mut s:Studio,mut c:render.blood.Canvas,r:render.blood.Rect,n:braki.Node,tone:u32,selected:bool,count:u64,editing:bool) {
+    let z=s.view.zoom
+    let hot=s.hot==n.id
+    let focus=if hot {1.0} else if selected {0.58} else {0.0}
+    c.glass(r,render.blood.Glass {tint:tone,focus,lamp:s.mouse,zoom:z,power:if s.still {0.0} else {1.0}})
+    let mid=r.y+r.h*0.5
+    studio_icon(mut c,pt(r.x+23.0*z,mid),0.97*z,studio_kind(n.kind),tone)
+    let left=r.x+39.0*z
+    let group=n.kind=="group"
+    let height=(16.8*(r.w/z-54.0)/s.font.measure(n.label,16.8).max(1.0)).min(16.8).max(13.0)*z
+    c.text_box(s.font,area(left,if group {mid-z*19.0} else {mid-z*10.0},r.w-49.0*z,20.0*z),n.label,
+        render.blood.TextStyle {height,color:WHITE})
+    if group {
+        c.label(s.font,pt(left,mid+1.0*z),"$count items    /    x expand",13.4*z,DIM)
+        s.buttons.push(StudioButton {box:area(r.x,mid,r.w,r.h*0.5),key:"expand/${n.id}"})
+    }
+    if hot && editing {
+        let port=pt(r.x+r.w,mid)
+        c.disc(port,11.0,0x100d19,1.0)
+        c.disc(port,9.4,VIOLET,1.0)
+        c.stroke(pt(port.x-4.0,mid),pt(port.x+4.0,mid),1.7,0x160e28,1.0)
+        c.stroke(pt(port.x,mid-4.0),pt(port.x,mid+4.0),1.7,0x160e28,1.0)
+        s.buttons.push(StudioButton {box:area(port.x-12.0,mid-12.0,24.0,24.0),key:"branch/${n.id}"})
+    } else if selected {
+        c.disc(pt(r.x,mid),3.4,tone,1.0)
+        c.disc(pt(r.x+r.w,mid),3.4,tone,1.0)
+    }
+}
+
+priv fn studio_map_box(s:Studio)->render.blood.Rect {
+    area(s.width-176.0,s.height-118.0,156.0,100.0)
+}
+priv fn studio_map(mut s:Studio,mut c:render.blood.Canvas,p:braki.DrawingPlan,b:braki.SvgBox,colors:Vec<u32>) {
+    if s.width-s.side<920.0 || colors.is_empty() {return}
+    let r=studio_map_box(s)
+    s.buttons.push(StudioButton {box:r,key:"map"})
+    studio_plate(mut c,r,0x0a0910)
+    s.mini.zoom=(132.0/b.w.max(1.0)).min(78.0/b.h.max(1.0))
+    s.mini.offset=pt(r.x+78.0,r.y+50.0).minus(pt(b.x+b.w*0.5,b.y+b.h*0.5).times(s.mini.zoom))
+    for route in p.routes {
+        for i in 1..route.len() {
+            let a=s.mini.screen(pt(route[i-1].x,route[i-1].y))
+            let d=s.mini.screen(pt(route[i].x,route[i].y))
+            c.stroke(a,d,1.0,DIM,0.85)
+        }
+    }
+    for i in 0..colors.len() {c.panel(studio_box(s.mini,p.boxes[i]),0.8,colors[i])}
+}
