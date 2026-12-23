@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 275 337" width="275" height="337" role="img" aria-label="GitHub integration" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<title>GitHub integration</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="137.5" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">GitHub integration</text>
+<g transform="translate(137.5 63)">
+<path d="M0,42L0,79.7" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M0,86L-4.05,77L4.05,77Z" fill="#64748b"/>
+<path d="M0,146L0,183.7" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M0,190L-4.05,181L4.05,181Z" fill="#64748b"/>
+<g transform="translate(-87.5 0)"><path d="M8,0H167A8,8 0 0 1 175,8V34A8,8 0 0 1 167,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#ebf2fc" stroke="#3b7ddd" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z" transform="translate(15.96 11) scale(0.83)" fill="none" stroke="#3b7ddd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="101.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">Braki CI · 7 files</text></g>
+<g transform="translate(-112 86)"><path d="M8,0H216A8,8 0 0 1 224,8V52A8,8 0 0 1 216,60H8A8,8 0 0 1 0,52V8A8,8 0 0 1 8,0Z" fill="#ebf2fc" stroke="#3b7ddd" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z" transform="translate(16.17 20) scale(0.83)" fill="none" stroke="#3b7ddd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="126" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">Markdown previews · 5</text><text x="126" y="43.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">files</text></g>
+<g transform="translate(-113.5 190)"><path d="M8,0H219A8,8 0 0 1 227,8V52A8,8 0 0 1 219,60H8A8,8 0 0 1 0,52V8A8,8 0 0 1 8,0Z" fill="#ebf2fc" stroke="#3b7ddd" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z" transform="translate(16.06 20) scale(0.83)" fill="none" stroke="#3b7ddd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="127.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">Examples and docs · 19</text><text x="127.5" y="43.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">files</text></g>
+</g>
+</svg>
