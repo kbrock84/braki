@@ -15,7 +15,8 @@ priv fn live_ask(bus:LiveBus,question:str)->str {
     bus.answers.recv() ?? ""
 }
 
-pub fn run_workflow(d:braki.Diagram,file:str,settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} {
+pub fn run_workflow(d:braki.Diagram,file:str,options:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} {
+    let settings=run_settings(d,options)
     let bus=LiveBus {events:std.sync.Channel.new<str>(64),answers:std.sync.Channel.new<str>(1),stop:std.sync.Atomic.new<u64>(0)}
     let code=if settings.live && !settings.show_only {serve_live(bus,bus.events,bus.answers,bus.stop,d,file,settings)} else {perform(bus,d,file,settings)}
     let LiveBus {events,answers,stop}=move bus
