@@ -52,3 +52,14 @@ fn view_refuses_executable_templates() {
         .unwrap();
     assert_eq!(result.status.code(), Some(2));
 }
+
+#[test]
+fn unattended_runs_never_enter_the_terminal_ui() {
+    let result = Command::new(env!("BRAKI_TEST_BIN"))
+        .args(["run", "examples/terminal.braki", "--tui", "--yes"])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(String::from_utf8(result.stderr).unwrap().contains("interactive terminal"));
+    assert!(result.stdout.is_empty());
+}

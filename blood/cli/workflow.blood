@@ -103,7 +103,7 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 n
     if !plan.errors.is_empty() { fail braki.RunError {message:plan.errors[0].message.clone()} }
     let title=if d.title=="" {"This diagram"} else {d.title}
     let shown=braki.run_clean("$title would run in $cwd\n\n${workflow_plan(d,settings)}\n")
-    std.sys.Stdio.eprintln(shown)
+    if !settings.tui {std.sys.Stdio.eprintln(shown)}
     if settings.show_only { return 0 }
     run_preflight(plan,settings,cwd)?
     let base=std.sys.Env.var("BRAKI_HOME") ?? ""
@@ -142,13 +142,13 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 n
     if copy is .Some(c) {
         if !run_remove_copy(cwd,c) { said.push("\nchanges are on the branch ${c.branch}, in ${braki.run_clean(c.root)}") }
     }
-    std.sys.Stdio.eprintln("$said\neverything the steps said is in ${braki.run_clean(desk.notes)}")
+    if settings.tui {live_emit(bus,"{\"summary\":${std.json.encode(said)}}")} else {std.sys.Stdio.eprintln("$said\neverything the steps said is in ${braki.run_clean(desk.notes)}")}
     if problem=="" {0} else {1}
 }
 
 priv fn perform(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} {
     run_start(bus,d,file,settings) catch { braki.RunError {message}=>{
-        std.sys.Stdio.eprintln("braki: ${braki.run_clean(message)}")
+        if settings.tui {live_emit(bus,"{\"summary\":${std.json.encode(braki.run_clean(message))}}")} else {std.sys.Stdio.eprintln("braki: ${braki.run_clean(message)}")}
         1
     } }
 }

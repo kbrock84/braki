@@ -1,0 +1,14 @@
+// A local release rehearsal. Only runs Node.js, prints a report and asks for a decision.
+diagram[Release rehearsal](right)
+
+version = input("Version", "1.2.0")(blue)
+parse = run("Read version", "node -p 'JSON.stringify({version:process.argv[1]})' -- ${version}")(blue)
+runtime = run("Check runtime", "node -e 'console.log(process.version); setTimeout(()=>console.log(process.platform),1600)'")(teal)
+digest = run("Build checksum", "node -e 'const hash=require(\"node:crypto\").createHash(\"sha256\").update(process.argv[1]); setTimeout(()=>console.log(hash.digest(\"hex\")),2400)' -- ${parse.version}")(teal)
+review = ask("Approve?", "Release ${version}\nRuntime: ${runtime}\nSHA-256: ${digest}")(yellow)
+
+{version} > {parse}
+{parse} > {runtime} > {review}
+{parse} > {digest} > {review}
+{review:yes} > ok[Approved]
+{review:no} > end[On hold]

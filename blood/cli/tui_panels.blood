@@ -1,0 +1,40 @@
+namespace braki_cli
+
+priv fn tui_overlay(mut text:str,g:TuiGrid,x:i64,y:i64,indexed:bool) {
+    let rows=tui_lines(g,true,indexed).split("\r\n")
+    for i in 0..rows.len() {text.push("\x1b[${y+i.to_i64()+1};${x+1}H${rows[i]}")}
+}
+priv fn tui_strip(mut text:str,palette:TuiTheme,indexed:bool,w:i64,y:i64,body:str) {
+    let g=tui_grid(w,1,palette)
+    tui_fill(mut g,TuiBox {w,h:1},1)
+    tui_put(mut g,1,0,w-2,body,7)
+    tui_overlay(mut text,g,0,y,indexed)
+}
+priv struct TuiPreview {active:bool=false,initial:str="",names:Vec<str> = [],index:u64=0}
+priv fn tui_preview(mut v:TuiView,mut preview:TuiPreview,key:str) needs {std.sys.Host} {
+    if !preview.active {
+        preview.active=true
+        preview.initial=v.theme.clone()
+        preview.names=tui_theme_names()
+        preview.index=0
+        for i in 0..preview.names.len() {if tui_theme_load(preview.names[i])==v.theme {preview.index=i;break}}
+        return
+    }
+    let n=preview.names.len()
+    if n==0 {preview.active=false;return}
+    match key {
+        "left"|"up"|"h"|"k"|"wheel-up"=>preview.index=(preview.index+n-1)%n,
+        "right"|"down"|"l"|"j"|"wheel-down"|"tab"=>preview.index=(preview.index+1)%n,
+        "esc"|"interrupt"|"back"|"q"=>{preview.active=false;v.theme=preview.initial.clone();return},
+        "r"=>{},
+        "enter"=>{
+            let name=preview.names[preview.index]
+            if !tui_theme_select(name) {v.message="Could not save theme"}
+            preview.active=false
+            return
+        },
+        _=>return
+    }
+    let value=tui_theme_load(preview.names[preview.index])
+    if value!="" {v.theme=value}
+}

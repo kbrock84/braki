@@ -75,6 +75,7 @@ priv fn run_finish(bus:LiveBus,mut desk:RunDesk, job:RunJob, outcome:RunOutcome)
     let v=outcome.value
     let data="\"time\":${job.round},\"seconds\":${outcome.seconds},\"result\":${std.json.encode(v.result)},\"errors\":${std.json.encode(v.errors)},\"code\":${std.json.encode(v.code)},\"answer\":${std.json.encode(v.answer)},\"tokens\":${v.tokens}"
     run_event(bus,desk,i,step,"finished",data)
+    if !desk.settings.tui {
     let choice=if v.answer is .Some(answer) {": $answer"} else {""}
     let tokens=if v.tokens>0 {", ${v.tokens} tokens"} else {""}
     let duration=std.text.fmt_f64_fixed(outcome.seconds,1)
@@ -82,6 +83,7 @@ priv fn run_finish(bus:LiveBus,mut desk:RunDesk, job:RunJob, outcome:RunOutcome)
     let lines=braki.run_clean(v.result).lines()
     for k in 0..std.num.min<u64>(12,lines.len()) { std.sys.Stdio.eprintln("      ${lines[k]}") }
     if lines.len()>12 { std.sys.Stdio.eprintln("      ... and ${lines.len()-12} more lines") }
+    }
     desk.tokens+=std.num.min<u64>(std.u64.MAX-desk.tokens,v.tokens)
     desk.results.insert(step.node.id.clone(),v.clone())
 }
@@ -136,7 +138,7 @@ priv fn run_loop(bus:LiveBus,mut desk:RunDesk, plan:braki.RunPlan) needs {std.sy
         for job in jobs {
             run_event(bus,desk,job.i,job.step,"started","\"time\":${job.round}")
             let again=if job.round>1 {" (round ${job.round})"} else {""}
-            std.sys.Stdio.eprintln(braki.run_clean("\n> ${job.step.label}$again"))
+            if !desk.settings.tui {std.sys.Stdio.eprintln(braki.run_clean("\n> ${job.step.label}$again"))}
         }
         let outcomes=watched_batch(jobs,bus.stop)?
         if bus.stop.load(.Acquire)!=0 {fail braki.RunError {message:"stopped"}}

@@ -1,0 +1,26 @@
+namespace braki_cli
+
+priv fn terminal_run(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,d:braki.Diagram,file:str,settings:Settings)->u8 needs {std.sys.Host,std.os.Libc, TuiWin,std.tasks.Tasks} {
+    let fd=std.os.from_raw(0i32)
+    defer {let _=std.os.into_raw(move fd)}
+    let saved=std.sys.Tty.raw_mode(fd) ?? return cli_error("cannot enter raw terminal mode")
+    defer {std.sys.Tty.restore(fd,saved) ?? ()}
+    let theme=tui_theme_load(tui_theme_saved())
+    let plan=braki.run_clean("Working directory: ${run_cwd()}\n${workflow_plan(d,settings)}")
+    let opts=settings.clone()
+    opts.live=true
+    scope {
+        let task=fork {
+            let code=tui_live(d,events,answers,stop,theme,plan)
+            events.close()
+            answers.close()
+            code
+        }
+        let result=perform(bus,d,file,opts)
+        let worked=result==0
+        let said=if worked {"done"} else if bus.stop.load(.Acquire)!=0 {"stopped"} else {"not started"}
+        live_emit(bus,"{\"type\":\"ended\",\"event\":\"ended\",\"worked\":$worked,\"said\":\"$said\"}")
+        let code=std.tasks.Task.join_ok(move task)
+        if bus.stop.load(.Acquire)!=0 {130} else if code!=0 {code} else {result}
+    }
+}

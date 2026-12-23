@@ -1,0 +1,96 @@
+namespace braki_cli
+
+// A newly displayed question starts with empty input. Ignore queued key presses
+// from the previous question, including repeats, except for an explicit stop.
+priv fn tui_queued_stop(mut decoder:TuiDecoder)->bool needs {std.os.Libc, TuiWin,std.sys.Stdio} {
+    for _ in 0..16 {
+        let keys=tui_read_keys(mut decoder,0)
+        if keys.is_empty() {return false}
+        for k in keys {if k.key=="interrupt" || k.key=="eof" {return true}}
+    }
+    true
+}
+
+pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,theme:str,plan:str)->u8 needs {std.sys.Stdio,std.os.Libc, TuiWin} {
+    let r=TuiRun {plan:plan.clone()}
+    defer {if !r.c.done {stop.store(1,.Release);answers.close()}}
+    defer {tui_end()}
+    if !tui_begin() {return 2}
+    let decoder=TuiDecoder {}
+    let frame=TuiFrame {}
+    let dirty=true
+    let last_w=0u64
+    let last_h=0u64
+    let started=std.perf.now_ns()
+    let last=0u64
+    r.v.theme=if tui_palette(theme).is_some() {theme.clone()}else{"crt"}
+    while true {
+        let fresh=false
+        for _ in 0..64 {
+            if r.c.done {break}
+            let .Ok(raw)=events.recv_timeout(100000) else {break}
+            if cli_field(raw,"kind")!="" {fresh=true}
+            tui_receive(d,mut r,raw)
+            dirty=true
+        }
+        if fresh && tui_queued_stop(mut decoder) {return 130}
+        let size=tui_size(0i32) ?? return 2
+        let w=std.num.min<u64>(size.cols.to_u64(),400)
+        let h=std.num.min<u64>(size.rows.to_u64(),150)
+        let small=w<12 || h<6
+        let seconds=(std.perf.now_ns()-started)/1000000000
+        let pending=r.c.question!=""
+        if dirty || w!=last_w || h!=last_h || (!r.c.done && seconds!=last) {
+            if !r.c.done {r.v.mode=if pending {"◆ WAITING"}else{"● LIVE   ${seconds}s"}}
+            if !r.finding {
+                r.v.message=if pending {"Tab answer   ↑↓←→ explore   Ctrl+C stop"} else if r.c.done {
+                    "${r.last}   ·   i info   q quit"
+                } else {
+                    let action=if r.follow {"Following   f pause"}else{"f follow"}
+                    "$action   Ctrl+C stop   ${r.last}"
+                }
+            }
+            if small {frame=TuiFrame {text:"\x1b[2JResize"}}
+            else {
+                frame=tui_frame(d,r.v,w,h)
+                r.v.selected=frame.selected.clone()
+                if pending && !r.inspecting {tui_question_panel(mut r,mut frame.text,w.to_i64(),h.to_i64())}
+            }
+            if !tui_present(frame.text,r.v.mouse) {return 2}
+            if fresh {r.accept_at=std.perf.now_ns()+400000000}
+            dirty=false;last=seconds;last_w=w;last_h=h
+        }
+        let sent=false
+        for k in tui_read_keys(mut decoder,if r.c.done {190i32}else{40i32}) {
+            if k.key=="interrupt" || k.key=="eof" {return if r.c.done {0} else {130}}
+            if sent {continue}
+            if r.c.done && !r.finding && k.key=="q" {return 0}
+            if small {continue}
+            dirty=true
+            if pending {
+                if k.key=="tab" {
+                    r.inspecting=!r.inspecting
+                    if cli_field(r.c.question,"kind")=="permission" {r.answer=""}
+                    continue
+                }
+                if !r.inspecting {
+                    if tui_answer(mut r,k,std.perf.now_ns()) is .Some(value) {
+                        let body="{\"id\":${r.c.id},\"answer\":${std.json.encode(value)}}"
+                        sent=live_accept(mut r.c,answers,body)
+                        if sent {r.answer=""}
+                    }
+                    continue
+                }
+            }
+            if k.key=="f" && !pending && !r.finding {r.follow=!r.follow;continue}
+            if k.key=="t" && !r.finding {
+                r.v.theme=match r.v.theme {"crt"=>"glass","glass"=>"draft","draft"=>"amber","amber"=>theme.clone(),_=>"crt"}
+                continue
+            }
+            if k.key!="release" && k.key!="drag" {r.follow=false}
+            if !r.finding && tui_inspector_click(d,mut r.v,frame,k,w.to_i64(),h.to_i64()) {continue}
+            tui_navigate(d,mut r.v,frame,k,mut r.finding)
+        }
+    }
+    0
+}

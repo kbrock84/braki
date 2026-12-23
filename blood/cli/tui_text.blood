@@ -1,0 +1,24 @@
+namespace braki_cli
+
+priv fn tui_type(mut text:str,mut pos:u64,k:TuiKey,multi:bool) {
+    let end=pos
+    let chunk=k.text.clone()
+    match k.key {
+        "left"=>{pos=braki.tui_prev(text,pos);return},
+        "right"=>{pos=braki.tui_next(text,pos);return},
+        "home"=>{pos=braki.tui_start(text,pos);return},
+        "end"=>{pos=braki.tui_end_line(text,pos);return},
+        "ctrl-home"=>{pos=0;return},"ctrl-end"=>{pos=text.len();return},
+        "up"|"down"=>{pos=braki.tui_vertical(text,pos,k.key=="down");return},
+        "clear"=>{text="";pos=0;return},
+        "bksp"=>pos=braki.tui_prev(text,pos),
+        "delete"=>end=braki.tui_next(text,pos),
+        "tab"=>chunk="  ",
+        "enter"=>{if multi {chunk=braki.tui_eol(text)}},
+        "paste"=>chunk=k.text.replace("\r\n","\n").replace("\r","\n").replace("\n",if multi {braki.tui_eol(text)} else {" "}),
+        _=>{}
+    }
+    if text.len()+chunk.len()>524288 && end==pos {return}
+    text=braki.tui_replace(text,pos,end,chunk)
+    pos+=chunk.len()
+}

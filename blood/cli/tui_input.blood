@@ -1,0 +1,112 @@
+namespace braki_cli
+
+priv struct TuiKey { key:str="", text:str="", x:i64=0, y:i64=0 }
+priv struct TuiDecoder {
+    escape:bool=false, csi:bool=false, paste:bool=false, dropped:bool=false
+    buffer:std.bytes.Bytes=std.bytes.Bytes.new()
+}
+
+priv fn tui_mouse_key(seq:str,release:bool)->TuiKey {
+    let fields=seq.split(";")
+    if fields.len()!=3 {return TuiKey {}}
+    let b=std.num.parse_u64(fields[0]) ?? return TuiKey {}
+    let x=std.num.parse_u64(fields[1]) ?? 0
+    let y=std.num.parse_u64(fields[2]) ?? 0
+    if x==0 || y==0 || x>10000 || y>10000 {return TuiKey {}}
+    let key=if release {"release"} else {
+        match b {0=>"click",2=>"back",32=>"drag",64=>"wheel-up",65=>"wheel-down",_=>""}
+    }
+    TuiKey {key,x:x.to_i64()-1,y:y.to_i64()-1}
+}
+priv fn tui_escape(seq:str)->TuiKey {
+    if seq.starts_with("<") && (seq.ends_with("M") || seq.ends_with("m")) {
+        return tui_mouse_key(seq[1..seq.len()-1],seq.ends_with("m"))
+    }
+    TuiKey {key:match seq {
+        "A"=>"up","B"=>"down","C"=>"right","D"=>"left","H"|"1~"=>"home","F"|"4~"=>"end",
+        "Z"=>"backtab","3~"=>"delete","5~"=>"page-up","6~"=>"page-down",
+        "1;2A"=>"shift-up","1;2B"=>"shift-down","1;2C"=>"shift-right","1;2D"=>"shift-left",
+        "1;5H"=>"ctrl-home","1;5F"=>"ctrl-end",_=>""
+    }}
+}
+// Escape sequences, pasted text and UTF-8 scalars can span any number of reads.
+// Pasted commands are always data, never keyboard shortcuts or approvals.
+priv fn tui_decode(mut dec:TuiDecoder,c:u8)->TuiKey {
+    if dec.paste {
+        if dec.buffer.len()>524294 {dec.dropped=true;dec.buffer.clear()}
+        dec.buffer.push_byte(c)
+        if c==126 && dec.buffer.len()>=6 {
+            let s=dec.buffer.to_str() ?? return TuiKey {}
+            if s.ends_with("\x1b[201~") {
+                dec.paste=false
+                dec.buffer.clear()
+                if dec.dropped {dec.dropped=false;return TuiKey {}}
+                return TuiKey {key:"paste",text:s[0..s.len()-6].clone()}
+            }
+        }
+        return TuiKey {}
+    }
+    if dec.csi {
+        dec.buffer.push_byte(c)
+        if c>=64 || dec.buffer.len()>48 {
+            let seq=dec.buffer.to_str() ?? ""
+            dec.buffer.clear()
+            dec.csi=false
+            if seq=="200~" {dec.paste=true;return TuiKey {}}
+            return tui_escape(seq)
+        }
+        return TuiKey {}
+    }
+    if dec.escape {
+        dec.escape=false
+        if c==91 || c==79 {dec.csi=true}
+        return TuiKey {}
+    }
+    if c==27 {dec.escape=true;dec.buffer.clear();return TuiKey {}}
+    if c<32 || c==127 {
+        dec.buffer.clear()
+        return TuiKey {key:match c {
+            1=>"home",3=>"interrupt",5=>"end",6=>"find",7=>"apply",8|127=>"bksp",
+            9=>"tab",10|13=>"enter",16=>"actions",18=>"run",19=>"save",21=>"clear",
+            25=>"redo",26=>"undo",_=>""
+        }}
+    }
+    if c<128 || c>=192 {dec.buffer.clear()}
+    dec.buffer.push_byte(c)
+    if dec.buffer.len()>4 {dec.buffer.clear();return TuiKey {}}
+    let ch=dec.buffer.to_str() ?? return TuiKey {}
+    dec.buffer.clear()
+    TuiKey {key:ch.clone(),text:ch}
+}
+
+priv fn tui_read_keys(mut dec:TuiDecoder,timeout:i32)->Vec<TuiKey> needs {std.os.Libc, TuiWin,std.sys.Stdio} {
+    let ready=tui_poll(if dec.escape {40i32} else {timeout})
+    if ready<0 && ready!= -4i32 {return [TuiKey {key:"eof"}]}
+    if ready<=0 {
+        if dec.escape {dec.escape=false;return [TuiKey {key:"esc"}]}
+        return []
+    }
+    let data=std.bytes.Bytes.new()
+    let n=std.sys.Stdio.read_in(mut data) ?? 0
+    if n==0 {return [TuiKey {key:"eof"}]}
+    let keys:Vec<TuiKey> = []
+    for i in 0..n {
+        let k=tui_decode(mut dec,data.byte(i))
+        if k.key!="" {keys.push(move k)}
+    }
+    keys
+}
+
+priv fn tui_begin()->bool needs {std.sys.Stdio,TuiWin} {
+    if !tui_vt_input() {return false}
+    std.sys.Stdio.write_out("\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h") ?? return false
+    true
+}
+priv fn tui_end() needs {std.sys.Stdio} {
+    std.sys.Stdio.write_out("\x1b[?2026l\x1b[0m\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l") ?? ()
+}
+priv fn tui_present(frame:str,mouse:bool) ->bool needs {std.sys.Stdio} {
+    let enable=if mouse {"\x1b[?1002h\x1b[?1006h"} else {"\x1b[?1006l\x1b[?1002l"}
+    std.sys.Stdio.write_out("\x1b[?2026h$enable\x1b[H\x1b[0m$frame\x1b[0m\x1b[?2026l") ?? return false
+    true
+}

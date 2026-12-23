@@ -1,0 +1,72 @@
+namespace braki_cli
+
+// Blood 0.0.19 supplies raw mode on Windows but term_winsize and
+// term_poll are POSIX only. Query the visible console window on stdout.
+@repr(C)
+pub struct TuiBufferInfo {
+    width:i16=0, height:i16=0, cursor_x:i16=0, cursor_y:i16=0, attributes:u16=0
+    left:i16=0, top:i16=0, right:i16=0, bottom:i16=0, max_w:i16=0, max_h:i16=0
+}
+
+// INPUT_RECORD is a WORD event discriminator and 16 bytes of event data.
+@repr(C)
+pub struct TuiRecord {
+    event:u16=0,pad:u16=0,down:i32=0,count:u16=0,key:u16=0,scan:u16=0,ch:u16=0,flags:u32=0
+}
+
+@target(os: "windows")
+pub shareable extern service TuiWin {
+    fn peek(handle:u64,mut item:TuiRecord,capacity:u32,mut count:u32)->i32 = "PeekConsoleInputW";
+    fn take(handle:u64,mut item:TuiRecord,capacity:u32,mut count:u32)->i32 = "ReadConsoleInputW";
+    fn get_mode(handle:u64,mut mode:u32)->i32 = "GetConsoleMode";
+    fn set_mode(handle:u64,mode:u32)->i32 = "SetConsoleMode";
+    fn std_handle(id:u32)->u64 = "GetStdHandle";
+    fn window(handle:u64,mut info:TuiBufferInfo)->i32 = "GetConsoleScreenBufferInfo";
+    fn wait(handle:u64,timeout:u32)->u32 = "WaitForSingleObject";
+}
+
+priv fn tui_size(fd:i32)->Option<std.sys.Winsize> needs {std.os.Libc, TuiWin} {
+    if std.os.target() is .Windows {
+        let out=TuiWin.std_handle(0xfffffff5)
+        let info=TuiBufferInfo{}
+        if TuiWin.window(out,mut info)==0 {return .None}
+        let cols=info.right.to_i32()-info.left.to_i32()+1
+        let rows=info.bottom.to_i32()-info.top.to_i32()+1
+        if cols<=0 || rows<=0 {return .None}
+        return .Some(std.sys.Winsize{rows:rows.to_u16(),cols:cols.to_u16(),x_pixels:0,y_pixels:0})
+    }
+    .Some(std.os.term_winsize(fd) ?? return .None)
+}
+
+priv fn tui_poll(timeout:i32)->i32 needs {std.os.Libc, TuiWin} {
+    if std.os.target() is .Windows {
+        let input=TuiWin.std_handle(0xfffffff6)
+        let ready=TuiWin.wait(input,timeout.to_u32())
+        if ready!=0 {return if ready==258 {0} else {-1}}
+        // Focus, resize and key-up notifications wake the handle but cannot
+        // satisfy ReadConsoleW. Do not block live updates waiting for a key.
+        let item=TuiRecord{}
+        let count=0u32
+        for _ in 0..32 {
+            if TuiWin.peek(input,mut item,1,mut count)==0 {return -1}
+            if count==0 {return 0}
+            if item.event==1 && item.down!=0 && item.ch!=0 {return 1}
+            if TuiWin.take(input,mut item,1,mut count)==0 {return -1}
+        }
+        return 0
+    }
+    std.os.term_poll(0i32,1i16,timeout)
+}
+
+
+// Called after entering raw mode. Tty.restore restores all the original
+// flags, including Quick Edit and Virtual Terminal Input, on every exit.
+priv fn tui_vt_input()->bool needs {TuiWin} {
+    if std.os.target() is .Windows {
+        let input=TuiWin.std_handle(0xfffffff6)
+        let mode=0u32
+        if TuiWin.get_mode(input,mut mode)==0 {return false}
+        return TuiWin.set_mode(input,(mode | 0x0280) & 0xffffffbf)!=0
+    }
+    true
+}

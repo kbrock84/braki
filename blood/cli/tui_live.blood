@@ -1,0 +1,203 @@
+namespace braki_cli
+
+priv struct TuiRun {
+    v:TuiView=TuiView {}, c:Control=Control {}, plan:str="", answer:str="",last:str=""
+    follow:bool=true, inspecting:bool=false, finding:bool=false, scroll:u64=0
+    accept_at:u64=0
+}
+priv fn tui_aggregate(d:braki.Diagram,mut v:TuiView,id:str) {
+    let t=tui_target(d,id)
+    let items=tui_targets(d)
+    for _ in 0..d.groups.len() {
+        if t.parent=="" {break}
+        let state="done"
+        for i in items {
+            if i.parent==t.parent {
+                let s=v.status.get(i.id) ?? ""
+                if s=="running" {state="running";break}
+                if s=="failed" {state="failed"}
+            }
+        }
+        v.status.insert(t.parent.clone(),state)
+        t=tui_target(d,t.parent)
+    }
+}
+priv fn tui_receive(d:braki.Diagram,mut r:TuiRun,raw:str) {
+    if raw=="ready" || raw=="" {return}
+    let c=std.json.Cursor.new(raw)
+    let event=cli_field(raw,"event")
+    let summary=cli_field(raw,"summary")
+    if summary!="" {r.last=summary;return}
+    if event=="ended" {
+        r.c.done=true
+        r.c.question=""
+        if r.last=="" {r.last=cli_field(raw,"said")}
+        r.v.mode=if c.bool_or("worked",false) ?? false {"✓ DONE"} else {"× STOPPED"}
+        for t in tui_targets(d) {if (r.v.status.get(t.id) ?? "")=="running" {r.v.status.insert(t.id.clone(),"stopped")}}
+        return
+    }
+    let question=cli_field(raw,"kind")!=""
+    if question {
+        r.c.id+=1
+        r.c.question=raw.clone()
+        r.answer=""
+        r.inspecting=false
+        r.scroll=0
+        r.finding=false
+        r.v.query=""
+        r.v.details=false
+        r.v.panel_help=false
+    }
+    let i=(c.field(if question {"step"}else{"index"}) ?? return).as_u64() ?? return
+    let items=tui_targets(d)
+    if i>=items.len() {return}
+    let id=items[i].id
+    let label=items[i].label
+    if question {tui_select(d,mut r.v,id);return}
+    let out=r.v.output.get_cloned(id) ?? ""
+    let status="done"
+    match event {
+        "started"=>{
+            status="running"
+            let trial=c.u64_or("time",1) ?? 1
+            if out!="" {out.push("\n\n")}
+            out.push("Attempt $trial\n")
+            r.last="Running   $label   /   attempt $trial"
+            for k in 0..d.edges.len() {if d.edges[k].from==id {let _=r.v.active.remove(k)}}
+        },
+        "input"=>out=cli_field(raw,"value"),
+        "finished"=>{
+            let secs=std.text.fmt_f64_fixed((c.field("seconds") ?? return).as_f64() ?? 0.0,2)
+            let summary="${secs}s"
+            if (try (c.field("code") ?? return).as_i64()) is .Ok(code) {
+                if code!=0 {status="failed"}
+                summary.push("   exit $code")
+            }
+            let tokens=c.u64_or("tokens",0) ?? 0
+            if tokens>0 {summary.push("   $tokens tokens")}
+            for field in ["result","errors"] {
+                let text=cli_field(raw,field).trim()
+                if text!="" {out.push("$text\n")}
+            }
+            out.push("\n$summary")
+            r.last="$label   $summary"
+        },
+        "failed"=>{status="failed";r.last=cli_field(raw,"message");out.push(r.last)},
+        "left"=>{
+            if (r.v.status.get(id) ?? "")=="failed" {status="failed"}
+            let answer=cli_field(raw,"answer")
+            if answer!="" {out.push("\n→ $answer")}
+            if (try c.field("arrows")) is .Ok(arrows) {
+                let j=0u64
+                while j<d.edges.len() {
+                    let k=(arrows.index(j) ?? break).as_u64() ?? break
+                    if k<d.edges.len() {r.v.active.insert(k)}
+                    j+=1
+                }
+            }
+        },
+        _=>return
+    }
+    if out.len()>65536 {
+        let end=65536u64
+        while !out.is_char_boundary(end) {end-=1}
+        out="${out[0..end]}\n…"
+    }
+    r.v.status.insert(id.clone(),status)
+    r.v.output.insert(id.clone(),out)
+    if r.follow && r.c.question=="" && (event=="started" || event=="left") {tui_select(d,mut r.v,id)}
+    tui_aggregate(d,mut r.v,id)
+}
+priv fn tui_question_text(r:TuiRun)->str {
+    let q=r.c.question
+    let kind=cli_field(q,"kind")
+    let c=std.json.Cursor.new(q)
+    let body=""
+    if kind=="permission" && cli_field(q,"command")=="" {body.push("${r.plan}\n\n")}
+    for key in ["about","command","question","details"] {
+        let part=cli_field(q,key)
+        if part!="" {body.push("${braki.run_clean(part)}\n")}
+    }
+    if kind=="value" {
+        let default=cli_field(q,"default")
+        if default!="" {body.push("Default: ${braki.run_clean(default)}\n")}
+    }
+    if kind=="choice" {
+        let options=c.field("answers") ?? return body
+        let i=0u64
+        while true {
+            let label=(options.index(i) ?? break).str_or("label","") ?? break
+            i+=1
+            body.push("$i. ${braki.run_clean(label)}\n")
+        }
+    }
+    body
+}
+priv fn tui_question_panel(mut r:TuiRun,mut text:str,w:i64,h:i64) {
+    let .Some(palette)=tui_palette(r.v.theme) else {return}
+    let rows:Vec<str> = []
+    let width=std.num.min<i64>(96,w)
+    let body=tui_question_text(r)
+    for line in body.lines() {for row in tui_wrap(line,(width-4).to_u64()) {rows.push(row.clone())}}
+    let height=std.num.min<i64>(h,rows.len().to_i64()+5)
+    let count=(height-4).to_u64()
+    let max=std.num.max<u64>(count,rows.len())-count
+    r.scroll=std.num.min<u64>(max,r.scroll)
+    let g=tui_grid(width,height,palette)
+    tui_fill(mut g,TuiBox {w:width,h:height},1)
+    let more=if max>0 {"   ↑↓ Scroll   ${r.scroll+1} / ${max+1}"} else {""}
+    tui_put(mut g,2,0,width-4,"[braki]   Waiting$more",7)
+    for i in r.scroll..std.num.min<u64>(rows.len(),r.scroll+count) {
+        tui_put(mut g,2,(i-r.scroll).to_i64()+1,width-4,rows[i],6)
+    }
+    let kind=cli_field(r.c.question,"kind")
+    let hint=if kind=="permission" {
+        if r.answer=="yes" {"Enter to allow once   Esc cancel"} else {"y + Enter allow once   n decline"}
+    } else if kind=="choice" {"Choice number   Enter to submit"} else {"Type value   Enter to submit"}
+    tui_put(mut g,2,height-3,width-4,hint,7)
+    if kind!="permission" {
+        let start=0u64
+        if r.answer.len()>(width-6).to_u64() {
+            start=r.answer.len()-(width-6).to_u64()
+            while !r.answer.is_char_boundary(start) {start+=1}
+        }
+        tui_put(mut g,2,height-2,width-4,"› ${r.answer[start..r.answer.len()]}▏",6)
+    }
+    tui_put(mut g,2,height-1,width-4,"Tab graph   Ctrl+C stop",5)
+    tui_overlay(mut text,g,(w-width)/2,(h-height)/2,r.v.indexed)
+}
+priv fn tui_answer(mut r:TuiRun,k:TuiKey,now:u64)->Option<str> {
+    let kind=cli_field(r.c.question,"kind")
+    if k.key=="up" || k.key=="wheel-up" || k.key=="page-up" {
+        let n=if k.key=="page-up" {8u64} else {1u64}
+        r.scroll=if r.scroll>n {r.scroll-n}else{0}
+        return .None
+    }
+    if k.key=="down" || k.key=="wheel-down" || k.key=="page-down" {
+        r.scroll+=if k.key=="page-down" {8u64}else{1u64}
+        return .None
+    }
+    if k.key=="enter" && now<r.accept_at {r.accept_at=now+400000000;return .None}
+    if kind=="permission" {
+        if k.key=="n" {return .Some("no")}
+        if k.key=="enter" && r.answer=="yes" {return .Some("yes")}
+        r.answer=if k.key=="y" {"yes"} else {""}
+        return .None
+    }
+    if k.key=="bksp" {r.answer=r.answer[0..braki.tui_prev(r.answer,r.answer.len())].clone()}
+    if kind=="value" {
+        if k.key=="enter" {return .Some(r.answer.clone())}
+        if r.answer.len()<65536 {r.answer.push(k.text)}
+    }
+    if kind=="choice" {
+        if k.key=="enter" {
+            let n=std.num.parse_u64(r.answer) ?? return .None
+            if n==0 {return .None}
+            let choices=std.json.Cursor.new(r.c.question).field("answers") ?? return .None
+            let item=choices.index(n-1) ?? return .None
+            return .Some((item.field("value") ?? return .None).as_str() ?? return .None)
+        }
+        if k.text.len()==1 && k.text.byte(0)>=48 && k.text.byte(0)<=57 && r.answer.len()<10 {r.answer.push(k.text)}
+    }
+    .None
+}
