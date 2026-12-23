@@ -88,13 +88,17 @@ with tempfile.TemporaryDirectory() as home:
         out.write("diagram[Demo]\nstart = [Start]\n")
     with session(["edit", sample]) as fd:
         frame(fd)
+        # Let the bounds change between drag and release.
+        for event in (b"\x1b[<0;50;15M", b"\x1b[<32;65;16M", b"\x1b[<0;65;16m"):
+            check_layer(frame(fd, event))
         resize(fd, 128, 38)
         check_layer(frame(fd), 128, 38)
         assert b"Block name" in frame(fd, b"\x1b[<0;6;24M\x1b[<0;6;24m")
         check_layer(frame(fd, b"Check status\r"), 128, 38)
         check_layer(frame(fd, b"\x1b[<0;98;37M"), 128, 38)
         with open(sample) as saved:
-            assert "Check status" in saved.read()
+            source = saved.read()
+            assert "Check status" in source and "// @position start " in source
     with session(["run", "examples/terminal.braki", "--tui"]) as fd:
         data = frame(fd)
         check_layer(data)

@@ -34,7 +34,7 @@ priv fn studio_frame(mut s:Studio,mut display:TuiDisplay,doc:TuiDoc,w:u64,h:u64,
     if !studio_supported(s,d.title) {return .None}
     let dir=if doc.v.direction=="" || doc.v.direction=="auto" {d.placing.direction.clone()} else {doc.v.direction.clone()}
     let p=tui_plan(scene,doc.v,120,60,dir!="right" && dir!="left",true)
-    let f=tui_positions(scene,p,doc.v,120,60,0,true)
+    let f=tui_positions(scene,p,doc.v,120,60,0,true,true)
     let b=braki.svg_bounds(p)
     let width=w.to_f64()*10.0
     let px=size.x_pixels.to_u64()

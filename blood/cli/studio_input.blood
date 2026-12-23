@@ -29,7 +29,7 @@ priv fn studio_event(mut s:Studio,mut doc:TuiDoc,f:TuiFrame,k:TuiKey)->TuiKey ne
         }
         if key=="drag" || key=="click" || key=="release" {
             let pos=s.view.world(anchor)
-            let at=TuiKey {key:key.clone(),x:(pos.x/10.0).floor().to_i64()+f.off_x,y:(pos.y/16.0).floor().to_i64()+f.off_y}
+            let at=TuiKey {key:key.clone(),x:(pos.x/10.0).floor().to_i64(),y:(pos.y/16.0).floor().to_i64()}
             if key=="click" && (s.pan || tui_hit(doc.v,f,at)=="") {s.dragging=true}
             else if !doc.editing || !tui_move(mut doc,f,at) {tui_navigate(doc.d,mut doc.v,f,at,mut doc.finding)}
             return TuiKey {}

@@ -143,7 +143,7 @@ priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host
             last_w=w;last_h=h
         }
         tui_refresh(mut display)
-        let animate=w==last_w && h==last_h && studio.active && !studio.wires.is_empty() && doc.prompt.stage=="" && !doc.finding
+        let animate=studio.active && !studio.wires.is_empty() && doc.prompt.stage=="" && !doc.finding
         let keys=tui_read_keys(mut decoder,if animate {48i32} else {180i32})
         // Animation ticks reuse the fully composed scene. No re-layout or
         // font rasterization until the next real input or window resize.
