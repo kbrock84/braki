@@ -31,7 +31,10 @@ function update(target: HTMLElement, section: string, props: object) {
     target.replaceChildren(view.content)
     return
   }
-  const selector = section === 'bar' ? 'button[data-header]' : 'button,input,label,output,select,.lighting[role]'
+  // Appearance stays mounted inside the bar and patches its own controls.
+  const selector = section === 'bar'
+    ? 'button[data-header]:not(#appearance *)'
+    : 'button,input,label,output,select,.lighting[role]'
   const current = target.querySelectorAll<HTMLElement>(selector)
   view.content.querySelectorAll<HTMLElement>(selector).forEach((next, i) => {
     const el = current[i]

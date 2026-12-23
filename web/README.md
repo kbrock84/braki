@@ -26,6 +26,10 @@ Restart it after changing Blood, Rust, the icon catalog, the guide or the invest
 `npm --prefix web test` checks types, builds the site and exercises the
 editor with both compiled WebAssembly modules. Deploy only `web/dist`.
 
+For a browser check, open `/tests/header.html` on the Vite dev server. It
+uses the built Blood module to verify that Run status changes leave the
+Appearance controls intact. The page should report PASS.
+
 ## Structure plan
 
 Use [the merged editor](https://github.com/kbrock84/braki/tree/42c622e7ccc4f7cd90c1dacfc3bfe7bb3e6dae7d/web/site)
