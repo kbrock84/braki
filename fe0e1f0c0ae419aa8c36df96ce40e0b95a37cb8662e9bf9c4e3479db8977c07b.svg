@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 245" width="760" height="245" role="img" aria-label="Glass terminal editor" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<title>Glass terminal editor</title>
+<rect width="100%" height="100%" fill="#11151c"/>
+<text x="380" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#e9edf3">Glass terminal editor</text>
+<g transform="translate(24 142)">
+<path d="M147,48.5L194.7,48.5" fill="none" stroke="#78869b" stroke-width="1.5"/><path d="M201,48.5L192,52.55L192,44.45Z" fill="#78869b"/>
+<path d="M350,48.5L397.7,48.5" fill="none" stroke="#78869b" stroke-width="1.5"/><path d="M404,48.5L395,52.55L395,44.45Z" fill="#78869b"/>
+<path d="M527,48.5L564.7,48.5" fill="none" stroke="#78869b" stroke-width="1.5"/><path d="M571,48.5L562,52.55L562,44.45Z" fill="#78869b"/>
+<path d="M360,-48.5L374,-48.5Q382,-48.5 382,-40.5L382,40.65Q382,48.5 389.85,48.5L397.7,48.5" fill="none" stroke="#78869b" stroke-width="1.5"/><path d="M404,48.5L395,52.55L395,44.45Z" fill="#78869b"/>
+<g transform="translate(0 18)"><path d="M8,0H139A8,8 0 0 1 147,8V53A8,8 0 0 1 139,61H8A8,8 0 0 1 0,53V8A8,8 0 0 1 8,0Z" fill="#192a43" stroke="#558ee0" stroke-width="1.5" stroke-linejoin="round"/><text x="73.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#bed1ee">Editing and input</text><text x="73.5" y="45" font-size="12" font-weight="400" text-anchor="middle" fill="#a5b8d4">3 files +90 -7</text></g>
+<g transform="translate(191 -79)"><path d="M8,0H161A8,8 0 0 1 169,8V53A8,8 0 0 1 161,61H8A8,8 0 0 1 0,53V8A8,8 0 0 1 8,0Z" fill="#282242" stroke="#916edd" stroke-width="1.5" stroke-linejoin="round"/><text x="84.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#cfc8ed">Routing and spacing</text><text x="84.5" y="45" font-size="12" font-weight="400" text-anchor="middle" fill="#b6afd3">2 files +41 -11</text></g>
+<g transform="translate(404 18)"><path d="M8,0H115A8,8 0 0 1 123,8V53A8,8 0 0 1 115,61H8A8,8 0 0 1 0,53V8A8,8 0 0 1 8,0Z" fill="#102e36" stroke="#2ea1ab" stroke-width="1.5" stroke-linejoin="round"/><text x="61.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#b2d7de">Glass canvas</text><text x="61.5" y="45" font-size="12" font-weight="400" text-anchor="middle" fill="#9abec5">4 files +419 -0</text></g>
+<g transform="translate(201 18)"><path d="M8,0H141A8,8 0 0 1 149,8V53A8,8 0 0 1 141,61H8A8,8 0 0 1 0,53V8A8,8 0 0 1 8,0Z" fill="#173029" stroke="#4baa72" stroke-width="1.5" stroke-linejoin="round"/><text x="74.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#bbd9cd">Terminal session</text><text x="74.5" y="45" font-size="12" font-weight="400" text-anchor="middle" fill="#a2c0b4">3 files +37 -12</text></g>
+<g transform="translate(571 18)"><path d="M8,0H133A8,8 0 0 1 141,8V53A8,8 0 0 1 133,61H8A8,8 0 0 1 0,53V8A8,8 0 0 1 8,0Z" fill="#383016" stroke="#d6aa24" stroke-width="1.5" stroke-linejoin="round"/><text x="70.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#e4d9b6">Tests and guide</text><text x="70.5" y="45" font-size="12" font-weight="400" text-anchor="middle" fill="#cac09e">2 files +38 -10</text></g>
+</g>
+</svg>
