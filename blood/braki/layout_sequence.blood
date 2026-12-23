@@ -1,0 +1,156 @@
+namespace braki
+
+// A row can override first-use order. Attached notes reserve space after their owner.
+priv fn sequence_order(d:Diagram,p:DrawingPlan)->Vec<u64> {
+    let order:Vec<u64> = []
+    let seen=Set.new<u64>()
+    for g in d.groups {
+        if !g.visible {
+            for line in g.lines {
+                for id in line {
+                    let i=p.ids.get_cloned(id) ?? d.nodes.len()
+                    if i<d.nodes.len() && d.nodes[i].kind!="note" && seen.insert(i) {order.push(i)}
+                }
+            }
+        }
+    }
+    for k in 0..d.edges.len() {
+        let endpoints:Vec<u64> = [p.src[k],p.dst[k]]
+        for i in endpoints {
+            if i<d.nodes.len() && d.nodes[i].kind!="note" && seen.insert(i) {order.push(i)}
+        }
+    }
+    for i in 0..d.nodes.len() {
+        if d.nodes[i].kind!="note" && seen.insert(i) {order.push(i)}
+    }
+    order
+}
+
+priv fn sequence_columns(d:Diagram,mut p:DrawingPlan,scale:f64)->f64 {
+    let order=sequence_order(d,p)
+    let head=0.0
+    let placed=Set.new<u64>()
+    for j in 0..order.len() {
+        let i=order[j]
+        let b=p.boxes[i]
+        head=std.f64.max(head,b.h)
+        let x=0.0
+        if j>0 {
+            let last=order[j-1]
+            let prev=p.boxes[last]
+            x=prev.x+prev.w+b.w/2.0+40.0*scale
+            for k in 0..p.src.len() {
+                let a=p.src[k]
+                let z=p.dst[k]
+                if a>=d.nodes.len() || z>=d.nodes.len() {continue}
+                let other=if a==last {z} else {a}
+                if (a==last || z==last) && d.nodes[other].kind=="note" {
+                    x=std.f64.max(x,mid_x(prev)+p.boxes[other].w+32.0)
+                } else if a==last && z==last {
+                    x=std.f64.max(x,mid_x(prev)+p.captions[k].w+64.0)
+                } else if (a==i && placed.contains(z)) || (z==i && placed.contains(a)) {
+                    let prior=if a==i {z} else {a}
+                    x=std.f64.max(x,mid_x(p.boxes[prior])+p.captions[k].w+36.0)
+                }
+            }
+        }
+        p.boxes[i].x=x-b.w/2.0
+        p.guides.push(SvgBox{x})
+        placed.insert(i)
+    }
+    for i in order {p.boxes[i].y=head-p.boxes[i].h}
+    head
+}
+
+priv fn sequence_layout(d:Diagram,mut p:DrawingPlan) {
+    let scale=if d.placing.scale>0.0 {d.placing.scale} else {1.0}
+    let head=sequence_columns(d,mut p,scale)
+    let y=head+12.0
+    let n=d.nodes.len()
+    let levels:Vec<u64> = []
+    for g in d.groups {levels.push(1)}
+    let opened:Vec<u64> = []
+    for k in 0..=d.edges.len() {
+        let path:Vec<u64> = []
+        if k<d.edges.len() {
+            let i=p.ids.get_cloned(d.edges[k].group) ?? p.boxes.len()
+            while i>=n && i<p.boxes.len() && path.len()<d.groups.len() {
+                path.push(i)
+                i=p.parents[i]
+            }
+            path.reverse()
+        }
+        let shared=0
+        while shared<path.len() && shared<opened.len() && path[shared]==opened[shared] {shared+=1}
+        while opened.len()>shared {
+            let id=opened.pop() ?? return
+            y+=12.0
+            p.boxes[id].h=y-p.boxes[id].y
+        }
+        if k==d.edges.len() {break}
+        for j in shared..path.len() {
+            let i=path[j]
+            y+=14.0
+            p.boxes[i]=SvgBox{x:std.f64.INFINITY,y,w:std.f64.NEG_INFINITY}
+            y+=group_label(d.groups[i-n]).y+4.0
+            opened.push(i)
+        }
+        let a=p.src[k]
+        let z=p.dst[k]
+        if a>=n || z>=n {continue}
+        let x=mid_x(p.boxes[a])
+        let u=mid_x(p.boxes[z])
+        let left=std.f64.min(x,u)
+        let right=std.f64.max(x,u)
+        let cap=p.captions[k]
+        if d.nodes[a].kind=="note" || d.nodes[z].kind=="note" {
+            let first=d.nodes[a].kind=="note"
+            let note=if first {a} else {z}
+            left=if first {u} else {x}
+            y+=14.0*scale
+            p.boxes[note].x=left+16.0
+            p.boxes[note].y=y
+            let line=mid_y(p.boxes[note])
+            right=left+16.0+p.boxes[note].w
+            y+=p.boxes[note].h
+            p.routes[k]=[pt(x,line),pt(u,line)]
+            if first {p.routes[k][0].x=left+16.0} else {p.routes[k][1].x=left+16.0}
+            cap.x=left+16.0-cap.w/2.0
+            cap.y=line-cap.h/2.0
+        } else {
+            y+=14.0*scale+cap.h
+            if a==z {
+                p.routes[k]=[pt(x,y),pt(x+32.0,y),pt(x+32.0,y+22.0),pt(x,y+22.0)]
+                cap.x=x+38.0
+                cap.y=y+11.0-cap.h/2.0
+                y+=std.f64.max(28.0,cap.h/2.0+13.0)
+                right=x+42.0+cap.w
+            } else {
+                p.routes[k]=[pt(x,y),pt(u,y)]
+                cap.x=(x+u-cap.w)/2.0
+                cap.y=y-cap.h-3.0
+                y+=8.0
+            }
+        }
+        p.captions[k]=cap
+        for j in 0..opened.len() {
+            let id=opened[j]
+            let old=p.boxes[id]
+            p.boxes[id].x=std.f64.min(old.x,left)
+            p.boxes[id].w=std.f64.max(old.w,right)
+            levels[id-n]=std.num.max<u64>(levels[id-n],opened.len()-j)
+        }
+    }
+    for g in mut p.guides {
+        g.y=head
+        g.h=y+24.0-head
+    }
+    for i in 0..d.groups.len() {
+        let b=p.boxes[n+i]
+        if b.h>0.0 && std.f64.is_finite(b.x) {
+            let pad=12.0+levels[i].to_f64()*10.0
+            p.boxes[n+i].w=std.f64.max(b.w-b.x+2.0*pad,group_label(d.groups[i]).x+28.0)
+            p.boxes[n+i].x=b.x-pad
+        }
+    }
+}

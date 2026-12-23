@@ -5,9 +5,12 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
-execFileSync('cargo', ['rustc', '--lib', '--locked', '--release', '--target', 'wasm32-unknown-unknown', '--crate-type', 'cdylib'], { stdio: 'inherit' })
-const target = process.env.CARGO_TARGET_DIR || 'target'
-copyFileSync(`${target}/wasm32-unknown-unknown/release/braki.wasm`, 'web/public/braki.wasm')
+await import('../blood/assets.mjs')
+// The WebAssembly adapter depends only on the capability-free diagram package.
+execFileSync('blood', [
+  'build', 'braki_wasm', '--target', 'wasm32-unknown-unknown', '--emit', 'cdylib',
+  '-o', '../web/public/braki.wasm',
+], { cwd: 'blood', stdio: 'inherit' })
 copyFileSync('docs/guide.md', 'web/public/guide.md')
 copyFileSync('docs/architecture-prompt.txt', 'web/public/architecture-prompt.txt')
 

@@ -123,12 +123,15 @@ The first command previews the [investigation prompt](docs/architecture-prompt.t
 
 The review and architecture commands each offer one snapshot through a private, single-use link. Neither grants filesystem access or permission to start a workflow. Use `--no-open` to print the link without launching a browser.
 
+### Build with Blood
+
+The [Blood package and native CLI](blood/README.md) share the diagram engine with the browser. See the package guide to import Braki with `blood pkg add`, build the CLI and compare it with the current release.
+
 ### Run the site locally
 
-The editor uses Node 22.12+, Rust, and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
+The editor uses Node 22.12+ and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
 
 ```sh
-rustup target add wasm32-unknown-unknown
 npm --prefix web ci
 npm --prefix web run dev
 ```

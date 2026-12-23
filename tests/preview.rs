@@ -1,8 +1,10 @@
+mod common;
+
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
 fn pipe(args: &[&str], source: &str) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
+    let mut child = Command::new(common::binary())
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -56,7 +58,7 @@ fn previews_and_checks_reject_imports_with_stdin_positions() {
 #[test]
 fn previews_cannot_opt_into_execution() {
     for args in [["run", "missing.braki"], ["-", "--allow-code"]] {
-        let result = Command::new(env!("CARGO_BIN_EXE_braki")).args(args).arg("--safe").output().unwrap();
+        let result = Command::new(common::binary()).args(args).arg("--safe").output().unwrap();
         assert_eq!(result.status.code(), Some(2));
         assert!(String::from_utf8(result.stderr).unwrap().contains("--safe"));
     }

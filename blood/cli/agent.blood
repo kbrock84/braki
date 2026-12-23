@@ -1,0 +1,137 @@
+namespace braki_cli
+
+priv fn agent_program(agent:str)->str {
+    match agent { "claude"=>"claude", "gpt"=>"codex", "grok"=>"grok", _=>"" }
+}
+
+priv fn run_note(path:str, text:str) needs {std.sys.Fs} fails {braki.RunError} {
+    std.sys.write_text(path,text) ?? fail braki.RunError {message:"can't write $path"}
+}
+
+priv fn agent_command(agent:str, edit:bool, model:str, schema:str, prefix:str)->Vec<str>
+    needs {std.sys.Fs} fails {braki.RunError} {
+    let args:Vec<str> = []
+    if agent=="claude" {
+        args=["claude","-p","--output-format","stream-json","--verbose","--no-session-persistence",
+            "--setting-sources","user","--strict-mcp-config","--tools",
+            if edit {"Read,Glob,Grep,Edit,Write"} else {"Read,Glob,Grep"},
+            "--permission-mode",if edit {"acceptEdits"} else {"dontAsk"}]
+    } else if agent=="gpt" {
+        args=["codex","exec","--json","--ephemeral","--skip-git-repo-check","--color","never",
+            "--sandbox",if edit {"workspace-write"} else {"read-only"},"--ignore-user-config",
+            "--ignore-rules","--config","web_search=\"disabled\""]
+    } else if agent=="grok" {
+        args=["grok","--output-format","streaming-messages-json","--no-auto-update","--no-subagents",
+            "--disable-web-search","--tools",if edit {"read_file,grep,list_dir,search_replace"} else {"read_file,grep,list_dir"},
+            "--disallowed-tools","run_terminal_cmd,Agent","--deny","Bash","--deny","MCPTool",
+            "--permission-mode","dontAsk","--sandbox",if edit {"workspace"} else {"read-only"}]
+        if edit { args.push("--allow"); args.push("Edit(./**)") }
+        args.push("--prompt-file")
+        args.push("$prefix.prompt.txt")
+    } else { fail braki.RunError {message:"unknown agent '$agent'"} }
+    if !schema.is_empty() {
+        if agent=="gpt" {
+            run_note("$prefix.schema.json",schema)?
+            args.push("--output-schema")
+            args.push("$prefix.schema.json")
+        } else {
+            args.push("--json-schema")
+            args.push(schema.clone())
+        }
+    }
+    if model!="" { args.push("--model"); args.push(model.clone()) }
+    args
+}
+
+// Only retain the assistant's answer, never startup logs, tool events or raw stderr.
+priv fn agent_reply(agent:str, bytes:str, choices:Vec<str>, other:bool)->braki.RunValue fails {braki.RunError} {
+    let codex=agent=="gpt"
+    let title=if codex {"Codex"} else if agent=="claude" {"Claude"} else {"Grok"}
+    let result=braki.RunValue {}
+    let problem=""
+    let got=false
+    let data=""
+    for line in bytes.lines() {
+        let event=std.json.Cursor.new(line)
+        let kind=event.str_or("type","") ?? continue
+        if codex {
+            if kind=="item.completed" {
+                let item=event.field("item") ?? continue
+                if (item.str_or("type","") ?? "")=="agent_message" {
+                    result.result=(item.field("text") ?? continue).as_str() ?? continue
+                    got=true
+                }
+            }
+            if kind=="turn.failed" {
+                problem=(event.field("error") ?? continue).str_or("message","") ?? ""
+                got=false
+            }
+            if kind!="turn.completed" { continue }
+        } else {
+            if kind!="result" { continue }
+            result.result=event.str_or("result","") ?? ""
+            if event.bool_or("is_error",true) ?? true { problem=result.result.clone(); break }
+            got=true
+            if (event.get_field("structured_output") ?? .None) is .Some(structured) {
+                data=std.text.from_utf8_slice(structured.raw() ?? continue) ?? ""
+            }
+        }
+        if (event.get_field("usage") ?? .None) is .Some(usage) {
+            for k in ["input_tokens","output_tokens","cache_creation_input_tokens","cache_read_input_tokens"] {
+                let count=usage.u64_or(k,0) ?? 0
+                result.tokens+=std.num.min<u64>(count,std.u64.MAX-result.tokens)
+            }
+        }
+        if !codex { break }
+    }
+    if !got {
+        if problem=="" { problem="it gave no answer; check ${agent_program(agent)}" }
+        fail braki.RunError {message:"$title stopped: $problem"}
+    }
+    if !choices.is_empty() {
+        if data=="" { data=result.result.trim() }
+        let json=std.json.Cursor.new(data)
+        let answer=(json.field("answer") ?? fail braki.RunError {message:"$title didn't decide"}).as_str() ?? fail braki.RunError {message:"$title didn't decide"}
+        result.answer=braki.run_same(choices,answer)
+        if result.answer.is_none() && !(other && answer.trim().lower()=="none of these") {
+            fail braki.RunError {message:"$title chose '$answer', which is none of the answers"}
+        }
+        result.result=json.str_or("result","") ?? ""
+    }
+    result.result=result.result.trim()
+    result
+}
+
+priv struct AgentTask {
+    agent:str, folder:str, prefix:str, minutes:f64
+    env:Option<Vec<str>> = .None, edit:bool=false, model:str="", choices:Vec<str> = [], other:bool=false
+}
+priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>)->braki.RunValue needs { std.sys.Process,std.sys.Fs } fails {braki.RunError} {
+    let prompt=text.clone()
+    let schema=""
+    if !task.choices.is_empty() {
+        let options=task.choices.clone()
+        if task.other { options.push("none of these") }
+        let quoted:Vec<str> = []
+        for option in options { quoted.push(std.json.encode(option)) }
+        let list=std.text.join(quoted,", ")
+        prompt.push("\n\nWhen you are done, decide. `answer` is exactly one of: $list. `result` is what you found, for whoever carries on from here.")
+        schema="{\"type\":\"object\",\"properties\":{\"answer\":{\"type\":\"string\",\"enum\":${std.json.encode(options)}},\"result\":{\"type\":\"string\"}},\"required\":[\"answer\",\"result\"],\"additionalProperties\":false}"
+    }
+    run_note("${task.prefix}.prompt.txt",prompt)?
+    let args=agent_command(task.agent,task.edit,task.model,schema,task.prefix)?
+    let grok=task.agent=="grok"
+    let output=run_child(args,task.folder,if grok {""} else {prompt},task.minutes,task.env,stop)?
+    let result=agent_reply(task.agent,output.stdout,task.choices,task.other)?
+    run_note("${task.prefix}.result.txt",result.result)?
+    result
+}
+
+pub fn agent_report(agent:str, folder:str, prompt:str, notes:str, minutes:f64)->Result<str,str> needs { std.sys.Host, std.tasks.Tasks } {
+    let task=AgentTask {env:run_environment(agent=="grok"),agent:agent.clone(),folder:folder.clone(),prefix:"$notes/1-report-1",minutes}
+    let job=RunJob {i:0,round:1,step:braki.RunStep {node:braki.Node {},kind:agent.clone(),label:"Report",text:""},
+        folder:folder.clone(),minutes,prefix:task.prefix,env:task.env,input:prompt.clone()}
+    let outcomes=run_batch([move job]) catch {braki.RunError {message}=>return .Err(braki.run_clean(message))}
+    if outcomes[0].problem!="" { return .Err(braki.run_clean(outcomes[0].problem)) }
+    .Ok(outcomes[0].value.result.clone())
+}

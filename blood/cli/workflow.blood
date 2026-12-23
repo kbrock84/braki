@@ -1,0 +1,154 @@
+namespace braki_cli
+
+priv fn run_probe(agent:str, folder:str)->str needs {std.sys.Host} {
+    let program=agent_program(agent)
+    if std.sys.which(program,.AllowScripts).is_none() { return "there is no program called '$program'" }
+    let problem="'$program' is installed but doesn't start"
+    let out=run_process([program.clone(),"--version"],folder,"",1.0,.None) ?? return problem
+    if run_code(out.status)==0 {""} else {problem}
+}
+
+priv fn run_git(folder:str, args:Vec<str>)->str needs {std.sys.Host} fails {braki.RunError} {
+    let argv:Vec<str> = ["git","-C",folder.clone()]
+    for arg in args { argv.push(arg.clone()) }
+    let out=run_process(argv,folder,"",1.0,.None)?
+    if run_code(out.status)!=0 { fail braki.RunError {message:out.stderr.trim()} }
+    out.stdout.trim()
+}
+
+priv fn run_preflight(plan:braki.RunPlan, settings:Settings, cwd:str) needs {std.sys.Host} fails {braki.RunError} {
+    let missing=""
+    let probed=Set.new<str>()
+    for i in plan.used {
+        let step=plan.steps[i]
+        if step.kind=="run" {
+            let program=step.args[0].source
+            if !program.contains("/") && !program.contains("\\") && std.sys.which(program,.AllowScripts).is_none() {
+                missing.push("\n- '${step.label}' needs a program called '$program', which isn't installed")
+            }
+        } else if braki.run_act(step.kind) && step.kind!="ask" && probed.insert(step.kind.clone()) {
+            let reason=run_probe(step.kind,cwd)
+            if reason!="" { missing.push("\n- '${step.label}' needs ${step.kind}, and $reason") }
+        }
+        if step.node.can_edit && !settings.here {
+            let git=run_git(cwd,["rev-parse","--verify","HEAD"]) ?? ""
+            if git=="" { missing.push("\n- '${step.label}' can change files, so it needs a repository with a commit. Pass --here to let it change this folder instead.") }
+        }
+    }
+    if !missing.is_empty() { fail braki.RunError {message:"this can't run yet, so nothing was started$missing"} }
+    for key in settings.set.keys_view() {
+        let known=false
+        for s in plan.steps { if s.kind!="" && s.node.id==key { known=true } }
+        if !known { fail braki.RunError {message:"--set $key: there is no input or question with that name"} }
+    }
+}
+
+priv struct RunCopy { branch:str, start:str, root:str, link:str }
+priv fn run_copy(mut desk:RunDesk, name:str)->RunCopy needs {std.sys.Host} fails {braki.RunError} {
+    let folder=desk.original
+    let start=run_git(folder,["rev-parse","--verify","HEAD"])?
+    let prefix=run_git(folder,["rev-parse","--show-prefix"])?
+    let root="${desk.notes}/copy"
+    let branch="braki/$name"
+    let dirty=run_git(folder,["status","--porcelain"])?!=""
+    run_git(folder,["worktree","add","--quiet","-b",branch.clone(),root.clone(),start.clone()])?
+    let link=std.sys.Fs.read_text("$root/.git") ?? fail braki.RunError {message:"the copy can't be read"}
+    desk.folder=root.clone()
+    if prefix!="" {
+        let sub=std.sys.Fs.resolve("$root/$prefix") ?? ""
+        if sub.starts_with("$root/") || sub.starts_with("$root\\") { desk.folder=sub }
+    }
+    std.sys.Stdio.eprintln(braki.run_clean("working in a copy: ${desk.folder}"))
+    if dirty { std.sys.Stdio.eprintln("the copy starts from your last commit, without uncommitted changes") }
+    RunCopy {branch,start,root,link}
+}
+
+// Never run git against a copy whose repository pointer was changed by a step.
+priv fn run_remove_copy(folder:str, copy:RunCopy)->bool needs {std.sys.Host} {
+    let link=std.sys.Fs.read_text("${copy.root}/.git") ?? return false
+    if link!=copy.link { return false }
+    if (run_git(copy.root,["status","--porcelain"]) ?? return false)!="" { return false }
+    if (run_git(copy.root,["rev-parse","HEAD"]) ?? return false)!=copy.start { return false }
+    if (run_git(folder,["rev-parse",copy.branch.clone()]) ?? return false)!=copy.start { return false }
+    run_git(folder,["worktree","remove",copy.root.clone()]) ?? return false
+    run_git(folder,["update-ref","-d","refs/heads/${copy.branch}",copy.start.clone()]) ?? return false
+    true
+}
+
+priv fn run_description_key(desk:RunDesk, plan:braki.RunPlan)->str {
+    let parts:Vec<str> = ["plan",std.text.show(desk.settings.here)]
+    for s in plan.steps {
+        parts.push(std.json.encode<Vec<str>>([s.node.id.clone(),s.kind.clone(),s.label.clone(),s.text.clone(),
+            s.node.model.clone(),std.text.show(s.node.can_edit),std.text.show(s.times),std.text.show(s.node.has_text)]))
+    }
+    for a in plan.arrows { parts.push("${a.src}/${a.dst}/${a.answer}") }
+    run_key(desk,run_hash(parts))
+}
+
+priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
+    let cwd=run_cwd()
+    if cwd=="" { fail braki.RunError {message:"can't find your working directory"} }
+    let settings=options.clone()
+    if settings.agent=="" {
+        for step in d.nodes {
+            if step.step && step.kind=="prompt" {
+                for agent in ["claude","gpt","grok"] {
+                    if run_probe(agent,cwd)=="" { settings.agent=agent.clone(); break }
+                }
+                break
+            }
+        }
+    }
+    let plan=braki.run_build(d,settings.agent)
+    if !plan.errors.is_empty() { fail braki.RunError {message:plan.errors[0].message.clone()} }
+    let title=if d.title=="" {"This diagram"} else {d.title}
+    let shown=braki.run_clean("$title would run in $cwd\n\n${workflow_plan(d,settings)}\n")
+    std.sys.Stdio.eprintln(shown)
+    if settings.show_only { return 0 }
+    run_preflight(plan,settings,cwd)?
+    let base=std.sys.Env.var("BRAKI_HOME") ?? ""
+    let usual=std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? "")
+    let home=if std.path.is_abs(base) {base} else if std.path.is_abs(usual) {"$usual/.braki"} else {fail braki.RunError {message:"can't find your home folder"}}
+    if settings.here && plan.editing && std.path.is_under_in(std.path.host_flavor(),home,cwd) {
+        fail braki.RunError {message:"agents could change what you agreed to from here; run it in a folder of its own"}
+    }
+    let desk=RunDesk {settings:settings.clone(),folder:cwd.clone(),original:cwd.clone(),home:home.clone()}
+    if settings.live {live_emit(bus,"ready")}
+    if settings.from_editor || !settings.yes {
+        let key=run_description_key(desk,plan)
+        let req=RunQuestion {written:shown.clone(),key,always:"this exact plan, in this folder",
+            missing:"nobody is here to agree to this plan; run it in a terminal, or pass --yes if you have read it"}
+        run_permission(bus,desk,req,plan.steps[0])?
+    }
+    for i in plan.inputs {
+        let s=plan.steps[i]
+        let value=run_input(bus,desk,s,i)?
+        if settings.live { live_emit(bus,"{\"event\":\"input\",\"index\":$i,\"value\":${std.json.encode(value)}}") }
+        desk.results.insert(s.node.id.clone(),braki.RunValue {result:value.clone()})
+    }
+    run_dir(home)?
+    run_dir("$home/runs")?
+    let filename=std.path.file_name(file) ?? "run"
+    let stem=run_slug(filename.split(".")[0])
+    let nonce=std.sys.Random.bytes(8) ?? fail braki.RunError {message:"cannot allocate a run directory"}
+    let name="$stem-${std.enc.hex_str(nonce)}"
+    desk.notes="$home/runs/$name"
+    std.sys.Fs.create_dir_mode(desk.notes,448) ?? fail braki.RunError {message:"cannot create a run directory"}
+    let copy:Option<RunCopy> = if plan.editing && !settings.here { .Some(run_copy(mut desk,name)?) } else {.None}
+    let problem=try { run_loop(bus,mut desk,plan)?; "" } catch { braki.RunError {message}=>message }
+    let result=if problem=="" {"done"} else {problem}
+    let said=braki.run_clean(result)
+    if desk.tokens>0 { said.push(", ${desk.tokens} tokens") }
+    if copy is .Some(c) {
+        if !run_remove_copy(cwd,c) { said.push("\nchanges are on the branch ${c.branch}, in ${braki.run_clean(c.root)}") }
+    }
+    std.sys.Stdio.eprintln("$said\neverything the steps said is in ${braki.run_clean(desk.notes)}")
+    if problem=="" {0} else {1}
+}
+
+priv fn perform(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} {
+    run_start(bus,d,file,settings) catch { braki.RunError {message}=>{
+        std.sys.Stdio.eprintln("braki: ${braki.run_clean(message)}")
+        1
+    } }
+}

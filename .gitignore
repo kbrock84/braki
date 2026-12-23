@@ -8,3 +8,5 @@ web/public/guide.md
 web/.generated/
 web/blood/.blood/
 web/blood/icons.blood
+blood/.blood/
+blood/cli/assets.blood

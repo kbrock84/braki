@@ -1,0 +1,98 @@
+namespace braki_wasm
+
+// Browser imports are relative to the containing diagram and limited
+// to names in the request. This package has no filesystem capabilities.
+@derive(std.Json)
+priv struct EditorRequest {
+    catalog:bool=false
+    name:str="diagram.braki"
+    source:str=""
+    dark:bool=false
+    files:Map<str,str> = Map.new()
+}
+
+priv fn editor_catalog()->str {
+    let icons:Vec<str> = []
+    for name in braki.svg_icons() {
+        icons.push("[${std.json.encode(name)},${std.json.encode(braki.svg_icon_path(name))}]")
+    }
+    "{\"icons\":[${std.text.join(icons,",")}],\"types\":${std.json.encode(braki.BUILTIN_TYPES)}}"
+}
+
+priv fn optional_str(s:str)->str {
+    if s.is_empty() {"null"} else {std.json.encode(s)}
+}
+
+priv fn editor_node(n:braki.Node)->str {
+    let file=if n.look.template.ends_with(".braki") {optional_str(n.look.template)} else {"null"}
+    "{\"id\":${std.json.encode(n.id)},\"kind\":${std.json.encode(n.kind)},\"text\":${std.json.encode(n.label)},\"group\":${optional_str(n.group)},\"file\":$file,\"color\":${optional_str(n.look.color)},\"source\":${n.source}}"
+}
+
+priv fn editor_issue(e:braki.Diagnostic)->str {
+    "{\"file\":${std.json.encode(e.file)},\"line\":${e.line},\"column\":${e.column},\"error\":${!e.warning},\"message\":${std.json.encode(e.message)},\"hint\":${optional_str(e.hint)}}"
+}
+
+priv fn editor_result(req:EditorRequest)->str {
+    if req.catalog {return editor_catalog()}
+    let files=Map.new<str,str>()
+    for key in req.files.keys_view() {
+        if key.ends_with(".braki") && !key.contains("\\") && !key.starts_with("/") && !key.split("/").contains("..") {
+            files.insert(key.clone(),req.files.get(key) ?? "")
+        }
+    }
+    let d=braki.compile_source(req.source,req.name,files,false,true)
+    let issues:Vec<str> = []
+    let valid=true
+    for e in d.diagnostics {
+        issues.push(editor_issue(e))
+        if !e.warning {valid=false}
+    }
+    let nodes:Vec<str> = []
+    let steps=false
+    for n in d.nodes {
+        nodes.push(editor_node(n))
+        if n.step {steps=true}
+    }
+    for n in d.inputs {
+        nodes.push(editor_node(n))
+        if n.step {steps=true}
+    }
+    for g in d.groups {
+        let kind=if g.visible {"group"} else {"layout"}
+        nodes.push("{\"id\":${std.json.encode(g.id)},\"kind\":\"$kind\",\"text\":${std.json.encode(g.label)},\"group\":${optional_str(g.group)},\"source\":${g.source}}")
+    }
+    let links:Vec<str> = []
+    for e in d.edges {
+        links.push("{\"from\":${std.json.encode(e.from)},\"to\":${std.json.encode(e.to)},\"label\":${std.json.encode(e.label)},\"outcome\":${std.json.encode(e.outcome)},\"back\":${e.arrow_start},\"arrow\":${e.arrow_end},\"dashed\":${e.look.dashed},\"source\":${e.source}}")
+    }
+    let runnable=valid && steps
+    if runnable {
+        for e in braki.workflow_errors(d) {
+            issues.push(editor_issue(e))
+            if !e.warning {runnable=false}
+        }
+    }
+    let svg=if valid {std.json.encode(braki.render(d,req.dark,false,false,false))} else {"null"}
+    let direction=match d.placing.direction {
+        "up"=>"Up", "left"=>"Left", "right"=>"Right", _=>"Down"
+    }
+    let result="{\"title\":${std.json.encode(d.title)},\"titleRange\":${d.title_range},\"nodeNames\":${d.names},"
+    result.push("\"nodes\":[${std.text.join(nodes,",")}],\"edges\":[${std.text.join(links,",")}],")
+    result.push("\"direction\":\"$direction\",\"svg\":$svg,\"issues\":[${std.text.join(issues,",")}],")
+    result.push("\"hasSteps\":$steps,\"valid\":$valid,\"runnable\":$runnable}")
+    result
+}
+
+// Match the UI bridge. Invalid requests never masquerade as empty diagrams.
+// Larger results report their required capacity before copying any bytes.
+@export("inspect_source")
+pub fn inspect_source(input:[u8],mut out:[u8])->u32 {
+    let text=std.text.from_utf8_slice(input) ?? return std.u32.MAX
+    let request=std.json.decode<EditorRequest>(text) ?? return std.u32.MAX
+    let json=editor_result(request)
+    let bytes:[u8]=json
+    if bytes.len()<=out.len() {
+        for i in 0..bytes.len() {out[i]=bytes[i]}
+    }
+    bytes.len().to_u32()
+}

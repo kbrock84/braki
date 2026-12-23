@@ -1,0 +1,40 @@
+braki - diagrams from brackets
+
+  braki <file.braki>           draw it to <file>.svg
+  braki <file.braki> -o x.html draw it to a named .svg or .html file
+  braki check <file.braki>     report mistakes without writing anything
+  braki edit                   open braki.dev for this folder, .braki/ and diagrams/
+  braki edit <folder>          connect just that folder (use . for this folder only)
+      --discover               include diagrams recursively under the chosen folder
+  braki review <patch>         open a change graph from a patch, e.g. git diff | braki review -
+  braki architecture [folder]  investigate the architecture with a read-only agent
+      --context <file>         include notes on external systems in the investigation
+      --plan                   print the investigation prompt without contacting an agent
+      -o <file.json>           save the agent's report instead of opening the editor
+  braki run <file.braki>       run its steps, after showing you what they do
+  braki guide                  print the language guide, e.g. for an LLM's prompt
+
+Use - as the file to read from stdin, and -o - to write to stdout.
+
+  -o, --output <file>   where to write; the extension picks SVG or HTML
+  -f, --format <format> svg or html, when the extension doesn't say
+      --theme <theme>   light or dark, unless the diagram chooses
+      --safe            check or render a standalone SVG without file imports or active links
+      --root <folder>   folder that open() and use() may read from (default: the diagram's own)
+      --allow-code      let open() run .tsx and .jsx templates, using your Node.js
+
+When running:
+      --live            show it on a page in your browser, and answer there
+      --no-open         print the address instead of opening it (also for edit, review and architecture)
+      --plan            only show what would run
+      --set name=value  answer an input or a question, instead of being asked
+      --agent <name>    claude, gpt or grok, for steps that say prompt
+      --here            let agents that can edit change this folder, not a copy of the repository
+      --minutes <n>     the most time for one step (default: 30)
+      --tokens <n>      start no more agents after this many (default: 5000000)
+      --yes             start without asking; commands are still asked about
+      --allow <command> don't ask about this command, written as in the diagram
+      --json            print what happens as JSON, one event on each line
+
+  -h, --help
+  -V, --version

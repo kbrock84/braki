@@ -1,0 +1,42 @@
+namespace braki_cli
+
+priv fn components(mut d:braki.Diagram,dark:bool) needs {std.sys.Host} fails {Usage} {
+    let requests=""
+    let ids:Vec<u64> = []
+    for i in 0..d.nodes.len() {
+        let n=d.nodes[i]
+        let file=n.look.template
+        if !file.ends_with(".jsx") && !file.ends_with(".tsx") {continue}
+        let abs=d.files.get(file) ?? fail Usage {message:"missing $file"}
+        let path=std.json.encode(abs)
+        let colors=braki.component_colors(n,if d.theme=="" {dark} else {d.theme=="dark"})
+        let props="{\"name\":${std.json.encode(n.name)},\"type\":${std.json.encode(n.kind)},\"label\":${std.json.encode(n.label)},\"details\":${std.json.encode(n.details)},\"fill\":${std.json.encode(colors[0])},\"stroke\":${std.json.encode(colors[1])},\"text\":${std.json.encode(colors[2])}}"
+        requests.push("{\"file\":$path}\n{\"file\":$path,\"props\":$props}\n")
+        ids.push(i)
+    }
+    if ids.is_empty() {return}
+    let argv:Vec<str> = ["node","--input-type=commonjs","-e",cli_components()]
+    let output=run_process(argv,run_cwd(),requests,1.0,.None) catch {braki.RunError {message}=>fail Usage {message}}
+    let lines=output.stdout.lines()
+    if lines.len()!=ids.len()*2 {fail Usage {message:"the component helper stopped"}}
+    for k in 0..ids.len() {
+        let i=ids[k]
+        let key="${d.nodes[i].id}.component.html"
+        let size=lines[k*2]
+        let answer=lines[k*2+1]
+        for reply in [size.clone(),answer.clone()] {
+            let error=cli_field(reply,"error")
+            if error!="" {fail Usage {message:error}}
+        }
+        let values=std.json.Cursor.new(size).field("ok") ?? fail Usage {message:"missing component size"}
+        if (std.text.from_utf8_slice(values.raw() ?? []) ?? "")!="null" {
+            let bad=Usage {message:"size must look like [200, 64]"}
+            let w=(values.index(0) ?? fail bad).as_f64() ?? fail bad
+            let h=(values.index(1) ?? fail bad).as_f64() ?? fail bad
+            if w<=0.0 || h<=0.0 {fail bad}
+            if d.nodes[i].look.width==0.0 {d.nodes[i].look.width=w;d.nodes[i].look.height=h}
+        }
+        d.nodes[i].look.template=key.clone()
+        d.files.insert(key,cli_field(answer,"ok"))
+    }
+}

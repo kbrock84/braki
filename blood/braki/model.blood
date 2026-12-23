@@ -1,0 +1,44 @@
+namespace braki
+
+@derive(std.Json)
+pub struct Look {
+    pub shape:str="", pub icon:str="", pub color:str="", pub fill:str=""
+    pub dashed:bool=false, pub thick:bool=false, pub faded:bool=false
+    pub width:f64=0.0, pub height:f64=0.0, pub href:str="", pub template:str=""
+}
+@derive(std.Json)
+pub struct Placing {
+    pub arrangement:str="flow", pub direction:str="", pub across:str="middle", pub down:str="middle"
+    pub gap_x:f64=-1.0, pub gap_y:f64=-1.0, pub scale:f64=0.0, pub equal:bool=false
+}
+@derive(std.Json)
+pub struct Node {
+    pub id:str="", pub name:str="", pub kind:str="", pub label:str="", pub details:Vec<str> = []
+    pub look:Look=Look {}, pub group:str="", pub start:u64=0, pub end:u64=0
+    pub step:bool=false, pub text:str="", pub has_text:bool=false, pub can_edit:bool=false
+    pub model:str="", pub times:u64=0, pub source:str="null"
+}
+@derive(std.Json)
+pub struct Group {
+    pub id:str="", pub label:str="", pub look:Look=Look {}, pub group:str="", pub visible:bool=true
+    pub placing:Placing=Placing {}, pub lines:Vec<Vec<str>> = [], pub source:str="null"
+}
+@derive(std.Json)
+pub struct Edge {
+    pub from:str="", pub to:str="", pub label:str="", pub outcome:str="", pub arrow_start:bool=false
+    pub arrow_end:bool=true, pub look:Look=Look {}, pub group:str="", pub source:str="null"
+}
+@derive(std.Json)
+pub struct Diagnostic {
+    pub missing:str=""
+    pub message:str="", pub hint:str="", pub file:str="", pub line:u64=1, pub column:u64=1
+    pub frame:str="", pub warning:bool=false
+}
+@derive(std.Json)
+pub struct Diagram {
+    pub files:Map<str,str> = Map.new()
+    pub title:str="", pub layout:str="", pub theme:str="", pub placing:Placing=Placing {}
+    pub lines:Vec<Vec<str>> = [], pub nodes:Vec<Node> = [], pub inputs:Vec<Node> = []
+    pub groups:Vec<Group> = [], pub edges:Vec<Edge> = [], pub diagnostics:Vec<Diagnostic> = []
+    pub title_range:str="null", pub names:str="[]"
+}

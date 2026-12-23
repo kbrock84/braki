@@ -1,0 +1,96 @@
+namespace braki
+
+priv struct SvgSheet {body:str="",w:f64=0.0,h:f64=0.0,bg:str="#ffffff"}
+
+priv fn svg_mark(kind:str,index:u64,value:str,marks:bool)->str {
+    if marks {"<g data-$kind=\"$index\">$value</g>"} else {value.clone()}
+}
+
+priv fn svg_sheet(d:Diagram,dark:bool,marks:bool,safe:bool,outer:Vec<str>,plugin:Plugin)->SvgSheet {
+    let night=if d.theme=="" {dark} else {d.theme=="dark"}
+    let t=if night {SvgTheme{dark:true,bg:"#11151c",ink:"#e9edf3"}} else {SvgTheme{}}
+    let nodes:Vec<SvgNode> = []
+    for n in d.nodes {
+        let s=svg_measure(n)
+        if !safe && n.look.template!="" {svg_embed(d,n,mut s,t,outer,plugin)}
+        nodes.push(move s)
+    }
+    let p=layout_plan(d,nodes)
+    if !plugin_layout(plugin,d,mut p) {
+        if d.layout=="sequence" {sequence_layout(d,mut p)} else {flow_layout(d,mut p)}
+    }
+    let b=svg_bounds(p)
+    let title=svg_block(d.title,18.0,600.0)
+    let above=if d.title=="" {0.0} else {title.height+16.0}
+    let w=std.f64.ceil(std.f64.max(b.w,title.width)+48.0)
+    let h=std.f64.ceil(b.h+above+48.0)
+    let body=svg_text(title,w/2.0,24.0,t.ink,600,"middle")
+    if body!="" {body.push("\n")}
+    body.push("<g transform=\"translate(${svg_num((w-b.w)/2.0-b.x)} ${svg_num(24.0+above-b.y)})\">\n")
+    let groups:Vec<u64> = []
+    for i in 0..d.groups.len() {
+        if d.groups[i].visible && p.boxes[d.nodes.len()+i].w>0.0 {groups.push(i)}
+    }
+    groups.sort_by_key(|i| {
+        let dep=0
+        let id=i+d.nodes.len()
+        while id<p.parents.len() && dep<p.parents.len() {dep+=1
+            id=p.parents[id]}
+        dep
+    })
+    for i in groups {
+        let rect=p.boxes[d.nodes.len()+i]
+        body.push(svg_group(d.groups[i],rect,t,safe,plugin))
+        body.push("\n")
+    }
+    let faint=svg_mix(t.bg,t.ink,0.25)
+    for g in p.guides {
+        body.push("<path d=\"M${pair(g.x,g.y)}L${pair(g.x,g.y+g.h)}\" stroke=\"$faint\" stroke-dasharray=\"3 4\" fill=\"none\"/>\n")
+    }
+    for i in 0..d.edges.len() {
+        if p.routes[i].len()<2 {continue}
+        body.push(svg_mark("edge",i,svg_edge(d.edges[i],p.routes[i],t,safe),marks))
+        body.push("\n")
+    }
+    for i in 0..nodes.len() {
+        nodes[i].box=p.boxes[i]
+        body.push(svg_mark("step",i,svg_draw_node(d.nodes[i],nodes[i],t,safe,plugin),marks))
+        body.push("\n")
+    }
+    for i in 0..p.labels.len() {
+        let cap=p.captions[i]
+        if cap.w==0.0 || p.routes[i].len()<2 {continue}
+        let bg=t.bg.clone()
+        for j in groups {
+            let box=p.boxes[j+d.nodes.len()]
+            if mid_x(cap)>=box.x && mid_x(cap)<=box.x+box.w && mid_y(cap)>=box.y && mid_y(cap)<=box.y+box.h {
+                bg=group_bg(d.groups[j].look,t)
+            }
+        }
+        body.push(svg_mark("edge",i,svg_caption(d.edges[i],p.labels[i],cap,bg,t,safe),marks))
+        body.push("\n")
+    }
+    body.push("</g>")
+    SvgSheet{body,w,h,bg:t.bg}
+}
+
+pub fn render(d:Diagram,dark:bool,html:bool,marks:bool,safe:bool)->str {
+    render_custom(d,dark,html,marks,safe,Plugin{})
+}
+
+pub fn render_custom(d:Diagram,dark:bool,html:bool,marks:bool,safe:bool,plugin:Plugin)->str {
+    let sheet=svg_sheet(d,dark,marks,safe,[],plugin)
+    let w=svg_num(sheet.w)
+    let h=svg_num(sheet.h)
+    let name=if d.title=="" {"Diagram"} else {xml_escape(d.title)}
+    let out=""
+    if html && !safe {
+        out.push("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>$name</title>\n<style>\nbody { margin: 0; min-height: 100vh; display: grid; place-items: center; background: ${sheet.bg}; }\nbody > svg { max-width: 100%; height: auto; }\n</style>\n</head>\n<body>\n")
+    }
+    let font="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif"
+    out.push("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 $w $h\" width=\"$w\" height=\"$h\" role=\"img\" aria-label=\"$name\" font-family=\"$font\">\n")
+    if d.title!="" {out.push("<title>$name</title>\n")}
+    out.push("<rect width=\"100%\" height=\"100%\" fill=\"${sheet.bg}\"/>\n${sheet.body}\n</svg>\n")
+    if html && !safe {out.push("</body>\n</html>\n")}
+    out
+}

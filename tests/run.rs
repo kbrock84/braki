@@ -1,5 +1,7 @@
 //! Runs whole diagrams with the real program, and with agents that only pretend to be Claude, Codex and Grok.
 
+mod common;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -80,7 +82,7 @@ impl Place {
         fs::write(self.work().join("flow.braki"), source).unwrap();
         let path = env::var_os("PATH").unwrap();
         let path = env::join_paths(std::iter::once(self.0.join("bin")).chain(env::split_paths(&path))).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_braki"))
+        let output = Command::new(common::binary())
             .args(arguments)
             .current_dir(self.work())
             .env("PATH", path)
@@ -138,7 +140,7 @@ fn interrupting_an_investigation_stops_its_agent() {
         "#!/bin/sh\nif [ \"$1\" = --version ]; then exit 0; fi\necho $$ > agent.pid\nexec /bin/sleep 10\n",
     )
     .unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
+    let mut child = Command::new(common::binary())
         .args(["architecture", ".", "--yes", "--agent", "gpt", "-o", "out.json"])
         .current_dir(place.work())
         .env("PATH", place.0.join("bin"))
@@ -441,7 +443,7 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
     let place = Place::new("editor");
     let path = env::var_os("PATH").unwrap();
     let path = env::join_paths(std::iter::once(place.0.join("bin")).chain(env::split_paths(&path))).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
+    let mut child = Command::new(common::binary())
         .args(["edit", "--no-open"])
         .current_dir(place.work())
         .env("PATH", &path)
@@ -476,7 +478,7 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
 
     // Approval keys include the exact folder spelling. Use the same canonical
     // path as the editor child even when Windows gives TEMP a short name.
-    let mut cli = Command::new(env!("CARGO_BIN_EXE_braki"))
+    let mut cli = Command::new(common::binary())
         .args(["run", "flow.braki", "--live", "--no-open"])
         .current_dir(place.work().canonicalize().unwrap())
         .env("PATH", path)
@@ -533,7 +535,7 @@ fn a_page_can_run_everything() {
         fs::write(place.work().join("flow.braki"), source).unwrap();
         let path = env::var_os("PATH").unwrap();
         let path = env::join_paths(std::iter::once(place.0.join("bin")).chain(env::split_paths(&path))).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
+        let mut child = Command::new(common::binary())
             .args(["run", "flow.braki", "--live", "--no-open"])
             .current_dir(place.work())
             .env("PATH", path)

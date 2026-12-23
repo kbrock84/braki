@@ -1,0 +1,119 @@
+namespace braki
+
+priv fn arrange_children(d:Diagram,mut p:DrawingPlan,id:u64,place:Placing,rows:Vec<Vec<str>>,depth:u64)->XY {
+    let cells:Vec<TrackCell> = []
+    let order=Map.new<u64,u64>()
+    for j in 0..rows.len() {
+        for i in 0..rows[j].len() {
+            let child=p.ids.get_cloned(rows[j][i]) ?? p.boxes.len()
+            if child>=p.boxes.len() || order.contains(child) || p.parents[child]!=id {continue}
+            let row=if place.arrangement=="row" {0} else if place.arrangement=="column" {cells.len()} else {j}
+            let col=if place.arrangement=="column" {0} else if place.arrangement=="row" {cells.len()} else {i}
+            order.insert(child,cells.len())
+            cells.push(TrackCell{id:child,row,col})
+        }
+    }
+    for child in 0..p.boxes.len() {
+        if p.parents[child]==id && !order.contains(child) {
+            order.insert(child,cells.len())
+            cells.push(TrackCell{id:child,col:cells.len()})
+        }
+    }
+    let largest=XY{}
+    let frame=XY{}
+    for cell in cells {
+        let i=cell.id
+        if i>=d.nodes.len() && depth<128 {
+            let g=d.groups[i-d.nodes.len()]
+            let sub=g.placing.clone()
+            if sub.scale==0.0 {sub.scale=place.scale}
+            if sub.direction=="" {sub.direction=place.direction.clone()}
+            let size=arrange_children(d,mut p,i,sub,g.lines,depth+1)
+            p.boxes[i].w=size.x
+            p.boxes[i].h=size.y
+            if g.visible {
+                frame.x=std.f64.max(frame.x,size.x)
+                frame.y=std.f64.max(frame.y,size.y)
+            }
+        } else if i<d.nodes.len() && d.nodes[i].look.template=="" {
+            largest.x=std.f64.max(largest.x,p.boxes[i].w)
+            largest.y=std.f64.max(largest.y,p.boxes[i].h)
+        }
+    }
+    if place.equal {
+        for c in cells {
+            if c.id<d.nodes.len() && d.nodes[c.id].look.template=="" {
+                p.boxes[c.id].w=largest.x
+                p.boxes[c.id].h=largest.y
+            } else if c.id>=d.nodes.len() && d.groups[c.id-d.nodes.len()].visible {
+                let box=p.boxes[c.id]
+                for child in 0..p.boxes.len() {
+                    if p.parents[child]==c.id {
+                        p.boxes[child].x+=(frame.x-box.w)/2.0
+                        p.boxes[child].y+=(frame.y-box.h)/2.0
+                    }
+                }
+                p.boxes[c.id].w=frame.x
+                p.boxes[c.id].h=frame.y
+            }
+        }
+    }
+    let links:Vec<LocalLink> = []
+    for k in 0..p.src.len() {
+        let a=layout_child(p.parents,p.src[k],id)
+        let b=layout_child(p.parents,p.dst[k],id)
+        if a!=b {
+            let from=order.get(a) ?? continue
+            let to=order.get(b) ?? continue
+            links.push(LocalLink{a:from,b:to,k})
+        }
+    }
+    let size=if place.arrangement=="flow" {flow_tracks(place,cells,links,mut p)}
+        else {explicit_tracks(d,place,cells,links,mut p)}
+    let off=XY{}
+    if id<p.boxes.len() {
+        let g=d.groups[id-d.nodes.len()]
+        if g.visible {
+            let title=group_label(g)
+            let header=if title.y>0.0 {title.y+4.0} else {0.0}
+            let w=std.f64.max(title.x,size.x)+32.0
+            off.x=(w-size.x)/2.0
+            off.y=16.0+header
+            size.x=w
+            size.y+=header+32.0
+        }
+    } else if place.arrangement=="flow" {
+        match place.direction {
+            "right"=>{off.y= -size.y/2.0},
+            "left"=>{off.x= -size.x
+                     off.y= -size.y/2.0},
+            "up"=>{off.x= -size.x/2.0
+                   off.y= -size.y},
+            _=>{off.x= -size.x/2.0}
+        }
+    }
+    for c in cells {
+        p.boxes[c.id].x+=off.x
+        p.boxes[c.id].y+=off.y
+    }
+    size
+}
+
+priv fn flow_layout(d:Diagram,mut p:DrawingPlan) {
+    let root=p.boxes.len()
+    let place=d.placing.clone()
+    if place.scale==0.0 {place.scale=1.0}
+    arrange_children(d,mut p,root,place,d.lines,0)
+    // Resolve local coordinates only after all parent groups have settled.
+    let local=p.boxes.clone()
+    for i in 0..root {
+        let parent=p.parents[i]
+        for _ in 0..root {
+            if parent>=root {break}
+            p.boxes[i].x+=local[parent].x
+            p.boxes[i].y+=local[parent].y
+            parent=p.parents[parent]
+        }
+    }
+    route_links(d,mut p)
+}

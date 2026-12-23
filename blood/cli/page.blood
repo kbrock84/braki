@@ -1,0 +1,81 @@
+namespace braki_cli
+
+priv fn live_plan(d:braki.Diagram,settings:Settings)->str needs {std.sys.Fs} {
+    let plan=braki.run_build(d,settings.agent)
+    let steps:Vec<str> = []
+    for i in 0..plan.steps.len() {
+        let step=plan.steps[i]
+        if step.kind=="" {continue}
+        let next:Vec<str> = []
+        for link in plan.arrows {
+            if link.src==i {next.push(plan.steps[link.dst].label.clone())}
+        }
+        let what=if step.kind=="run" {"runs a command"} else {step.kind}
+        let text=if step.kind=="run" {run_display(step.args)} else {step.text}
+        steps.push("{\"step\":$i,\"label\":${std.json.encode(step.label)},\"what\":${std.json.encode(what)},\"text\":${std.json.encode(text)},\"edits\":${step.node.can_edit},\"next\":${std.json.encode(next)}}")
+    }
+    let title=if d.title=="" {"This diagram"} else {d.title}
+    let folder=std.sys.Fs.resolve(".") ?? "."
+    let terms:Vec<str> = ["${settings.minutes} minutes per step, ${settings.tokens} tokens"]
+    terms.push(if settings.here {"Editing agents can change this folder."} else {"Editing agents work in a copy of this repository."})
+    terms.push("Commands can do anything you can. Check them before approving.")
+    let light=std.json.encode(braki.render(d,false,false,true,false))
+    let dark=std.json.encode(braki.render(d,true,false,true,false))
+    let rows=std.text.join(steps,",")
+    "{\"type\":\"plan\",\"title\":${std.json.encode(title)},\"folder\":${std.json.encode(folder)},\"terms\":${std.json.encode(terms)},\"steps\":[$rows],\"light\":$light,\"dark\":$dark}\n"
+}
+
+priv struct Control {
+    id:u64=0, question:str="", running:bool=false, done:bool=false
+}
+
+priv fn live_accept(mut c:Control,answers:std.sync.Channel<str>,body:str)->bool {
+    if c.question=="" {return false}
+    let json=std.json.Cursor.new(body)
+    let n=json.field("id") ?? return false
+    if (n.as_u64() ?? 0)!=c.id {return false}
+    let answer=(json.field("answer") ?? return false).as_str() ?? return false
+    let kind=cli_field(c.question,"kind")
+    if kind=="permission" {
+        if answer!="yes" && answer!="no" && !(answer=="always" && cli_field(c.question,"always")!="") {return false}
+    } else if kind=="choice" {
+        let options=std.json.Cursor.new(c.question).field("answers") ?? return false
+        let i:u64=0
+        while true {
+            let row=options.index(i) ?? return false
+            if ((row.field("value") ?? return false).as_str() ?? return false)==answer {break}
+            i+=1
+        }
+    }
+    if answers.try_send(answer) is .Err(_) {return false}
+    c.question=""
+    true
+}
+
+priv fn live_message(mut c:Control,raw:str)->str needs {std.sys.Clock} {
+    if raw=="" {return ""}
+    if cli_field(raw,"kind")!="" {
+        c.id+=1
+        c.question=raw.clone()
+        return "{\"type\":\"question\",\"id\":${c.id},${raw[1..raw.len()]}\n"
+    }
+    let kind=cli_field(raw,"event")
+    if kind=="ended" {c.done=true;return "$raw\n"}
+    let out=""
+    if !c.running && (kind=="started" || kind=="left") {
+        c.running=true
+        out.push("{\"type\":\"running\",\"at\":${std.sys.Clock.wall().ns/1000000}}\n")
+    }
+    let cursor=std.json.Cursor.new(raw)
+    let i=(cursor.field("index") ?? return "").as_u64() ?? return ""
+    if kind=="finished" {
+        let time=(cursor.field("time") ?? return "").as_u64() ?? 0
+        for line in cli_field(raw,"result").lines() {
+            out.push("{\"type\":\"line\",\"step\":$i,\"time\":$time,\"text\":${std.json.encode(line)}}\n")
+        }
+    }
+    // Keep the command-line event's original step name available to clients.
+    let data=raw.replace("\"step\":","\"name\":")
+    out.push("{\"type\":\"$kind\",\"step\":$i,${data[1..data.len()]}\n")
+    out
+}

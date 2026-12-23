@@ -1,0 +1,59 @@
+namespace braki_cli
+
+test "preserve references and quotes" {
+    let words=braki.run_parse("node 'a b.js' \"ticket $${x}\" ''")?
+    assert words.len()==4
+    assert words[2].dynamic
+    assert words[2].source=="ticket $${x}"
+    assert braki.run_refs(words[2].source)[0]=="x"
+    assert braki.run_ref("x")=="$${x}"
+}
+test "never execute result data" {
+    for cmd in ["sh -c $${a}","node --eval=$${a}","pwsh -Command $${b}","env X=1 python3.11 -c 'print($${x})'","cmd /c $${x}","a; b","a | b","$${x}","node $${a}"] {
+        let parsed=try braki.run_parse(cmd)
+        assert parsed.is_err()
+    }
+}
+
+test "results remain single arguments and typed fields remain available" {
+    let results=Map.new<str,braki.RunValue>()
+    results.insert("look",braki.RunValue {result:"{\"owner\":{\"name\":\"Ana\"},\"tags\":[\"ui\",\"p1\"]}"})
+    results.insert("id",braki.RunValue {result:"0123"})
+    results.insert("try",braki.RunValue {result:"x; y",errors:"oh no",code:.Some(3)})
+    let args=braki.run_parse("show $${look.owner.name} $${look.tags.1} $${try.err} $${try.code} $${try}")?
+    let argv=run_argv(args,results)?
+    assert argv.len()==6
+    assert argv[1]=="Ana" && argv[2]=="p1"
+    assert argv[3]=="oh no" && argv[4]=="3" && argv[5]=="x; y"
+    assert run_input_json(results).contains("\"id\":\"0123\"")
+    results.insert("id",braki.RunValue {result:"--danger"})
+    let option=try run_argv(braki.run_parse("show $${id}")?,results)
+    assert option.is_err()
+}
+
+test "joins wait on reachable branches and loops pick the first arrow" {
+    let a=braki.Node {name:"a",id:"a",kind:"run",step:true,text:"one"}
+    let b=braki.Node {name:"b",id:"b",kind:"run",step:true,text:"two"}
+    let c=braki.Node {name:"c",id:"c",kind:"run",step:true,text:"three"}
+    let d=braki.Diagram {nodes:[a,b,c],edges:[braki.Edge{from:"a",to:"c"},braki.Edge{from:"b",to:"c"}]}
+    let plan=braki.run_build(d,"gpt")
+    assert plan.errors.is_empty()
+    assert plan.starts.len()==2
+    let waiting:Vec<u64> = [2,1]
+    let ready=run_ready(plan,waiting)
+    assert ready.len()==1 && ready[0]==1
+    d.edges.push(braki.Edge {from:"c",to:"a"})
+    let cyclic=braki.run_build(d,"gpt")
+    assert cyclic.starts.len()==1 && cyclic.starts[0]==1
+}
+
+test "stored answers exclude agent startup and tool metadata" {
+    let messages="{\"type\":\"system\",\"env\":\"secret-token\"}\n{\"type\":\"result\",\"is_error\":false,\"result\":\"done\",\"usage\":{\"input_tokens\":3,\"output_tokens\":2}}"
+    let done=agent_reply("claude",messages,[],false)?
+    assert done.result=="done" && done.tokens==5
+}
+
+test "plan output exposes invisible characters" {
+    assert braki.run_clean("a\x1b[2Kb")=="a\\u{1b}[2Kb"
+    assert braki.run_clean("x\u{202e}y")=="x\\u{202e}y"
+}

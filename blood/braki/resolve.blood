@@ -1,0 +1,269 @@
+namespace braki
+
+priv fn drawn(data:Parsed,id:str,mut result:Vec<str>,depth:u64) fails { Fault } {
+    let budget:u64=if data.safe {1024} else {1000000}
+    draw_members(data,id,mut result,depth,mut budget)?
+}
+priv fn draw_members(data:Parsed,id:str,mut result:Vec<str>,depth:u64,mut budget:u64) fails { Fault } {
+    let index=data.index.get(id) ?? fail Fault {at:0,message:"there is no node called '$id'"}
+    let item=data.items[index]
+    if budget==0 {fail Fault {at:item.node.start,message:"diagram too large to preview"}}
+    budget-=1
+    if depth>50 {fail Fault {at:item.node.start,message:"cyclic placement"}}
+    if !container(item.node.kind) {result.push(id.clone()); return}
+    for i in 0..item.body.len() {
+        for j in 0..item.body[i].len() {
+            let child=item.body[i][j].id
+            if child!="" {draw_members(data,child,mut result,depth+1,mut budget)?}
+        }
+    }
+}
+priv fn resolve_edges(data:Parsed,mut d:Diagram)->Set<str> fails { Fault } {
+    let connected=Set.new<str>()
+    let seen=Set.new<str>()
+    let budget:u64=if data.safe {1024} else {1000000}
+    for k in 0..data.links.len() {
+        let links=data.links[k]
+        let a=links.line
+        let at=a.start
+        let look=make_look(data,"edge",a.words,at)?
+        if a.dashed {look.dashed=true}
+        let label=expand_value(data,a.label,at,[],false)?
+        for i in 0..links.left.len() {
+            for j in 0..links.right.len() {
+                let from=if a.left && !a.right {links.right[j]} else {links.left[i]}
+                let to=if a.left && !a.right {links.left[i]} else {links.right[j]}
+                let outcome=if from.outcome=="" && a.left==a.right {to.outcome} else {from.outcome}
+                let branch=expand_value(data,outcome,at,[],false)?
+                let left:Vec<str> = []
+                let right:Vec<str> = []
+                drawn(data,from.id,mut left,0)?
+                drawn(data,to.id,mut right,0)?
+                if left.len()*right.len()>budget {fail Fault {at,message:"diagram too large to preview"}}
+                budget-=left.len()*right.len()
+                for x in 0..left.len() {
+                    for y in 0..right.len() {
+                        let u=left[x]
+                        let v=right[y]
+                        if u==v && (u!=from.id || v!=to.id) {continue}
+                        let key="${u}/${v}/${a.left && a.right}/${a.left || a.right}/${look.color}/${look.dashed}/${branch.len()}/${branch}$label"
+                        if d.layout!="sequence" && seen.contains(key) {continue}
+                        seen.insert(key)
+                        connected.insert(u.clone())
+                        connected.insert(v.clone())
+                        d.edges.push(Edge {from:u.clone(),to:v.clone(),label:label.clone(),outcome:branch.clone(),arrow_start:a.left && a.right,arrow_end:a.left || a.right,look:look.clone(),group:links.group.clone(),source:links.source.clone()})
+                    }
+                }
+            }
+        }
+    }
+    connected
+}
+
+priv fn settle_lines(data:Parsed,rows:Vec<Vec<ParsedCell>>,parent:str,arrangement:str,hidden:Set<str>)->Vec<Vec<str>> fails { Fault } {
+    let lines:Vec<Vec<str>> = []
+    let placed=Set.new<str>()
+    let listed=Set.new<str>()
+    for row in rows {for cell in row {if cell.listed {listed.insert(cell.id.clone())}}}
+    for i in 0..rows.len() {
+        let line:Vec<str> = []
+        for j in 0..rows[i].len() {
+            let cell=rows[i][j]
+            let id=cell.id
+            if id=="" {
+                if arrangement!="grid" {fail Fault {at:cell.at,message:"'.' is an empty cell, which only a grid has",hint:"in a grid, each line is a row"}}
+            } else {
+                let item=data.index.get(id) ?? continue
+                if data.items[item].node.group!=parent || (!cell.listed && listed.contains(id)) || hidden.contains(id) {continue}
+                if placed.contains(id) {
+                    if arrangement!="flow" {fail Fault {at:cell.at,message:"'$id' is already placed here"}}
+                    continue
+                }
+                placed.insert(id.clone())
+            }
+            line.push(id.clone())
+        }
+        if !line.is_empty() {lines.push(line)}
+    }
+    lines
+}
+priv fn nested(data:Parsed,inner:str,outer:str)->bool {
+    let owner=inner.clone()
+    for i in 0..=data.items.len() {
+        if owner==outer {return true}
+        let k=data.index.get(owner) ?? return false
+        owner=data.items[k].node.group.clone()
+    }
+    false
+}
+priv fn bind_refs(mut data:Parsed) fails { Fault } {
+    for i in 0..data.refs.len() {
+        let r=data.refs[i]
+        let index=data.index.get(r.id) ?? {
+            let near=nearest(r.id,data.index.keys_view())
+            let hint=if near=="" {"define it: ${r.id} = [label]"} else {"did you mean {$near}?"}
+            fail Fault {at:r.start,message:"there is no node called '${r.id}'",hint}
+        }
+        if r.group!="" {
+            let current=data.items[index].node.group
+            if nested(data,r.group,r.id) {fail Fault {at:r.start,message:"a group cannot contain itself"}}
+            if current=="" || nested(data,r.group,current) {data.items[index].node.group=r.group.clone()}
+            else if !nested(data,current,r.group) {
+                let one=data.index.get(current) ?? continue
+                let other=data.index.get(r.group) ?? continue
+                if container(data.items[one].node.kind) {
+                    fail Fault {at:r.start,message:"this already has a place",hint:"a grid can line things up both ways"}
+                }
+                if container(data.items[other].node.kind) {
+                    fail Fault {at:r.start,message:"this is inside a group, so it can't be placed from outside",hint:"place the group itself instead"}
+                }
+                fail Fault {at:r.start,message:"this is already in another group",hint:"a node can only be in one group"}
+            }
+        }
+    }
+}
+priv fn resolve(data:Parsed,mut d:Diagram,rows:Vec<Vec<ParsedCell>>,source:str) fails { Fault } {
+    d.title=expand_value(data,data.title,0,[],false)?
+    d.names="[${std.text.join(data.names,",")}]"
+    d.title_range=data.title_range.clone()
+    d.layout="flow"
+    let flags=placement(mut d.placing,data.flags,0)?
+    for i in 0..flags.len() {
+        let f=flags[i]
+        if f=="light" || f=="dark" {d.theme=f.clone()}
+        else if f=="sequence" || f=="flow" || data.layouts.contains(f) {d.layout=f.clone()}
+        else {fail Fault {at:data.source.find(f) ?? 0,message:"'$f' is not something a diagram can be",hint:"choose from: light, dark, flow, sequence, down, up, left, right, row, column, grid"}}
+    }
+    let connected=resolve_edges(data,mut d)?
+    let hidden=Set.new<str>()
+    let anonymous=Set.new<str>()
+    for issue in data.errors {d.diagnostics.push(report_fault(data.file,source,issue,false))}
+    for warning in data.warnings {d.diagnostics.push(report_fault(data.file,source,warning,true))}
+    for i in 0..data.items.len() {
+        let item=data.items[i]
+        let n=item.node.clone()
+        n.source=literal_source(data,item)
+        let at=n.start
+        if n.step {
+            let raw=if n.has_text {n.text} else {n.label}
+            n.text=expand_value(data,unindent(raw),at,[],true)?
+            if n.kind=="claude" {n.details.push("Claude")}
+            if n.kind=="gpt" {n.details.push("GPT")}
+            if n.kind=="grok" {n.details.push("Grok")}
+        }
+        n.label=expand_value(data,unindent(n.label),item.label_start,[],false)?
+        for j in 0..n.details.len() {n.details[j]=expand_value(data,n.details[j],at,[],false)?}
+        let place=Placing {}
+        let box=container(n.kind)
+        let group=box || n.kind=="group"
+        if box {place.arrangement=n.kind.clone()}
+        let opts=if group {placement(mut place,item.words,at)?} else if n.step {step_options(mut n,item.words)?} else {item.words.clone()}
+        if box && !opts.is_empty() {fail Fault {at,message:"a ${n.kind} can't be '${opts[0]}'",hint:place_hint(n.kind,opts[0])}}
+        if box && d.layout=="sequence" && place.arrangement!="row" {fail Fault {at:0,message:"in a sequence, only a row can place nodes"}}
+        if group && d.layout=="sequence" && connected.contains(n.id) {fail Fault {at:0,message:"in a sequence, arrows connect nodes, not groups"}}
+        n.look=make_look(data,n.kind,opts,at)?
+        if item.path!="" {n.look.template=item.path.clone()}
+        for j in 0..data.refs.len() {
+            let r=data.refs[j]
+            if r.id==n.id {type_words(data,mut n.look,r.words,[],r.start,false)?}
+        }
+        if group {
+            let lines=settle_lines(data,item.body,n.id,place.arrangement,hidden)?
+            d.groups.push(Group {id:n.id,label:n.label,look:n.look,group:n.group,visible:!box,placing:place,lines,source:n.source})
+        } else if !d.edges.is_empty() && n.group=="" && !connected.contains(n.id) && n.step && n.kind=="input" {
+            hidden.insert(n.id.clone())
+            d.inputs.push(n)
+        } else {
+            if n.name=="" && n.kind!="note" && n.label!="" {
+                let key="${n.kind}:${std.json.encode(n.label)}:${std.json.encode(n.details)}"
+                if anonymous.contains(key) {
+                    d.diagnostics.push(report_fault(data.file,source,Fault {at,message:"this is a second, separate '${n.label}' node",hint:"name it once and refer to it as {name}"},true))
+                }
+                anonymous.insert(key)
+            }
+            if !d.edges.is_empty() && n.group=="" && !connected.contains(n.id) && n.kind!="note" && n.kind!="text" {
+                let label=if n.name=="" {n.label} else {n.name}
+                d.diagnostics.push(report_fault(data.file,source,Fault {at,message:"nothing is connected to '$label'"},true))
+            }
+            d.nodes.push(n)
+        }
+    }
+    d.lines=settle_lines(data,rows,"",d.placing.arrangement,hidden)?
+}
+
+pub fn compile(source:str,name:str,files:Map<str,str>,safe:bool)->Diagram {
+    compile_source(source,name,files,safe,false)
+}
+
+pub fn compile_source(source:str,name:str,files:Map<str,str>,safe:bool,workspace:bool)->Diagram {
+    compile_with(source,name,files,safe,workspace,Plugin {})
+}
+
+pub fn compile_custom(source:str,name:str,files:Map<str,str>,safe:bool,plugin:Plugin)->Diagram {
+    compile_with(source,name,files,safe,false,plugin)
+}
+
+priv fn compile_with(source:str,name:str,files:Map<str,str>,safe:bool,workspace:bool,plugin:Plugin)->Diagram {
+    let d=compile_one(source,name,files,safe,workspace,false,plugin)
+    if !safe && !files.is_empty() {
+        let path:Vec<str> = [name.clone()]
+        let checked=Set.new<str>()
+        check_children(mut d,workspace,mut path,mut checked,plugin)
+    }
+    d
+}
+
+// Validate nested sources before rendering so a recursive embed cannot turn
+// into a blank node or silently omit a diagnostic. Repeated siblings are fine.
+priv fn check_children(mut d:Diagram,workspace:bool,mut path:Vec<str>,mut checked:Set<str>,plugin:Plugin) {
+    for i in 0..d.nodes.len() {
+        let file=d.nodes[i].look.template.clone()
+        if !file.ends_with(".braki") {continue}
+        if path.contains(file) || path.len()>16 {
+            let message=if path.contains(file) {"$file ends up containing itself"} else {"too many nested diagrams"}
+            d.diagnostics.push(Diagnostic {file:path[path.len()-1].clone(),message})
+            return
+        }
+        if checked.contains(file) {continue}
+        let source=d.files.get(file) ?? continue
+        let child=compile_one(source,file,d.files,false,workspace,true,plugin)
+        path.push(file.clone())
+        check_children(mut child,workspace,mut path,mut checked,plugin)
+        let _=path.pop() ?? return
+        checked.insert(file)
+        for e in child.diagnostics {
+            if !e.warning {d.diagnostics.push(e.clone()); return}
+        }
+    }
+}
+
+priv fn compile_one(source:str,name:str,files:Map<str,str>,safe:bool,workspace:bool,nested_file:bool,plugin:Plugin)->Diagram {
+    let data=Parsed {colors:plugin.colors.clone(),workspace,file:name.clone(),files:files.clone(),safe,offsets:utf16_offsets(source)}
+    for name in plugin.icons.keys_view() {data.icons.insert(name.clone())}
+    for name in plugin.shapes.keys_view() {data.shapes.insert(name.clone())}
+    for name in plugin.layouts.keys_view() {data.layouts.insert(name.clone())}
+    if nested_file {
+        data.text.insert("label","")
+        data.text.insert("details","")
+    }
+    let builtins=Scanner {src:BUILTIN_TYPES}
+    let p=Scanner {src:source.clone()}
+    let d=Diagram {files:files.clone()}
+    try {
+        let _=read_block(mut builtins,mut data,"","",0)?
+        if !plugin.types.is_empty() {
+            let extra=Scanner {src:plugin.types.clone()}
+            let kit=read_block(mut extra,mut data,"","",0)?
+            if !kit.is_empty() {fail Fault {at:0,message:"a plugin should only define types and text"}}
+        }
+        data.source=source.clone()
+        let rows=read_block(mut p,mut data,"","",0)?
+        for key in data.locals.items_view() {
+            let def=data.types.get(key) ?? continue
+            let _=make_look(data,key,[],def.at)?
+        }
+        bind_refs(mut data)?
+        resolve(data,mut d,rows,source)?
+    } catch { Fault {at,message,hint,missing} => d.diagnostics.push(report_fault(name,source,Fault {at,message,hint,missing},false)) }
+    d
+}

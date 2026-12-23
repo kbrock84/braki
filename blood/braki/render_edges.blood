@@ -1,0 +1,73 @@
+namespace braki
+
+priv fn svg_line(p:Vec<XY>)->str {
+    let out="M${path_at(p[0])}"
+    for i in 1..p.len()-1 {
+        let a=p[i-1]
+        let b=p[i]
+        let c=p[i+1]
+        let back=std.f64.hypot(a.x-b.x,a.y-b.y)
+        let next=std.f64.hypot(c.x-b.x,c.y-b.y)
+        let r=std.f64.min(8.0,std.f64.min(back,next)/2.0)
+        if r==0.0 {continue}
+        let start=pair(b.x+(a.x-b.x)*r/back,b.y+(a.y-b.y)*r/back)
+        let end=pair(b.x+(c.x-b.x)*r/next,b.y+(c.y-b.y)*r/next)
+        out.push("L${start}Q${path_at(b)} $end")
+    }
+    out.push("L${path_at(p[p.len()-1])}")
+    out
+}
+
+priv fn svg_arrow(mut p:Vec<XY>,tip:u64,near:u64,size:f64,color:str)->str {
+    let pos=p[tip]
+    let q=p[near]
+    let len=std.f64.hypot(pos.x-q.x,pos.y-q.y)
+    if len==0.0 {return ""}
+    let dx=(pos.x-q.x)*size/len
+    let dy=(pos.y-q.y)*size/len
+    let a=pair(pos.x-dx-dy*0.45,pos.y-dy+dx*0.45)
+    let b=pair(pos.x-dx+dy*0.45,pos.y-dy-dx*0.45)
+    p[tip]=pt(pos.x-dx*0.7,pos.y-dy*0.7)
+    "<path d=\"M${path_at(pos)}L${a}L${b}Z\" fill=\"$color\"/>"
+}
+
+priv fn svg_edge(e:Edge,points:Vec<XY>,t:SvgTheme,safe:bool)->str {
+    if points.len()<2 {return ""}
+    let color=if e.look.color=="" {svg_mix(t.bg,t.ink,0.55)} else {svg_paint(e.look.color,"",t).stroke}
+    let size=if e.look.thick {13.0} else {9.0}
+    let p=points.clone()
+    let heads=""
+    let last=points.len()-1
+    if e.arrow_end {heads.push(svg_arrow(mut p,last,last-1,size,color))}
+    if e.arrow_start {heads.push(svg_arrow(mut p,0,1,size,color))}
+    svg_wrap(e.look,"<path d=\"${svg_line(p)}\" fill=\"none\" stroke=\"$color\"${svg_stroke(e.look)}/>$heads",safe)
+}
+
+priv fn svg_rect(b:SvgBox)->str {
+    "x=\"${svg_num(b.x)}\" y=\"${svg_num(b.y)}\" width=\"${svg_num(b.w)}\" height=\"${svg_num(b.h)}\""
+}
+priv fn group_bg(l:Look,t:SvgTheme)->str {
+    let amount=match l.fill {"solid"=>0.22,"outline"=>0.0,_=>0.05}
+    svg_mix(t.bg,svg_paint(l.color,"",t).stroke,amount)
+}
+priv fn svg_group(g:Group,b:SvgBox,t:SvgTheme,safe:bool,plugin:Plugin)->str {
+    let l=g.look
+    let p=svg_paint(l.color,l.fill,t)
+    let ink=if l.fill=="solid" {t.ink.clone()} else {p.ink.clone()}
+    let label=svg_block(g.label,13.0,400.0)
+    let border=svg_mix(t.bg,p.stroke,0.5)
+    let out="<rect ${svg_rect(b)} rx=\"10\" fill=\"${group_bg(l,t)}\" stroke=\"$border\"${svg_stroke(l)}/>"
+    let x=b.x+12.0
+    if l.icon!="" {
+        out.push(svg_icon(plugin,l.icon,x+8.0,b.y+8.0+label.lead/2.0,16.0,p.stroke))
+        x+=22.0
+    }
+    out.push(svg_text(label,x,b.y+8.0,ink,600,"start"))
+    svg_wrap(l,out,safe)
+}
+
+priv fn svg_caption(e:Edge,label:LabelBlock,b:SvgBox,bg:str,t:SvgTheme,safe:bool)->str {
+    let ink=if e.look.color=="" {svg_mix(t.bg,t.ink,0.8)} else {svg_paint(e.look.color,"",t).ink}
+    let cap=svg_text(label,mid_x(b),b.y+3.0,ink,400,"middle")
+    svg_wrap(e.look,"<rect ${svg_rect(b)} rx=\"4\" fill=\"$bg\" fill-opacity=\"0.92\"/>$cap",safe)
+}

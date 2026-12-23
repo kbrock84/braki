@@ -1,0 +1,122 @@
+namespace braki_cli
+
+pub struct Arguments {
+    pub words:Vec<str> = []
+    pub output:str=""
+    pub format:str=""
+    pub dark:bool=false
+    pub root:str=""
+    pub context:str=""
+    pub discover:bool=false
+    pub allow_code:bool=false
+    pub safe:bool=false
+    pub settings:Settings=Settings {}
+    pub help:bool=false
+    pub version:bool=false
+}
+
+pub struct Usage { pub message:str }
+
+priv fn option_error(message:str) -> Usage {
+    Usage { message:"$message\nrun braki --help for usage" }
+}
+
+priv fn set_value(mut a:Arguments, option:str, value:str) fails { Usage } {
+    match option {
+        "-o" | "--output" => a.output=value.clone(),
+        "-f" | "--format" => {
+            if value!="svg" && value!="html" { fail option_error("unknown format '$value'") }
+            a.format=value.clone()
+        },
+        "--theme" => {
+            if value!="light" && value!="dark" { fail option_error("unknown theme '$value'") }
+            a.dark=value=="dark"
+        },
+        "--root" => a.root=value.clone(),
+        "--context" => a.context=value.clone(),
+        "--allow" => a.settings.allow.push(value.clone()),
+        "--set" => {
+            let i=value.find("=") ?? fail option_error("--set needs name=value")
+            let key=value[0..i].trim()
+            a.settings.set.insert(key,value[i+1..value.len()].clone())
+        },
+        "--agent" => {
+            if value!="claude" && value!="gpt" && value!="grok" {
+                fail option_error("unknown agent '$value': use claude, gpt or grok")
+            }
+            a.settings.agent=value.clone()
+        },
+        "--minutes" => {
+            let n=std.num.parse_f64(value) ?? fail option_error("invalid float literal")
+            if !(n>0.0 && n<=10000.0) { fail option_error("--minutes needs a number above 0") }
+            a.settings.minutes=n
+        },
+        "--tokens" => a.settings.tokens=std.num.parse_u64(value) ?? fail option_error("invalid digit found in string"),
+        _ => fail option_error("unexpected argument '$option'")
+    }
+}
+
+priv fn flag(mut a:Arguments, option:str)->bool {
+    match option {
+        "--allow-code" => a.allow_code=true,
+        "--safe" => a.safe=true,
+        "--live" => a.settings.live=true,
+        "--from-editor" => { a.settings.live=true; a.settings.from_editor=true },
+        "--discover" => a.discover=true,
+        "--no-open" => a.settings.open=false,
+        "--plan" => a.settings.show_only=true,
+        "--yes" => a.settings.yes=true,
+        "--here" => a.settings.here=true,
+        "--json" => a.settings.json=true,
+        "-h" | "--help" => a.help=true,
+        "-V" | "--version" => a.version=true,
+        _ => return false
+    }
+    true
+}
+
+pub fn arguments(args:Vec<str>)->Arguments fails { Usage } {
+    let a=Arguments {}
+    let i:u64=0
+    let positional=false
+    while i<args.len() {
+        let arg=args[i]
+        i+=1
+        if positional || arg=="-" || !arg.starts_with("-") { a.words.push(arg.clone()); continue }
+        if arg=="--" { positional=true; continue }
+        if flag(mut a,arg) { continue }
+        let cut=arg.find("=") ?? arg.len()
+        if arg.starts_with("--") && cut<arg.len() {
+            set_value(mut a,arg[0..cut].clone(),arg[cut+1..arg.len()].clone())?
+        } else if arg.len()>2 && (arg.starts_with("-o") || arg.starts_with("-f")) {
+            let first:u64=if arg.byte(2)==61 {3} else {2}
+            set_value(mut a,arg[0..2].clone(),arg[first..arg.len()].clone())?
+        } else {
+            match arg {
+                "-o" | "--output" | "-f" | "--format" | "--theme" | "--allow" | "--root" | "--context"
+                | "--set" | "--minutes" | "--agent" | "--tokens" => {},
+                _ => fail option_error("unexpected argument '$arg'")
+            }
+            if i==args.len() { fail option_error("expected argument for option '$arg'") }
+            set_value(mut a,arg,args[i])?
+            i+=1
+        }
+    }
+    a
+}
+
+pub fn validate_cli(a:Arguments)->str {
+    let cmd=if a.words.is_empty() {""} else {a.words[0]}
+    if a.safe {
+        match cmd {
+            "run" | "edit" | "review" | "architecture" | "guide" => return "--safe is only for drawing and checking diagrams",
+            _ => {}
+        }
+        if a.allow_code || !a.root.is_empty() || a.format=="html" || a.output.lower().ends_with(".html") {
+            return "--safe only supports standalone SVG without --root or --allow-code"
+        }
+    }
+    if a.discover && cmd!="edit" {return "--discover is only for braki edit"}
+    if a.context!="" && cmd!="architecture" {return "--context is only for braki architecture"}
+    ""
+}

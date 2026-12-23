@@ -1,0 +1,112 @@
+namespace braki_cli
+
+priv fn run_value(results:Map<str,braki.RunValue>, wanted:str)->str fails {braki.RunError} {
+    let parts=wanted.split(".")
+    let item=results.get(parts[0]) ?? return ""
+    let path=if parts.len()>1 {parts[1]} else {""}
+    let text=""
+    if parts.len()==1 || (parts.len()==2 && path=="out") { text=item.result.clone() }
+    else if parts.len()==2 && path=="err" { text=item.errors.clone() }
+    else if parts.len()==2 && path=="answer" { text=item.answer ?? "" }
+    else if parts.len()==2 && path=="code" && item.code.is_some() { text=std.text.show(item.code ?? 0) }
+    else {
+        let data=item.result.clone()
+        for i in 1..parts.len() {
+            let piece=parts[i].clone()
+            let current=std.json.Cursor.new(data)
+            let err=braki.RunError {message:"'${parts[0]}' returned no '$piece'"}
+            let raw=std.text.from_utf8_slice(current.raw() ?? fail braki.RunError{message:"${braki.run_ref(wanted)} needs '${parts[0]}' to return JSON, and it didn't"}) ?? fail err
+            let sub=if raw.starts_with("[") {
+                let at=std.num.parse_u64(piece) ?? fail err
+                current.index(at) ?? fail err
+            } else { current.field(piece) ?? fail err }
+            let next=std.text.from_utf8_slice(sub.raw() ?? fail err) ?? fail err
+            data=next.clone()
+        }
+        let current=std.json.Cursor.new(data)
+        let raw=data.clone()
+        text=current.as_str() ?? if raw=="null" {""} else {raw}
+    }
+    if text.len()>100000 {
+        let count:u64=0
+        for (i,_) in text.char_indices() {
+            if count==100000 { return text[0..i].clone() }
+            count+=1
+        }
+    }
+    text
+}
+
+priv fn run_fill(s:str, results:Map<str,braki.RunValue>)->str fails {braki.RunError} {
+    let out=""
+    let at:u64=0
+    while at<s.len() {
+        let i=s.find_from("$${",at) ?? break
+        if i>at && s.byte(i-1)==92 {
+            out.push(s[at..i-1])
+            out.push("$${")
+            at=i+2
+        } else {
+            let end=s.find_from("}",i+2) ?? fail braki.RunError {message:"unfinished result reference"}
+            out.push(s[at..i])
+            out.push(run_value(results,s[i+2..end].trim())?)
+            at=end+1
+        }
+    }
+    out.push(s[at..s.len()])
+    out
+}
+
+priv fn run_argv(words:Vec<braki.RunWord>, results:Map<str,braki.RunValue>)->Vec<str> fails {braki.RunError} {
+    let argv:Vec<str> = []
+    for word in words {
+        let value=run_fill(word.source,results)?
+        if word.source.starts_with("$${") && value.starts_with("-") {
+            fail braki.RunError {message:"${word.source} starts with '-', so the program would take it for an option"}
+        }
+        if value.contains("\x00") { fail braki.RunError {message:"a result has a character that can't be in an argument"} }
+        argv.push(move value)
+    }
+    argv
+}
+
+// Only arrays and objects pass through as structured data. Keep identifiers like 0123 as strings.
+priv fn run_input_json(results:Map<str,braki.RunValue>)->str {
+    let pairs:Vec<str> = []
+    for key in results.keys_view() {
+        let value=results.get(key) ?? continue
+        let src=value.result.trim()
+        let cursor=std.json.Cursor.new(src)
+        let encoded=std.json.encode(value.result)
+        if src.starts_with("[") || src.starts_with("{") {
+            let raw=std.text.from_utf8_slice(cursor.raw() ?? []) ?? ""
+            if raw.len()==src.len() { encoded=src }
+        }
+        pairs.push("${std.json.encode(key)}:$encoded")
+    }
+    "{${std.text.join(pairs,",")}}"
+}
+
+priv fn run_script(folder:str, minutes:f64, prefix:str, step:braki.RunStep, argv:Vec<str>, input:str, stop:std.sync.Atomic<u64>)->braki.RunValue
+    needs {std.sys.Process,std.sys.Fs} fails {braki.RunError} {
+    let out=run_child(argv,folder,input,minutes,.None,stop)?
+    run_note("$prefix.out.txt",out.stdout)?
+    run_note("$prefix.err.txt",out.stderr)?
+    let code=run_code(out.status)
+    let result=out.stdout.trim_end()
+    let errors=out.stderr.trim_end()
+    let last=""
+    for line in result.lines() { if !line.trim().is_empty() { last=line.clone() } }
+    let answer=braki.run_same(step.answers,if code==0 {last} else {"failed"})
+    if answer.is_none() && code!=0 {
+        let lines=if errors=="" {result.lines()} else {errors.lines()}
+        let start=if lines.len()>12 {lines.len()-12} else {0}
+        let tail=std.text.join(lines.slice(start,lines.len()),"\n")
+        fail braki.RunError {message:"it ended with code $code\n$tail"}
+    }
+    if answer.is_none() { answer=braki.run_same(step.answers,"ok") }
+    if answer.is_none() && step.answers.len()>1 && !step.otherwise {
+        fail braki.RunError {message:"its last line has to be one of: ${std.text.join(step.answers,", ")}\nit was: $last"}
+    }
+    braki.RunValue {result,errors,code:.Some(code),answer}
+}

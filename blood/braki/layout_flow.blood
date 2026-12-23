@@ -1,0 +1,238 @@
+namespace braki
+
+// Each group is measured from its children first. Its parent then treats the
+// entire group as a single rectangle. Internal edges never rank an ancestor.
+@derive(Copy)
+priv struct TrackCell { id:u64, col:u64=0, row:u64=0 }
+@derive(Copy)
+priv struct LocalLink { a:u64,b:u64,k:u64 }
+
+priv fn layout_child(parents:Vec<u64>,id:u64,root:u64)->u64 {
+    let i=id
+    for _ in 0..parents.len() {
+        if i>=parents.len() {break}
+        if parents[i]==root {return i}
+        i=parents[i]
+    }
+    parents.len()
+}
+
+priv fn layout_offset(align:str,extra:f64)->f64 {
+    match align {"start"=>0.0,"end"=>extra,_=>extra/2.0}
+}
+
+priv fn explicit_tracks(d:Diagram,place:Placing,cs:Vec<TrackCell>,links:Vec<LocalLink>,mut p:DrawingPlan)->XY {
+    let widths:Vec<f64> = []
+    let heights:Vec<f64> = []
+    let before:Vec<f64> = []
+    let after:Vec<f64> = []
+    let gx:Vec<f64> = []
+    let gy:Vec<f64> = []
+    for cell in cs {
+        while widths.len()<=cell.col {
+            widths.push(0.0)
+            gx.push(if place.gap_x<0.0 {44.0*place.scale} else {place.gap_x})
+        }
+        while heights.len()<=cell.row {
+            heights.push(0.0)
+            before.push(0.0)
+            after.push(0.0)
+            gy.push(if place.gap_y<0.0 {44.0*place.scale} else {place.gap_y})
+        }
+        widths[cell.col]=std.f64.max(widths[cell.col],p.boxes[cell.id].w)
+        let r=cell.row
+        let b=p.boxes[cell.id]
+        let middle=layout_middle(d,cell.id,b.h)
+        before[r]=std.f64.max(before[r],middle)
+        after[r]=std.f64.max(after[r],b.h-middle)
+        heights[r]=if place.down=="middle" {before[r]+after[r]} else {std.f64.max(heights[r],b.h)}
+    }
+    for e in links {
+        let a=cs[e.a]
+        let b=cs[e.b]
+        let cap=p.captions[e.k]
+        if cap.w==0.0 {continue}
+        if a.row==b.row && (a.col+1==b.col || b.col+1==a.col) {
+            let i=std.num.min<u64>(a.col,b.col)
+            gx[i]=std.f64.max(gx[i],cap.w+28.0)
+        } else if a.row+1==b.row || b.row+1==a.row {
+            let j=std.num.min<u64>(a.row,b.row)
+            gy[j]=std.f64.max(gy[j],cap.h+28.0)
+        }
+    }
+    let w:f64=0.0
+    let h:f64=0.0
+    for i in 0..gx.len() {
+        let start=w
+        w+=widths[i]+if i+1<gx.len() {gx[i]} else {0.0}
+        gx[i]=start
+    }
+    for i in 0..gy.len() {
+        let start=h
+        h+=heights[i]+if i+1<gy.len() {gy[i]} else {0.0}
+        gy[i]=start
+    }
+    for cell in cs {
+        let b=p.boxes[cell.id]
+        p.boxes[cell.id].x=gx[cell.col]+layout_offset(place.across,widths[cell.col]-b.w)
+        p.boxes[cell.id].y=gy[cell.row]+if place.down=="middle" {before[cell.row]-layout_middle(d,cell.id,b.h)}
+            else {layout_offset(place.down,heights[cell.row]-b.h)}
+    }
+    pt(w,h)
+}
+
+// Reverse only DFS back edges for ranking. Original directions survive drawing.
+priv fn flow_ranks(count:u64,links:Vec<LocalLink>)->Vec<u64> {
+    let out:Vec<Vec<u64>> = []
+    let prior:Vec<Vec<u64>> = []
+    for _ in 0..count {out.push([])
+        prior.push([])}
+    for e in links {out[e.a].push(e.b)}
+    let seen=Vec.filled<u64>(count,0)
+    let cursor=Vec.filled<u64>(count,0)
+    let pending=Vec.filled<u64>(count,0)
+    for start in 0..count {
+        if seen[start]!=0 {continue}
+        let stack:Vec<u64> = [start]
+        seen[start]=1
+        while !stack.is_empty() {
+            let i=stack[stack.len()-1]
+            if cursor[i]==out[i].len() {
+                seen[i]=2
+                stack.pop() ?? break
+                continue
+            }
+            let to=out[i][cursor[i]]
+            cursor[i]+=1
+            if seen[to]==1 {
+                prior[i].push(to)
+                pending[to]+=1
+            } else {
+                prior[to].push(i)
+                pending[i]+=1
+                if seen[to]==0 {stack.push(to)
+                    seen[to]=1}
+            }
+        }
+    }
+    let ready:Vec<u64> = []
+    for i in 0..count {if pending[i]==0 {ready.push(i)}}
+    let height=Vec.filled<u64>(count,0)
+    let last:u64=0
+    while !ready.is_empty() {
+        let j=ready.pop() ?? break
+        for i in prior[j] {
+            height[i]=std.num.max<u64>(height[i],height[j]+1)
+            last=std.num.max<u64>(last,height[i])
+            pending[i]-=1
+            if pending[i]==0 {ready.push(i)}
+        }
+    }
+    for i in 0..count {height[i]=last-height[i]}
+    height
+}
+
+priv fn flow_tracks(place:Placing,cs:Vec<TrackCell>,links:Vec<LocalLink>,mut p:DrawingPlan)->XY {
+    let horizontal=place.direction=="right" || place.direction=="left"
+    let reverse=place.direction=="left" || place.direction=="up"
+    let gap=if horizontal {place.gap_x} else {place.gap_y}
+    let aside=if horizontal {place.gap_y} else {place.gap_x}
+    if gap<0.0 {gap=44.0*place.scale}
+    if aside<0.0 {aside=36.0*place.scale}
+    let ranks=flow_ranks(cs.len(),links)
+    let levels=0
+    for r in ranks {levels=std.num.max<u64>(levels,r+1)}
+    let depth:f64=0.0
+    let near:f64=0.0
+    let far:f64=0.0
+    let sizes=Vec.filled<u64>(levels,0)
+    let incoming=Vec.filled<bool>(cs.len(),false)
+    let outgoing=Vec.filled<bool>(cs.len(),false)
+    for r in ranks {sizes[r]+=1}
+    for e in links {
+        if ranks[e.a]+1==ranks[e.b] {
+            incoming[e.b]=true
+            outgoing[e.a]=true
+        }
+    }
+    for level in 0..levels {
+        let lane:f64=0.0
+        let width:f64=0.0
+        for j in 0..cs.len() {
+            if ranks[j]!=level {continue}
+            let b=p.boxes[cs[j].id]
+            lane=std.f64.max(lane,if horizontal {b.w} else {b.h})
+            if width>0.0 {width+=aside}
+            width+=if horizontal {b.h} else {b.w}
+        }
+        let offset= -width/2.0
+        // Preserve a straight spine when a side branch merges into a chain.
+        if level>0 && level+1<levels && sizes[level]>1 && sizes[level-1]==1 && sizes[level+1]==1 {
+            let through:u64=0
+            let center:f64=0.0
+            let start:f64=0.0
+            for j in 0..cs.len() {
+                if ranks[j]!=level {continue}
+                let b=p.boxes[cs[j].id]
+                let extent=if horizontal {b.h} else {b.w}
+                if incoming[j] && outgoing[j] {
+                    through+=1
+                    center=start+extent/2.0
+                }
+                start+=extent+aside
+            }
+            if through==1 {offset= -center}
+        }
+        near=std.f64.min(near,offset)
+        far=std.f64.max(far,offset+width)
+        for j in 0..cs.len() {
+            if ranks[j]!=level {continue}
+            let id=cs[j].id
+            let b=p.boxes[id]
+            if horizontal {
+                p.boxes[id].x=depth+(lane-b.w)/2.0
+                p.boxes[id].y=offset
+                offset+=b.h+aside
+            } else {
+                p.boxes[id].x=offset
+                p.boxes[id].y=depth+(lane-b.h)/2.0
+                offset+=b.w+aside
+            }
+        }
+        depth+=lane
+        if level+1==levels {break}
+        let between=std.f64.max(24.0,gap)
+        for e in links {
+            if (ranks[e.a]==level && ranks[e.b]==level+1) || (ranks[e.b]==level && ranks[e.a]==level+1) {
+                let cap=p.captions[e.k]
+                if cap.w>0.0 {
+                    let bend=if sizes[level]>1 && sizes[level+1]==1 {16.0} else {0.0}
+                    between=std.f64.max(between,28.0+bend+if horizontal {cap.w} else {cap.h})
+                }
+            }
+        }
+        depth+=between
+    }
+    for cell in cs {
+        let b=p.boxes[cell.id]
+        if horizontal {
+            p.boxes[cell.id].y-=near
+            if reverse {p.boxes[cell.id].x=depth-b.w-b.x}
+        } else {
+            p.boxes[cell.id].x-=near
+            if reverse {p.boxes[cell.id].y=depth-b.h-b.y}
+        }
+    }
+    let breadth=far-near
+    if horizontal {pt(depth,breadth)} else {pt(breadth,depth)}
+}
+
+
+priv fn layout_middle(d:Diagram,i:u64,h:f64)->f64 {
+    if i>=d.nodes.len() {return h/2.0}
+    match d.nodes[i].look.shape {
+        "bubble"=>(h-9.0)/2.0,
+        "badge" | "person"=>22.0,
+        _=>h/2.0
+    }
+}

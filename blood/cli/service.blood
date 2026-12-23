@@ -1,0 +1,147 @@
+namespace braki_cli
+
+priv fn open_page(address:str,launcher:str) needs {std.sys.Process} {
+    let cmd=std.sys.command(launcher)
+    if launcher.ends_with("rundll32.exe") {std.sys.arg(mut cmd,"url.dll,FileProtocolHandler")}
+    std.sys.arg(mut cmd,address)
+    std.sys.timeout(mut cmd,5000000000)
+    let _=std.sys.Process.run_status(cmd) ?? return
+}
+
+priv fn matching(a:str,b:str)->bool {
+    if a.len()!=b.len() || b=="" {return false}
+    let diff:u8=0
+    for i in 0..a.len() {diff |= a.byte(i)^b.byte(i)}
+    diff==0
+}
+
+priv fn read_request(fd:std.os.Fd,host:str)->Option<Request> needs {std.sys.Net,std.sys.Clock} {
+    let .Some(req)=receive(fd) else {return .None}
+    if (req.headers.get_cloned("host") ?? "")!=host {return .None}
+    .Some(move req)
+}
+
+priv fn cli_spawn(root:str,file:str,open:bool)->std.sys.IoChild needs {std.sys.Host} fails {std.sys.IoError} {
+    let cmd=std.sys.command(std.sys.Process.self_path()?)
+    std.sys.in_dir(mut cmd,root)
+    std.sys.arg(mut cmd,"run")
+    std.sys.arg(mut cmd,file)
+    std.sys.arg(mut cmd,"--from-editor")
+    if !open {std.sys.arg(mut cmd,"--no-open")}
+    let opt=std.sys.SpawnOptions.piped()
+    opt.stdin=.Null
+    opt.stdout=.Inherit
+    opt.stderr=.Inherit
+    std.sys.spawn_io(cmd,opt)?
+}
+
+priv fn editor_loop(kind:str,mut p:Project,open:bool,payload:str)->u8 needs {std.sys.Host} {
+    let site=site_url()
+    if site=="" {return cli_error("BRAKI_EDITOR_ORIGIN must be http://127.0.0.1:<port>")}
+    let listener=listen_cli() ?? return cli_error("can't open local listener")
+    defer {std.sys.Net.close_quiet(move listener)}
+    let port=std.sys.Net.local_port(listener) ?? return 2
+    let host="127.0.0.1:$port"
+    let key=cli_hex(std.sys.Random.bytes(32) ?? return cli_error("cannot create session"))
+    let address="$site/#${kind}=$port.$key"
+    let snapshot=kind!="connect"
+    if snapshot {
+        std.sys.Stdio.eprintln("Allowing $site to read the $kind snapshot once. Keep this link private:\n$address")
+    } else {
+        std.sys.Stdio.eprintln("Allowing $site to read and save .braki files in ${p.root} and request live runs.")
+        std.sys.Stdio.eprintln("Keep this Connect CLI link private.\n$address\nConnected folder available. Keep this terminal open. Ctrl+C disconnects.")
+    }
+    if open {open_page(address,page_launcher())}
+    let cors="Access-Control-Allow-Origin: $site\r\nAccess-Control-Allow-Headers: X-Braki-Key, Content-Type\r\nAccess-Control-Allow-Methods: POST\r\nAccess-Control-Max-Age: 300\r\n"
+    let mime="application/json"
+    let running:Option<std.sys.IoChild> = .None
+    let result="null"
+    while true {
+        let conn=std.sys.Net.accept(listener) ?? break
+        defer {std.sys.Net.close_quiet(move conn)}
+        let .Some(req)=read_request(conn,host) else {send_reply(conn,"403 Forbidden",mime,"","{}");continue}
+        if (req.headers.get_cloned("origin") ?? "")!=site {send_reply(conn,"403 Forbidden",mime,"","{}");continue}
+        if req.method=="OPTIONS" {send_reply(conn,"204 No Content",mime,cors,"");continue}
+        if req.method!="POST" || !matching(req.headers.get_cloned("x-braki-key") ?? "",key) {
+            send_reply(conn,"403 Forbidden",mime,cors,"{}")
+            continue
+        }
+        let data=std.json.Cursor.new(req.body)
+        data.skip_value() ?? {send_reply(conn,"400 Bad Request",mime,cors,"{}");continue}
+        if !data.at_end() {send_reply(conn,"400 Bad Request",mime,cors,"{}");continue}
+        if snapshot {
+            if kind=="review" && req.path=="/diff" || kind=="architecture" && req.path=="/architecture" {
+                send_reply(conn,"200 OK",mime,cors,payload)
+                break
+            }
+            send_reply(conn,"409 Conflict",mime,cors,"{}")
+            continue
+        }
+        match move running {
+            .Some(child) => {
+                if (child.try_wait() ?? .None) is .Some(status) {
+                    result=if status is .Code {code:0} {"true"} else {"false"}
+                    std.sys.IoChild.wait(move child) ?? .Unknown
+                    running=.None
+                } else {running=.Some(move child)}
+            },
+            .None => running=.None
+        }
+        if req.path=="/files" {
+            let refresh=data.field("refresh") ?? std.json.Cursor.new("false")
+            if (refresh.as_bool() ?? false) {scan_project(mut p)}
+            send_reply(conn,"200 OK",mime,cors,project_files(p,req.body,running.is_some(),result))
+            continue
+        }
+        let file=project_file(p,cli_field(req.body,"name"),req.path=="/save")
+        let version=cli_field(req.body,"version")
+        let err="the file changed on disk"
+        if req.path=="/save" && file!="" {
+            let field=std.json.Cursor.new(req.body).field("source") ?? {send_reply(conn,"400 Bad Request",mime,cors,"{}");continue}
+            let source=field.as_str() ?? {send_reply(conn,"400 Bad Request",mime,cors,"{}");continue}
+            if project_save(file,source,version) {
+                send_reply(conn,"200 OK",mime,cors,"{\"version\":\"${file_version(source)}\"}")
+                continue
+            }
+        } else if req.path=="/run" && file!="" && !running.is_some() {
+            let check=project_read(file) ?? {send_reply(conn,"409 Conflict",mime,cors,"{}");continue}
+            if file_version(check)==version {
+                let child=cli_spawn(p.root,file,open) ?? {send_reply(conn,"409 Conflict",mime,cors,"{}");continue}
+                if move running is .Some(old) {std.sys.IoChild.abort(move old)}
+                running=.Some(move child)
+                send_reply(conn,"200 OK",mime,cors,"{\"running\":true,\"opens\":$open}")
+                continue
+            }
+        } else {err="unknown action or unavailable file"}
+        send_reply(conn,"409 Conflict",mime,cors,"{\"error\":\"${err}\"}")
+    }
+    if move running is .Some(child) {std.sys.IoChild.abort(move child)}
+    0
+}
+priv fn page_launcher()->str needs {std.sys.Env,std.sys.Fs} {
+    if std.path.host_flavor() is .Windows {return "rundll32.exe"}
+    if std.sys.Env.var("WSL_DISTRO_NAME").is_some() {
+        if std.sys.which("wslview",.BinaryOnly) is .Some(path) {return path}
+        if std.sys.which("rundll32.exe",.BinaryOnly) is .Some(path) {return path}
+    }
+    std.sys.which("xdg-open",.BinaryOnly) ?? "open"
+}
+pub fn serve_editor(folder:str,discover:bool,open:bool)->u8 needs {std.sys.Host} {
+    let root=std.sys.Fs.resolve(if folder=="" {"."} else {folder}) ?? return cli_error("choose a folder for braki edit")
+    if !cli_dir(root) {return cli_error("choose a folder for braki edit")}
+    let p=Project {root,discover:discover || folder=="",recursive:discover}
+    scan_project(mut p)
+    editor_loop("connect",mut p,open,"")
+}
+
+pub fn review_patch(file:str,open:bool)->u8 needs {std.sys.Host} {
+    let patch=cli_read(file) catch {Usage {message}=>return cli_error(message)}
+    if patch.len()>8388608 {return cli_error("choose a patch up to 8 MiB")}
+    for line in patch.lines() {
+        if line.starts_with("diff --git ") || line.starts_with("--- ") {
+            let p=Project {root:""}
+            return editor_loop("review",mut p,open,"{\"patch\":${std.json.encode(patch)}}")
+        }
+    }
+    cli_error("no changes found. Supply a Git or unified diff")
+}

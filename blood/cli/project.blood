@@ -1,0 +1,170 @@
+namespace braki_cli
+
+pub fn cli_dir(path:str)->bool needs {std.sys.Fs} {
+    let meta=std.sys.Fs.lstat(path) ?? return false
+    meta.kind is .Dir
+}
+
+priv fn trusted_dir(root:str,rel:str)->bool needs {std.sys.Fs} {
+    let dir=root.clone()
+    if rel=="" {return cli_dir(root)}
+    for part in rel.split("/") {
+        if part=="" || part=="." || part==".." || part.contains("\\") {return false}
+        dir=std.path.join(dir,part)
+        if !cli_dir(dir) {return false}
+    }
+    true
+}
+
+priv fn skip_dir(name:str)->bool {
+    for c in name.chars() {if c<32 || c==127 {return true}}
+    if name.starts_with(".") {return name!=".braki"}
+    match name {
+        "node_modules" | "vendor" | "target" | "dist" | "build" | "coverage" | "__pycache__"
+        | "venv" | "out" | "bin" | "obj" => true,
+        _ => name.contains("\\")
+    }
+}
+
+pub struct Project {
+    pub root:str
+    pub dirs:Vec<str> = []
+    pub recursive:bool=false
+    pub discover:bool=false
+    pub limited:bool=false
+    pub save_folder:str=".braki"
+}
+
+// Prefer the exact spelling when a case-sensitive filesystem has both.
+priv fn preset(root:str,name:str)->str needs {std.sys.Fs} {
+    let entries=std.sys.Fs.list(root) ?? return name.clone()
+    let fallback=name.clone()
+    for e in entries {
+        if e.name==name {return name.clone()}
+        if e.name.lower()==name {fallback=e.name.clone()}
+    }
+    fallback
+}
+
+pub fn scan_project(mut p:Project) needs {std.sys.Fs} {
+    p.dirs=[]
+    p.dirs.push("")
+    p.limited=false
+    if !p.discover {return}
+    p.save_folder=preset(p.root,".braki")
+    p.dirs.push(p.save_folder.clone())
+    p.dirs.push(preset(p.root,"diagrams"))
+    if !p.recursive {return}
+    let i:u64=0
+    while i<p.dirs.len() {
+        let rel=p.dirs[i].clone()
+        i+=1
+        if !trusted_dir(p.root,rel) {continue}
+        let entries=std.sys.Fs.list(std.path.join(p.root,rel)) ?? continue
+        for e in entries {
+            if !(e.kind is .Dir) || skip_dir(e.name) {continue}
+            if rel=="" && (e.name==p.dirs[2] || e.name==p.save_folder) {continue}
+            if p.dirs.len()>=4097 {p.limited=true; return}
+            if rel.split("/").len()>=16 {p.limited=true; continue}
+            p.dirs.push(if rel=="" {e.name.clone()} else {"$rel/${e.name}"})
+        }
+    }
+}
+
+pub fn diagram_name(name:str)->bool {
+    if !name.ends_with(".braki") || name.len()<=6 || name.len()>186 || name.starts_with(".") || name.starts_with("-") {return false}
+    let stem=name[0..name.len()-6].clone()
+    let device=stem.split(".")[0].trim().lower()
+    if device=="con" || device=="prn" || device=="aux" || device=="nul" {return false}
+    if device.starts_with("com") || device.starts_with("lpt") {
+        let suffix=device[3..device.len()].clone()
+        if (suffix.len()==1 && suffix.byte(0)>=48 && suffix.byte(0)<=57) || suffix=="¹" || suffix=="²" || suffix=="³" {return false}
+    }
+    for c in stem.chars() {
+        if c>=128 {continue}
+        if c>=65 && c<=90 || c>=97 && c<=122 || c>=48 && c<=57 {continue}
+        if c!=32 && c!=45 && c!=46 && c!=95 {return false}
+    }
+    true
+}
+
+pub fn project_file(p:Project,name:str,create:bool)->str needs {std.sys.Fs} {
+    let file=std.path.file_name(name) ?? return ""
+    if !diagram_name(file) {return ""}
+    for dir in p.dirs {
+        if (if dir=="" {file} else {"$dir/$file"})!=name {continue}
+        if create && dir==p.save_folder && !trusted_dir(p.root,dir) {
+            std.sys.Fs.create_dir_mode(std.path.join(p.root,dir),448) ?? return ""
+        }
+        if !trusted_dir(p.root,dir) {return ""}
+        return std.path.join(p.root,name)
+    }
+    ""
+}
+
+pub fn project_read(file:str)->str needs {std.sys.Fs} fails {Usage} {
+    let err=Usage {message:"choose a regular file up to 512 KiB"}
+    let fd=std.sys.Fs.open(file,.ReadNonBlockNoFollow) ?? fail err
+    defer { std.sys.Fs.close(move fd) ?? () }
+    let st=std.sys.Fs.stat_fd(fd) ?? fail err
+    if !(st.kind is .File) || st.len>524288 {fail err}
+    let buf=std.bytes.Bytes.new()
+    while buf.len()<=524288 {
+        if (std.sys.Fs.read_some_max(fd,mut buf,524289-buf.len()) ?? fail err)==0 {break}
+    }
+    if buf.len()>524288 {fail err}
+    buf.to_str() ?? fail err
+}
+
+pub fn cli_create(file:str,source:str)->bool needs {std.sys.Fs} {
+    let fd=std.sys.Fs.open_mode_os(std.path.OsPath.from_str(file),.CreateNew,384) ?? return false
+    defer {std.sys.Fs.close(move fd) ?? ()}
+    std.sys.Fs.write_all(fd,source) ?? return false
+    true
+}
+
+pub fn file_version(text:str)->str { cli_hex(std.crypto.sha256(text)) }
+
+pub fn project_save(file:str,source:str,version:str)->bool needs {std.sys.Fs} {
+    if file=="" || source.len()>524288 {return false}
+    if version=="" {return cli_create(file,source)}
+    let st=std.sys.Fs.lstat(file) ?? return false
+    if !(st.kind is .File) {return false}
+    let tmp=std.sys.AtomicFile.create(file,st.mode.to_u32()%512) ?? return false
+    let previous=project_read(file) ?? {std.sys.AtomicFile.abort(move tmp);return false}
+    if file_version(previous)!=version {std.sys.AtomicFile.abort(move tmp);return false}
+    tmp.write_all(source) ?? {std.sys.AtomicFile.abort(move tmp);return false}
+    std.sys.AtomicFile.commit(move tmp) ?? return false
+    true
+}
+
+pub fn cli_field(body:str,key:str)->str {
+    let f=std.json.Cursor.new(body).field(key) ?? return ""
+    f.as_str() ?? ""
+}
+
+priv fn known_version(body:str,name:str)->str fails {std.json.Bad} {
+    std.json.Cursor.new(body).field("known")?.field(name)?.as_str()?
+}
+
+pub fn project_files(p:Project,body:str,running:bool,result:str)->str needs {std.sys.Fs} {
+    let folder=std.path.file_name(p.root) ?? p.root.clone()
+    let files:Vec<str> = []
+    for dir in p.dirs {
+        if !trusted_dir(p.root,dir) {continue}
+        let path=std.path.join(p.root,dir)
+        let entries=std.sys.Fs.list(path) ?? continue
+        for entry in entries {
+            if !diagram_name(entry.name) || !(entry.kind is .File) {continue}
+            let name=if dir=="" {entry.name.clone()} else {"$dir/${entry.name}"}
+            let source=project_read(std.path.join(p.root,name)) ?? continue
+            let hash=file_version(source)
+            let known=known_version(body,name) ?? ""
+            let text=if known==hash {"null"} else {std.json.encode(source)}
+            files.push("{\"name\":${std.json.encode(name)},\"version\":\"$hash\",\"source\":$text}")
+        }
+    }
+    let save=if p.discover {std.json.encode(p.save_folder)} else {"null"}
+    let list=std.text.join(files,",")
+    "{\"folder\":${std.json.encode(folder)},\"files\":[$list],\"saveFolder\":$save,\"limited\":${p.limited},\"recursive\":${p.recursive},\"discover\":${p.discover},\"running\":$running,\"result\":$result}"
+}

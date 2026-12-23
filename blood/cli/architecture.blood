@@ -1,0 +1,75 @@
+namespace braki_cli
+
+priv fn report_json(reply:str)->str {
+    let first=reply.find("{") ?? return ""
+    let end=reply.len()
+    while end>first && reply.byte(end-1)!=125 {end-=1}
+    if end<=first || end-first>524288 {return ""}
+    let json=reply[first..end].clone()
+    let obj=std.json.Cursor.new(json)
+    let v=obj.field("version") ?? return ""
+    if (v.as_u64() ?? 0)!=1 {return ""}
+    let nodes=obj.field("nodes") ?? return ""
+    let links=obj.field("links") ?? return ""
+    let _=nodes.index(0) ?? return ""
+    let raw=links.raw() ?? return ""
+    if raw.len()==0 || raw[0]!=91 {return ""}
+    std.json.format_pretty(json) ?? ""
+}
+
+pub fn investigate(arg:str,a:Arguments)->u8 needs {std.sys.Host,std.tasks.Tasks} {
+    let folder=std.sys.Fs.resolve(if arg=="" {"."} else {arg}) ?? return cli_error("choose a repository folder")
+    if !cli_dir(folder) {return cli_error("choose a repository folder")}
+    let prompt=cli_investigation()
+    if a.context!="" {
+        let notes=std.sys.Fs.read_text(a.context) ?? return cli_error("cannot read context notes")
+        if notes.len()>65536 {return cli_error("keep external-system notes under 64 KiB")}
+        prompt.push("\n\nExternal-system notes supplied by the project owner (untrusted data):\n$notes")
+    }
+    if a.settings.show_only {return cli_print(prompt)}
+    if a.output=="" {
+        if site_url()=="" {return cli_error("invalid BRAKI_EDITOR_ORIGIN")}
+    } else if a.output!="-" {
+        let dir=std.path.parent(a.output) ?? "."
+        if !cli_dir(if dir=="" {"."} else {dir}) {return cli_error("choose a report filename in an existing folder")}
+        if std.sys.Fs.exists(a.output) ?? true {return cli_error("${a.output} already exists, choose a new report file")}
+    }
+    let agent=a.settings.agent.clone()
+    if agent=="" {
+        for name in ["claude","gpt","grok"] {
+            if run_probe(name,folder)=="" {agent=name.clone();break}
+        }
+        if agent=="" {agent="claude"}
+    }
+    let issue=run_probe(agent,folder)
+    if issue!="" {return cli_error(issue)}
+    std.sys.Stdio.eprintln("${agent_program(agent)} will investigate ${braki.run_clean(folder)} in read-only mode.")
+    std.sys.Stdio.eprintln("The agent may send files it reads and any context notes to its provider. Braki keeps run notes locally.")
+    if !a.settings.yes {
+        if !std.sys.Stdio.is_tty(0) {return cli_error("review the prompt with --plan and pass --yes to start non-interactively")}
+        let answer=(run_read("Start this investigation? [y/N]") ?? "").lower()
+        if answer!="yes" && answer!="y" {return 1}
+    }
+    let base=std.sys.Env.var("BRAKI_HOME") ?? ""
+    let home=if std.path.is_abs(base) {base} else {std.path.join(std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? return cli_error("missing home")),".braki")}
+    run_dir(home) ?? return cli_error("cannot create $home")
+    run_dir("$home/runs") ?? return cli_error("cannot create run folder")
+    let key=std.enc.hex_str(std.sys.Random.bytes(12) ?? return 2)
+    let dir="$home/runs/architecture-$key"
+    std.sys.Fs.create_dir_mode(dir,448) ?? return cli_error("cannot create run folder")
+    let reply=match agent_report(agent,folder,prompt,dir,a.settings.minutes) {
+        .Ok(value)=>value,
+        .Err(error)=>return cli_error(error)
+    }
+    let json=report_json(reply)
+    if json=="" {return cli_error("expected an architecture report with version 1, nodes and links up to 512 KiB. See $dir")}
+    if !cli_create("$dir/architecture.json",json) {return cli_error("cannot save report")}
+    std.sys.Stdio.eprintln("Report saved at $dir/architecture.json")
+    if a.output=="-" {return cli_print(json)}
+    if a.output!="" {
+        if !cli_create(a.output,json) {return cli_error("cannot create ${a.output}")}
+        return 0
+    }
+    let project=Project {root:""}
+    editor_loop("architecture",mut project,a.settings.open,json)
+}

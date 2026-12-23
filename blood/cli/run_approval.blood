@@ -1,0 +1,167 @@
+namespace braki_cli
+
+priv fn run_dir(path:str) needs {std.sys.Fs} fails {braki.RunError} {
+    if !(std.sys.Fs.exists(path) ?? false) {
+        std.sys.Fs.create_dir_mode(path,448) ?? fail braki.RunError {message:"can't make $path"}
+    }
+    let st=std.sys.Fs.lstat(path) ?? fail braki.RunError {message:"can't inspect $path"}
+    if !(st.kind is .Dir) { fail braki.RunError {message:"not a directory: $path"} }
+}
+
+priv fn run_slug(name:str)->str {
+    let result=""
+    for i in 0..name.len() {
+        let c=name.byte(i)
+        if (c>=48 && c<=57) || (c>=65 && c<=90) || (c>=97 && c<=122) { result.push(name[i..i+1]) }
+        else { result.push("_") }
+    }
+    result
+}
+
+priv fn run_read(prompt:str)->str needs {std.sys.Stdio} fails {braki.RunError} {
+    std.sys.Stdio.write_err_bytes("$prompt ") ?? fail braki.RunError {message:"can't write question"}
+    let reader=std.io.StdinLineReader.new(std.io.Options {})
+    let line=reader.next_line() ?? fail braki.RunError {message:"can't read answer"}
+    (line ?? fail braki.RunError {message:"there was no answer"}).trim()
+}
+
+priv fn run_accessible(settings:Settings)->bool needs {std.sys.Stdio} {
+    settings.live || std.sys.Stdio.is_tty(0)
+}
+
+priv struct RunDesk {
+    settings:Settings, folder:str, original:str, home:str
+    notes:str="", results:Map<str,braki.RunValue> = Map.new()
+    tokens:u64=0
+}
+
+priv struct RunQuestion {
+    i:Option<u64> = .None, label:str="", display:str="", written:str
+    key:str, missing:str, always:str
+}
+
+priv fn run_hash(parts:Vec<str>)->str {
+    let input=std.json.encode(parts)
+    std.enc.hex_32(std.crypto.sha256(input))
+}
+
+priv fn run_key(desk:RunDesk, signature:str)->str {
+    run_hash(["braki-blood-v1",desk.original.clone(),signature.clone()])
+}
+
+// An edited script invalidates both remembered approvals and pending questions.
+priv fn run_signature(desk:RunDesk, step:braki.RunStep)->str needs {std.sys.Fs} fails {braki.RunError} {
+    let parts:Vec<str> = ["command"]
+    for arg in step.args {
+        parts.push(arg.source.clone())
+        let file=if std.path.is_abs(arg.source) {arg.source} else {std.path.join(desk.folder,arg.source)}
+        if (std.sys.Fs.stat(file) ?? continue).kind is .File {
+            let bytes=std.sys.Fs.read(file) ?? fail braki.RunError {message:"cannot verify $file"}
+            parts.push(std.enc.hex_32(std.crypto.sha256(bytes)))
+        } else { parts.push("") }
+    }
+    run_key(desk,run_hash(parts))
+}
+
+priv fn run_permission(bus:LiveBus,desk:RunDesk, req:RunQuestion, step:braki.RunStep) needs {std.sys.Host} fails {braki.RunError} {
+    let start=req.i.is_none()
+    let editor=start && desk.settings.from_editor
+    let path="${desk.home}/approved/${req.key}"
+    if !editor && (std.sys.Fs.exists(path) ?? false) { return }
+    if !run_accessible(desk.settings) || (editor && !desk.settings.live) { fail braki.RunError {message:req.missing.clone()} }
+    let question=if start {"Start?"} else {"Can I run this?"}
+    let about=if start {""} else {"${braki.run_clean(req.label)} wants to run:"}
+    let command=braki.run_clean(req.display)
+    let always=if editor {""} else {braki.run_clean(req.always)}
+    let choice=""
+    if desk.settings.live {
+        choice=live_ask(bus,"{\"kind\":\"permission\",\"step\":${std.json.encode(req.i)},\"about\":${std.json.encode(about)},\"command\":${std.json.encode(command)},\"question\":${std.json.encode(question)},\"always\":${std.json.encode(always)}}")
+    } else {
+        if !start { std.sys.Stdio.eprintln("\n$about\n      $command") }
+        std.sys.Stdio.eprintln("$question\n  y  yes, this once\n  n  no, and stop\n  a  always: $always")
+        while true {
+            choice=run_read("  y/n/a?")?.lower()
+            if choice=="y" || choice=="yes" || choice=="n" || choice=="no" || choice=="a" || choice=="always" { break }
+        }
+    }
+    let remember=!editor && (choice=="always" || choice=="a")
+    if choice!="yes" && choice!="y" && !remember { fail braki.RunError {message:"not started"} }
+    if !start && run_signature(desk,step)?!=req.key { fail braki.RunError {message:"its script was changed while you were asked about it"} }
+    if remember {
+        run_dir(desk.home)?
+        run_dir("${desk.home}/approved")?
+        run_note(path,req.written)?
+    }
+}
+
+priv fn run_allow(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, argv:Vec<str>) needs {std.sys.Host} fails {braki.RunError} {
+    for source in desk.settings.allow {
+        let allowed=braki.run_parse(source) ?? continue
+        if allowed.len()!=step.args.len() { continue }
+        let same=true
+        for k in 0..allowed.len() {
+            if allowed[k].source!=step.args[k].source || allowed[k].dynamic!=step.args[k].dynamic { same=false }
+        }
+        if same { return }
+    }
+    let written=run_display(step.args)
+    let key=run_signature(desk,step)?
+    let req=RunQuestion {i:.Some(i),label:step.label.clone(),display:braki.run_quoted(argv),written:written.clone(),
+        key,missing:"nobody is here to allow this; pass --allow \"${braki.run_clean(written)}\"",
+        always:"$written in this folder, whatever the values are"}
+    run_permission(bus,desk,req,step)?
+}
+
+priv fn run_input(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64)->str needs {std.sys.Host} fails {braki.RunError} {
+    let name=step.node.id
+    if desk.settings.set.lookup(name) is .Some(value) { return value.clone() }
+    let default:Option<str> = if step.node.has_text {.Some(step.text.clone())} else {.None}
+    if !run_accessible(desk.settings) {
+        return default ?? fail braki.RunError {message:"nobody is here to answer; pass --set $name=..."}
+    }
+    let label=braki.run_clean(step.label)
+    if desk.settings.live {
+        let answer=live_ask(bus,"{\"kind\":\"value\",\"step\":$i,\"question\":${std.json.encode(label)},\"default\":${std.json.encode(default)}}")
+        if answer.trim()=="" { return default ?? fail braki.RunError {message:"there was no answer"} }
+        return answer.trim()
+    }
+    let prompt=if default is .Some(v) {"$label [${braki.run_clean(v)}]"} else {label}
+    while true {
+        let answer=run_read(prompt)?
+        if answer!="" { return answer }
+        if default is .Some(value) { return value.clone() }
+    }
+    fail braki.RunError {message:"there was no answer"}
+}
+
+priv fn run_ask(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64)->str needs {std.sys.Host} fails {braki.RunError} {
+    let answers=step.answers.clone()
+    if answers.is_empty() { answers=["yes","no"] }
+    else if answers.len()==1 || step.otherwise { answers.push(if braki.run_same(answers,"no").is_some() {"something else"} else {"no"}) }
+    let name=step.node.id
+    let question=braki.run_clean(step.label)
+    let details=braki.run_clean(run_fill(step.text,desk.results)?)
+    let chosen=""
+    if desk.settings.set.lookup(name) is .Some(value) { chosen=value }
+    else if desk.settings.live {
+        let rows:Vec<str> = []
+        for a in answers { rows.push("{\"value\":${std.json.encode(a)},\"label\":${std.json.encode(braki.run_clean(a))}}") }
+        chosen=live_ask(bus,"{\"kind\":\"choice\",\"step\":$i,\"question\":${std.json.encode(question)},\"details\":${std.json.encode(details)},\"answers\":[${std.text.join(rows,",")}]}")
+    } else {
+        if !run_accessible(desk.settings) { fail braki.RunError {message:"nobody is here to answer; pass --set $name=..."} }
+        std.sys.Stdio.eprintln("\n$question\n$details")
+        for k in 0..answers.len() { std.sys.Stdio.eprintln("  ${k+1}. ${braki.run_clean(answers[k])}") }
+        while true {
+            let value=run_read("  which?")?.lower()
+            if braki.run_same(answers,value).is_some() { chosen=value; break }
+            let number=std.num.parse_u64(value) ?? 0
+            if number>0 && number<=answers.len() { chosen=answers[number-1].clone(); break }
+            let matches:Vec<str> = []
+            for answer in answers { if value!="" && answer.lower().starts_with(value) { matches.push(answer.clone()) } }
+            if matches.len()==1 { chosen=matches[0].clone(); break }
+        }
+    }
+    let answer=braki.run_same(answers,chosen) ?? fail braki.RunError {message:"'$chosen' is not one of: ${std.text.join(answers,", ")}"}
+    if step.answers.is_empty() && answer=="no" { fail braki.RunError {message:"stopped at '$question'"} }
+    answer
+}

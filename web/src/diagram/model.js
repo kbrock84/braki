@@ -68,14 +68,38 @@ more = end[Ask for details]
 
 export async function compiler(bytes) {
   const { instance: { exports: wasm } } = await WebAssembly.instantiate(bytes)
-  const decoder = new TextDecoder(), encoder = new TextEncoder()
+  wasm.__wasm_call_ctors?.()
+  const decoder = new TextDecoder('utf-8', { fatal: true }), encoder = new TextEncoder()
+  // Keep input and output disjoint. Either allocation can detach existing views.
+  function buffer() {
+    let ptr = 0, capacity = 0
+    return size => {
+      if (size > capacity) {
+        const nextSize = Math.max(4096, 2 ** Math.ceil(Math.log2(size)))
+        const next = wasm.blood_alloc(nextSize, 16) >>> 0
+        if (!next) throw Error('Unable to allocate compiler buffer')
+        if (ptr) wasm.blood_free(ptr, capacity)
+        ptr = next
+        capacity = nextSize
+      }
+      return { ptr, capacity }
+    }
+  }
+  const input = buffer(), output = buffer()
   const request = payload => {
     const data = encoder.encode(JSON.stringify(payload))
-    const input = wasm.reserve(data.length)
-    new Uint8Array(wasm.memory.buffer, input, data.length).set(data)
-    const size = wasm.inspect_source()
-    const output = wasm.reserve(size)
-    return JSON.parse(decoder.decode(new Uint8Array(wasm.memory.buffer, output, size)))
+    const src = input(data.length)
+    new Uint8Array(wasm.memory.buffer, src.ptr, data.length).set(data)
+    let dst = output(65536)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const size = wasm.inspect_source(src.ptr, data.length, dst.ptr, dst.capacity) >>> 0
+      if (size === 0xffffffff) throw Error('Invalid diagram request')
+      if (size <= dst.capacity) {
+        return JSON.parse(decoder.decode(new Uint8Array(wasm.memory.buffer, dst.ptr, size)))
+      }
+      dst = output(size)
+    }
+    throw Error('Invalid compiler output size')
   }
   const inspect=(name,source,files={},dark=false)=>request({ name,source,files,dark })
   inspect.catalog=request({catalog:true})

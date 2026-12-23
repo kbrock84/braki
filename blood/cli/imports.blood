@@ -1,0 +1,62 @@
+namespace braki_cli
+
+priv fn import_text(file:str)->Option<str> needs {std.sys.Fs} {
+    let ext=std.path.extension(file) ?? return .None
+    let mime=match ext.lower() {
+        "braki" | "svg" | "html" => return .Some(std.sys.Fs.read_text(file) ?? return .None),
+        "png" => "png", "jpg" | "jpeg" => "jpeg", "gif" => "gif", "webp" => "webp",
+        _ => return .None
+    }
+    let image=std.sys.Fs.read(file) ?? return .None
+    let encoded=std.enc.base64_str(image,.Standard)
+    .Some("data:image/$mime;base64,$encoded")
+}
+
+priv fn cli_compile(source:str,file:str,a:Arguments)->braki.Diagram needs {std.sys.Host} {
+    let files:Map<str,str> = Map.new()
+    if a.safe {return braki.compile(source,file,files,true)}
+    let base=std.path.parent(file) ?? "."
+    if base=="" {base="."}
+    let root=std.path.resolve(if a.root=="" {base} else {a.root}) ?? return braki.Diagram {
+        diagnostics:[braki.Diagnostic {message:"cannot resolve diagram root"}]
+    }
+    let abs=std.path.resolve(file) ?? std.path.join(root,file)
+    let name=std.path.relative(root,abs)
+    let queue:Vec<str> = [name.clone()]
+    let i:u64=0
+    let entry=braki.Diagram {}
+    // Ask the parser for imports, including paths produced by text variables.
+    // Only requested files may be read, and only after resolving symlinks.
+    while i<queue.len() {
+        let current=queue[i].clone()
+        let d=if i==0 {braki.compile(source,current,files,false)} else {
+            braki.compile(files.get_cloned(current) ?? "",current,files,false)
+        }
+        let retry=false
+        for diag in d.diagnostics {
+            let key=diag.missing
+            if key=="" || files.contains(key) || queue.len()>1024 {continue}
+            let path=std.path.resolve(std.path.join(root,key)) ?? continue
+            let rel=std.path.relative(root,path)
+            if rel==".." || rel.starts_with("../") || rel.starts_with("..\\") || std.path.is_abs(rel) {
+                return braki.Diagram {diagnostics:[braki.Diagnostic {message:"$key is outside $root; pass --root to allow a wider folder"}]}
+            }
+            let code=key.ends_with(".tsx") || key.ends_with(".jsx")
+            if code && !a.allow_code {
+                return braki.Diagram {diagnostics:[braki.Diagnostic {message:"$key is a program; pass --allow-code if you trust it"}]}
+            }
+            let .Some(value)=(if code {Option<str>.Some(path.clone())} else {import_text(path)}) else {continue}
+            files.insert(key.clone(),value)
+            if key.ends_with(".braki") {queue.push(key.clone())}
+            retry=true
+        }
+        if retry {continue}
+        if i==0 {entry=move d}
+        i+=1
+    }
+    entry.files=move files
+    if a.allow_code && entry.diagnostics.is_empty() {
+        components(mut entry,a.dark) catch {Usage {message}=>entry.diagnostics.push(braki.Diagnostic {message})}
+    }
+    entry
+}

@@ -1,0 +1,116 @@
+namespace braki
+
+priv fn hex_color(w:str)->str {
+    if !w.starts_with("#") || (w.len()!=4 && w.len()!=7) {return ""}
+    let result="#"
+    for i in 1..w.len() {
+        let c=w.byte(i)
+        if !digit(c) && !(c>=65 && c<=70) && !(c>=97 && c<=102) {return ""}
+        result.push(w[i..i+1])
+        if w.len()==4 { result.push(w[i..i+1]) }
+    }
+    result
+}
+
+priv fn side(text:str)->f64 {
+    if text.is_empty() || text.len()>4 {return 0.0}
+    for i in 0..text.len() {if !digit(text.byte(i)) {return 0.0}}
+    (std.num.parse_u64(text) ?? 0).to_f64()
+}
+priv fn is_href(w:str)->bool {
+    w.starts_with("https://") || w.starts_with("http://") || w.starts_with("mailto:") ||
+    w.starts_with("/") || w.starts_with("./") || w.starts_with("../")
+}
+priv fn type_words(data:Parsed,mut look:Look,words:Vec<str>,path:Vec<str>,at:u64,edge:bool) fails { Fault } {
+    let budget:u64=if data.safe {8192} else {1000000}
+    expand_style(data,mut look,words,path,at,edge,mut budget)?
+}
+priv fn expand_style(data:Parsed,mut look:Look,words:Vec<str>,path:Vec<str>,at:u64,edge:bool,mut budget:u64) fails { Fault } {
+    if words.len()>budget {fail Fault {at,message:"style expansion is too large"}}
+    budget-=words.len()
+    for i in 0..words.len() {
+        let w=words[i]
+        let color=if w.starts_with("#") {hex_color(w)} else {data.colors.get(w) ?? palette_color(w)}
+        if color!="" {look.color=color}
+        else if w=="solid" || w=="soft" || w=="outline" {look.fill=w.clone()}
+        else if w=="dashed" {look.dashed=true}
+        else if w=="thick" {look.thick=true}
+        else if w=="faded" {look.faded=true}
+        else if is_href(w) {if !data.safe {look.href=w.clone()}}
+        else if !edge && (SHAPE_WORDS.contains(" $w ") || data.shapes.contains(w)) {
+            look.shape=w.clone()
+        } else if (ICON_WORDS.contains(" $w ") || data.icons.contains(w)) && (!data.types.contains(w) || path.contains(w)) {
+            look.icon=w.clone()
+        } else if data.types.contains(w) {
+            if path.len()>=50 || path.contains(w) {fail Fault {at,message:"'$w' is defined in terms of itself",hint:"to adjust a type, write ${w}(...) without the ="}}
+            let next=path.clone()
+            next.push(w.clone())
+            let def=data.types.get(w) ?? Definition {}
+            if def.path!="" {look.template=def.path.clone()}
+            expand_style(data,mut look,def.words,next,def.at,edge,mut budget)?
+            if data.restyle.get_view(w) is .Some(styles) {
+                expand_style(data,mut look,styles,next,at,edge,mut budget)?
+            }
+        } else {
+            let dims=w.split("x")
+            if dims.len()!=2 || side(dims[0])==0.0 || side(dims[1])==0.0 {
+                let loc=data.source.find_from(w,at) ?? at
+                if edge && (SHAPE_WORDS.contains(" $w ") || data.shapes.contains(w)) {fail Fault {at:loc,message:"'$w' is a shape, which an arrow can't have"}}
+                fail Fault {at:loc,message:"'$w' is not a look",hint:advice(data,w,true)}
+            }
+            look.width=side(dims[0])
+            look.height=side(dims[1])
+        }
+    }
+}
+
+priv fn make_look(data:Parsed,kind:str,words:Vec<str>,at:u64)->Look fails { Fault } {
+    let look=Look {}
+    if container(kind) {return look}
+    let def=data.types.get(kind) ?? fail Fault {at,message:"there is no type called '$kind'",hint:advice(data,kind,false)}
+    let path:Vec<str> = [kind.clone()]
+    let edge=kind=="edge"
+    look.template=def.path.clone()
+    type_words(data,mut look,def.words,path,at,edge)?
+    type_words(data,mut look,data.restyle.get(kind) ?? [],path,at,edge)?
+    type_words(data,mut look,words,[],at,edge)?
+    look
+}
+
+priv fn placement(mut place:Placing,words:Vec<str>,at:u64)->Vec<str> fails { Fault } {
+    let other:Vec<str> = []
+    for i in 0..words.len() {
+        if container(words[i]) {place.arrangement=words[i].clone()}
+    }
+    let k:u64=0
+    while k<words.len() {
+        let w=words[k]
+        k+=1
+        if container(w) {continue}
+        if w=="equal" {place.equal=true}
+        else if w=="compact" {place.scale=0.65}
+        else if w=="roomy" {place.scale=1.5}
+        else if w=="gap" {
+            let size=words.get(k) ?? ""
+            let parts=size.split("x")
+            let x=side(parts.get(0) ?? "")
+            let y=side(parts.get(1) ?? size)
+            if x==0.0 || y==0.0 || parts.len()>2 {fail Fault {at,message:"'gap' needs a size after it",hint:"gap 40, or gap 40x20 for across and down"}}
+            place.gap_x=x
+            place.gap_y=y
+            k+=1
+        } else if w=="center" {place.across="middle"}
+        else if w=="middle" {place.down="middle"}
+        else if place.arrangement=="flow" && " down up left right ".contains(" $w ") {place.direction=w.clone()}
+        else if (place.arrangement=="row" || place.arrangement=="grid") && (w=="top" || w=="bottom") {
+            place.down=if w=="top" {"start"} else {"end"}
+        } else if (place.arrangement=="column" || place.arrangement=="grid") && (w=="left" || w=="right") {
+            place.across=if w=="left" {"start"} else {"end"}
+        } else if " top bottom left right up down ".contains(" $w ") {
+            let kind=place.arrangement
+            let hint=if kind=="flow" {"a flow runs down, right, left or up"} else {place_hint(kind,w)}
+            fail Fault {at,message:"a $kind can't be '$w'",hint}
+        } else {other.push(w.clone())}
+    }
+    other
+}

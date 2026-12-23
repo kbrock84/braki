@@ -1,0 +1,82 @@
+namespace braki
+
+// IDs index nodes first, followed by containers. All positions are in SVG units.
+priv struct DrawingPlan {
+    ids:Map<str,u64> = Map.new()
+    boxes:Vec<SvgBox> = []
+    parents:Vec<u64> = []
+    labels:Vec<LabelBlock> = []
+    routes:Vec<Vec<XY>> = []
+    captions:Vec<SvgBox> = []
+    src:Vec<u64> = []
+    dst:Vec<u64> = []
+    guides:Vec<SvgBox> = []
+}
+
+priv fn box_at(x:f64,y:f64,w:f64,h:f64)->SvgBox {SvgBox{x,y,w,h}}
+priv fn mid_x(b:SvgBox)->f64 {b.x+b.w/2.0}
+priv fn mid_y(b:SvgBox)->f64 {b.y+b.h/2.0}
+priv fn layout_plan(d:Diagram,nodes:Vec<SvgNode>)->DrawingPlan {
+    let plan=DrawingPlan{}
+    for i in 0..nodes.len() {
+        plan.ids.insert(d.nodes[i].id.clone(),i)
+        plan.boxes.push(nodes[i].box)
+    }
+    for i in 0..d.groups.len() {
+        plan.ids.insert(d.groups[i].id.clone(),i+nodes.len())
+        plan.boxes.push(SvgBox{})
+    }
+    let root=plan.boxes.len()
+    for n in d.nodes {plan.parents.push(plan.ids.get_cloned(n.group) ?? root)}
+    for g in d.groups {plan.parents.push(plan.ids.get_cloned(g.group) ?? root)}
+    let limit=if d.layout=="sequence" {280.0} else {170.0}
+    for e in d.edges {
+        let words=if e.outcome=="" {e.label.clone()} else if e.label=="" {e.outcome.clone()} else {"${e.outcome}: ${e.label}"}
+        let block=svg_block(words,12.5,limit)
+        let cap=if words=="" {SvgBox{}} else {SvgBox{w:block.width+12.0,h:block.height+6.0}}
+        plan.labels.push(move block)
+        plan.captions.push(cap)
+        plan.src.push(plan.ids.get_cloned(e.from) ?? root)
+        plan.dst.push(plan.ids.get_cloned(e.to) ?? root)
+        plan.routes.push([])
+    }
+    plan
+}
+priv fn group_label(g:Group)->XY {
+    let b=svg_block(g.label,13.0,400.0)
+    pt(b.width+if g.look.icon!="" {22.0} else {0.0},b.height)
+}
+
+priv fn svg_bounds(p:DrawingPlan)->SvgBox {
+    let a=std.f64.INFINITY
+    let b=std.f64.INFINITY
+    let c=std.f64.NEG_INFINITY
+    let d=std.f64.NEG_INFINITY
+    for points in p.routes {
+        for v in points {
+            a=std.f64.min(a,v.x)
+            b=std.f64.min(b,v.y)
+            c=std.f64.max(c,v.x)
+            d=std.f64.max(d,v.y)
+        }
+    }
+    for r in p.boxes {
+        if r.w>0.0 || r.h>0.0 {
+            a=std.f64.min(a,r.x)
+            b=std.f64.min(b,r.y)
+            c=std.f64.max(c,r.x+r.w)
+            d=std.f64.max(d,r.y+r.h)
+        }
+    }
+    for r in p.captions {
+        if r.w>0.0 {
+            a=std.f64.min(a,r.x)
+            b=std.f64.min(b,r.y)
+            c=std.f64.max(c,r.x+r.w)
+            d=std.f64.max(d,r.y+r.h)
+        }
+    }
+    for g in p.guides {d=std.f64.max(d,g.y+g.h)}
+    if c<a {return SvgBox{}}
+    box_at(a,b,c-a,d-b)
+}

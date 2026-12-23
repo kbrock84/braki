@@ -1,0 +1,38 @@
+namespace braki
+
+priv fn plugin_outline(plugin:Plugin,name:str,w:f64,h:f64)->str {
+    let shape=plugin.shapes.get(name) ?? return svg_shape_path(name,w,h)
+    let outline=shape.outline
+    let points=outline(w,h)
+    if points.len()<3 {return svg_shape_path(name,w,h)}
+    let path="M${path_at(points[0])}"
+    for i in 1..points.len() {path.push("L${path_at(points[i])}")}
+    path.push("Z")
+    path
+}
+
+priv fn plugin_layout(plugin:Plugin,d:Diagram,mut p:DrawingPlan)->bool {
+    let custom=plugin.layouts.get(d.layout) ?? return false
+    let place=custom.place
+    let result=place(d,p.boxes).clone()
+    if result.boxes.len()!=p.boxes.len() {return false}
+    for box in result.boxes {
+        if !std.f64.is_finite(box.x+box.y+box.w+box.h) || box.w<0.0 || box.h<0.0 {return false}
+    }
+    p.boxes=result.boxes.clone()
+    if result.routes.len()==p.routes.len() {
+        p.routes=result.routes.clone()
+        if result.captions.len()==p.captions.len() {p.captions=result.captions.clone()}
+        else {
+            for k in 0..p.routes.len() {
+                let line=p.routes[k]
+                if line.len()<2 {continue}
+                let i=line.len()/2
+                p.captions[k].x=(line[i-1].x+line[i].x-p.captions[k].w)/2.0
+                p.captions[k].y=(line[i-1].y+line[i].y-p.captions[k].h)/2.0
+            }
+            route_labels(d,mut p)
+        }
+    } else {route_links(d,mut p)}
+    true
+}

@@ -1,0 +1,153 @@
+namespace braki
+
+pub fn component_colors(n:Node,dark:bool)->Vec<str> {
+    let theme=if dark {SvgTheme{dark:true,bg:"#11151c",ink:"#e9edf3"}} else {SvgTheme{}}
+    let p=svg_paint(n.look.color,n.look.fill,theme)
+    [p.fill,p.stroke,p.ink]
+}
+priv fn markup_attr(s:str,name:str)->str {
+    let quotes:Vec<str> = ["\"","'"]
+    for q in quotes {
+        let parts=s.splitn(" $name=$q",2)
+        if parts.len()==2 {return parts[1].splitn(q,2)[0].clone()}
+    }
+    ""
+}
+priv fn markup_side(value:str)->f64 {
+    let v=std.num.parse_f64(value.strip_suffix("px") ?? value.clone()) ?? 0.0
+    if v>0.0 && std.f64.is_finite(v) {v} else {0.0}
+}
+priv fn markup_fill(node:Node,body:str,paint:SvgPaint,line:str)->(str,bool) {
+    let out=""
+    let seen=false
+    let parts=body.split("$${")
+    for i in 0..parts.len() {
+        if i==0 {out.push(parts[i])
+            continue}
+        let pair=parts[i].splitn("}",2)
+        let key=pair[0].trim()
+        if key=="label" {seen=true}
+        match key {
+            "label"=>out.push(xml_escape(node.label).replace("\n",line)),
+            "details"=>out.push(xml_escape(std.text.join(node.details,"\n")).replace("\n",line)),
+            "name"=>out.push(xml_escape(node.name)),
+            "type"=>out.push(xml_escape(node.kind)),
+            "fill"=>out.push(paint.fill),
+            "text"=>out.push(paint.ink),
+            "stroke"=>out.push(paint.stroke),
+            _=>{out.push("$${")
+                out.push(parts[i])
+                continue}
+        }
+        if pair.len()==2 {out.push(pair[1])}
+    }
+    (out,seen)
+}
+
+priv fn svg_embed(d:Diagram,n:Node,mut s:SvgNode,t:SvgTheme,outer:Vec<str>,plugin:Plugin) {
+    let path=n.look.template
+    let body=d.files.get(path) ?? return
+    let nested=path.ends_with(".braki")
+    let html=path.ends_with(".html")
+    let paint=svg_paint(n.look.color,n.look.fill,t)
+    let content=""
+    let shows=false
+    let natural=pt(180.0,80.0)
+    if nested {
+        if outer.len()>=16 {return}
+        for prev in outer {if prev==path {return}}
+        let next=outer.clone()
+        next.push(path.clone())
+        let label=std.json.encode(n.label).replace("$${","\\$${")
+        let details=std.json.encode(std.text.join(n.details,"\n")).replace("$${","\\$${")
+        let child=compile_custom("label = $label\ndetails = $details\n$body",path,d.files,false,plugin)
+        let inner=svg_sheet(child,t.dark,false,false,next,plugin)
+        content=inner.body.clone()
+        natural=pt(inner.w,inner.h)
+    } else if html {
+        let size=markup_attr(body,"data-size").split("x")
+        if size.len()==2 {natural=pt(markup_side(size[0]),markup_side(size[1]))}
+        if path.ends_with(".component.html") {content=body.clone()
+            shows=true}
+        else {
+            let (filled,seen)=markup_fill(n,markup_xml(body).trim(),paint,"<br/>")
+            content=move filled
+            shows=seen
+        }
+    } else if body.starts_with("data:image/") {
+        natural=pt(96.0,96.0)
+        content="<image href=\"${xml_escape(body)}\" width=\"100%\" height=\"100%\"/>"
+    } else if path.ends_with(".svg") {
+        let start=body.find("<svg") ?? return
+        let end=body.rfind("</svg>") ?? return
+        if start>end {return}
+        let svg=body[start..end+6].clone()
+        let tag=svg.splitn(">",2)[0].clone()
+        let w=markup_side(markup_attr(tag,"width"))
+        let h=markup_side(markup_attr(tag,"height"))
+        let viewbox=markup_attr(tag,"viewBox").replace(","," ").split_whitespace()
+        if viewbox.len()>=4 {
+            if w==0.0 {w=markup_side(viewbox[2])}
+            if h==0.0 {h=markup_side(viewbox[3])}
+        }
+        if w>0.0 && h>0.0 {natural=pt(w,h)}
+        let (filled,seen)=markup_fill(n,svg,paint," ")
+        content=move filled
+        shows=seen
+    } else {return}
+    if shows {s.title=LabelBlock{}}
+    let caption=if s.title.height>0.0 {s.title.height+8.0} else {0.0}
+    let w=std.f64.max(s.title.width,if n.look.width>0.0 {n.look.width} else {natural.x})
+    let h=if n.look.height>0.0 {n.look.height} else {natural.y}
+    s.box.w=w
+    s.box.h=h+caption
+    let size="width=\"${svg_num(w)}\" height=\"${svg_num(h)}\""
+    let view="viewBox=\"0 0 ${svg_num(natural.x)} ${svg_num(natural.y)}\""
+    if nested {
+        s.inner="<rect $size rx=\"10\" fill=\"${t.bg}\" stroke=\"${svg_mix(t.bg,paint.stroke,0.6)}\"${svg_stroke(n.look)}/><svg $size $view>$content</svg>"
+    } else if html {
+        s.inner="<foreignObject $size><div xmlns=\"http://www.w3.org/1999/xhtml\" style=\"width:100%;height:100%;box-sizing:border-box;font-size:14px;color:${paint.ink}\">$content</div></foreignObject>"
+    } else {
+        s.inner="<svg $size $view color=\"${paint.stroke}\">$content</svg>"
+    }
+}
+
+// SVG embeds HTML as XML. Preserve angle brackets in quoted attributes.
+priv fn markup_xml(body:str)->str {
+    let out=""
+    let pos:u64=0
+    while pos<body.len() {
+        let start=body.find_from("<",pos) ?? break
+        out.push(body[pos..start])
+        pos=start+1
+        let end=pos
+        if end<body.len() && body.byte(end)==33 {end+=1}
+        while end<body.len() {
+            let c=body.byte(end)
+            if !(c>=65 && c<=90 || c>=97 && c<=122 || c>=48 && c<=57) {break}
+            end+=1
+        }
+        let name=body[pos..end].lower()
+        let void=name!="" && " area br col embed hr img input link meta source track wbr ".contains(" $name ")
+        if !void && name!="!doctype" {out.push("<")
+            continue}
+        let quote:u8=0
+        while end<body.len() {
+            let c=body.byte(end)
+            if quote==0 && c==62 {break}
+            if quote==0 && (c==34 || c==39) {quote=c}
+            else if quote==c {quote=0}
+            end+=1
+        }
+        if end==body.len() {out.push("<")
+            break}
+        if void {
+            let tag=body[start..end].trim()
+            out.push((tag.strip_suffix("/") ?? tag.clone()).trim())
+            out.push("/>")
+        }
+        pos=end+1
+    }
+    out.push(body[pos..body.len()])
+    out.replace("&nbsp;","&#160;")
+}

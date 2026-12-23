@@ -1,0 +1,60 @@
+# Braki for Blood
+
+The `braki` package compiles diagram text, validates workflow graphs and renders SVG or HTML. It has no external dependencies and requests no host capabilities. Its callers supply any referenced files in memory. The CLI owns file access, process execution, workflow permissions, agent adapters and loopback servers. Only the WebAssembly adapter exports the browser ABI.
+
+## Add the library
+
+With Blood 0.0.19, use the full commit ID of a revision containing this directory. Run this in the consuming package, replacing `COMMIT` with that 40-character ID.
+
+```sh
+blood pkg add github:kbrock84/braki@COMMIT --path=blood/braki
+blood pkg info braki
+```
+
+Commit the generated `package.lock` alongside your manifest. Use `blood pkg fetch` to populate a fresh checkout. A tag can replace the commit once a release containing the package exists.
+
+```blood
+namespace demo
+
+pub fn main() {
+    provide { std.sys.Stdio } {
+        let files=Map.new<str,str>()
+        let graph=braki.compile("[Order] > [Invoice]","order.braki",files,true)
+        for issue in graph.diagnostics {
+            std.sys.Stdio.eprintln(issue.message)
+            if !issue.warning {return}
+        }
+        std.sys.Stdio.println(braki.render(graph,false,false,false,true))
+    }
+}
+```
+
+The final argument of each call enables the standalone safe mode. Render options before it select dark mode, HTML and source markers in order. For trusted customization see [Plugin](braki/plugin.blood), `compile_custom` and `render_custom`.
+
+## Build the native CLI
+
+Use [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19), Clang, LLD and Node 22.12+ in Linux or WSL. Start in the repository root.
+
+```sh
+node blood/assets.mjs
+mkdir -p target/blood
+(cd blood && blood check && blood --frozen test && blood --frozen build braki_cli.main -o ../target/blood/braki)
+target/blood/braki check examples/checkout.braki
+target/blood/braki run examples/first-run.braki --plan
+target/blood/braki examples/login.braki -o target/blood/login.svg
+```
+
+The build embeds the guide, CLI help, investigation prompt, TSX helper and live viewer. Regenerate these after changing their sources. Only executable templates need Node at runtime.
+
+## Compare with the existing release
+
+The Rust implementation remains the compatibility reference and supplies current release binaries. The Blood CLI and WebAssembly builds compile without Rust. With the Rust test toolchain installed, run the same end-to-end tests against the Blood binary.
+
+```sh
+npm --prefix examples ci
+BRAKI_TEST_BIN="$PWD/target/blood/braki" cargo test --locked --test preview --test run -- --include-ignored --test-threads=1
+npm --prefix web ci
+npm --prefix web test
+```
+
+The CLI tests use fake agents. Layout coordinates can differ on complex diagrams. Invalid sources can stop at the first fatal diagnostic. Saved command approvals may require confirmation again. Agent output reaches the live view at step boundaries. Keep the release matrix on the existing binaries until all native targets pass their platform checks.
