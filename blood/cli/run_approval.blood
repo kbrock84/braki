@@ -54,7 +54,7 @@ priv fn run_signature(desk:RunDesk, step:braki.RunStep)->str needs {std.sys.Fs} 
     let parts:Vec<str> = ["command"]
     for arg in step.args {
         parts.push(arg.source.clone())
-        let file=if std.path.is_abs(arg.source) {arg.source} else {std.path.join(desk.folder,arg.source)}
+        let file=if std.path.is_abs_in(std.path.host_flavor(),arg.source) {arg.source} else {std.path.join_in(std.path.host_flavor(),desk.folder,arg.source)}
         if (std.sys.Fs.stat(file) ?? continue).kind is .File {
             let bytes=std.sys.Fs.read(file) ?? fail braki.RunError {message:"cannot verify $file"}
             parts.push(std.enc.hex_32(std.crypto.sha256(bytes)))

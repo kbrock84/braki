@@ -49,7 +49,7 @@ priv fn process_file(a:Arguments, input:str, checking:bool, running:bool)->u8 ne
     let drawing=braki.render(d,a.dark,html,false,a.safe)
     if drawing=="" {return 1}
     let ext=if html {"html"} else {"svg"}
-    let path=if a.output!="" {a.output} else if input=="-" {"-"} else {std.path.with_extension(input,ext) ?? "$input.$ext"}
+    let path=if a.output!="" {a.output} else if input=="-" {"-"} else {std.path.with_extension_in(std.path.host_flavor(),input,ext) ?? "$input.$ext"}
     if path=="-" {return cli_print(drawing)}
     std.sys.write_text(path,drawing) ?? return cli_error("can't write $path")
     std.sys.Stdio.eprintln("wrote $path")
