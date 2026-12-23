@@ -138,6 +138,16 @@ impl Hub {
         self.send(&json!({ "type": "running", "at": at }));
     }
 
+    /// A final answer can wake the runner and end the process before the page
+    /// receives its HTTP status. Count the response alongside the event stream.
+    fn responding(&self, reply: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
+        self.state().listening += 1;
+        let result = reply();
+        self.state().listening -= 1;
+        self.changed.notify_all();
+        result
+    }
+
     /// Says how it ended, and waits until open pages know.
     pub fn end(&self, worked: bool, said: &str) {
         self.send(&json!({ "type": "ended", "worked": worked, "said": said }));
@@ -279,16 +289,12 @@ fn respond(mut stream: TcpStream, hub: &Hub, key: &str, port: u16) -> io::Result
     match (method.as_str(), path.as_str()) {
         ("GET", "/events") => {
             stream.write_all(head("200 OK", "application/x-ndjson", None).as_bytes())?;
-            hub.state().listening += 1;
-            let told = hub.tell(&mut stream);
-            hub.state().listening -= 1;
-            hub.changed.notify_all();
-            told
+            hub.responding(|| hub.tell(&mut stream))
         }
-        ("POST", "/answer") => {
+        ("POST", "/answer") => hub.responding(|| {
             let taken = serde_json::from_slice(&body).is_ok_and(|body| hub.answer(&body));
             send(&mut stream, if taken { "200 OK" } else { "409 Conflict" }, "text/plain", "")
-        }
+        }),
         ("POST", "/stop") => {
             let stop = hub.state().stop.clone();
             send(&mut stream, if stop.is_some() { "200 OK" } else { "409 Conflict" }, "text/plain", "")?;
