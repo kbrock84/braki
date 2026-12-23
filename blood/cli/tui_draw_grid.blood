@@ -63,7 +63,10 @@ priv fn tui_wrap(raw:str,width:u64)->Vec<str> {
 }
 
 priv struct TuiCell { text:str=" ", fg:u64=6, bg:u64=0, line:u64=0 }
-priv struct TuiGrid { w:i64,h:i64,cells:Vec<TuiCell>,colors:Vec<str>,mono:bool=false }
+priv struct TuiGrid {
+    w:i64,h:i64,cells:Vec<TuiCell>,colors:Vec<str>
+    mono:bool=false, clipped_titles:Set<str> = Set.new()
+}
 
 priv fn tui_grid(w:i64,h:i64,palette:TuiTheme)->TuiGrid {
     TuiGrid{w,h,colors:palette.colors.clone(),mono:palette.mono,cells:Vec.filled<TuiCell>((w*h).to_u64(),TuiCell{})}

@@ -1,0 +1,17 @@
+diagram[Braki CI](down)
+
+tests    = run("Rust tests", "cargo test --locked -- --include-ignored")
+markdown = run("GitHub tests", "node --test tools/markdown.test.mjs tools/ci.test.mjs tools/pr-previews.test.mjs")
+os       = run("Platform", "node -p process.platform")
+previews = run("Check diagrams", "node tools/markdown.mjs --check README.md docs/github.md")
+native   = run("Blood CLI tests", "node .github/native.mjs")
+image    = run("Build image renderer", "node preview/build.mjs")
+urls     = run("Test image URLs", "node preview/test.mjs --in-process")
+install  = run("Editor dependencies", "npm --prefix web ci")
+editor   = run("Build and test editor", "npm --prefix web test")
+bench    = run("Benchmarks", "cargo bench --locked")
+
+{tests}, {markdown} > {os}
+{os:linux} > {previews}, {native}
+{previews}, {native} > {image} > {urls} > {install} > {editor} > {bench}
+{os} > {bench}

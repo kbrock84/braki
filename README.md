@@ -259,6 +259,14 @@ Know what it doesn't do:
 
 Without anyone there to answer, such as in CI, pass `--yes` for the plan and `--allow "cargo test"` for each script. `--json` prints what happens as JSON lines. Everything the steps said is kept in `~/.braki/runs`.
 
+### Braki on GitHub
+
+GitHub Actions runs this workflow with the Blood CLI on Linux and the Rust CLI on Windows and macOS. Tests start in parallel. Linux also verifies the SVG previews, runs the Blood CLI tests and tests the image renderer and editor before benchmarking.
+
+[![Rust and GitHub tests join before platform checks and benchmarks](.github/ci.braki.svg)](.github/ci.braki)
+
+[View Braki source](.github/ci.braki) · [Add a diagram to your README or run the checks locally](docs/github.md)
+
 ## With an LLM
 
 Put `braki guide` in the prompt, run `braki check` on what comes back, and return any complaints. Messages point at the spot and say what to write instead:

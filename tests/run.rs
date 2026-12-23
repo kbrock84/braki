@@ -551,6 +551,36 @@ fn a_page_can_run_everything() {
         (child, Page::open(&address.unwrap()))
     };
 
+    // Blood must resolve generic prompts before showing the plan. Use the
+    // same mocked providers as the rest of this test, with Claude unavailable.
+    if env::var_os("BRAKI_TEST_BIN").is_some() {
+        fs::write(place.0.join("bin/claude.broken"), "").unwrap();
+        let (mut child, mut page) = start(r#"prompt("Review", "SAY reviewed")"#);
+        let plan = page.next("plan");
+        page.answer("no");
+        assert!(!child.wait().unwrap().success());
+        assert_eq!(plan["steps"][0]["what"], "gpt");
+        fs::remove_file(place.0.join("bin/claude.broken")).unwrap();
+
+        // The first script can change while permission for its sibling is pending.
+        let script = place.work().join("first.js");
+        fs::write(&script, "console.log('original')").unwrap();
+        let (mut child, mut page) = start(r#"
+            a = run("First", "node first.js")
+            b = run("Second", "show second")
+            [Start] > {a}, {b}
+        "#);
+        page.answer("yes");
+        assert_eq!(page.answer("yes")["command"], "node first.js");
+        let second = page.next("question");
+        fs::write(&script, "require('fs').writeFileSync('ran.txt', 'changed')").unwrap();
+        let answer = serde_json::json!({"id": second["id"], "answer": "yes"});
+        assert_eq!(page.post("/answer", &answer), "200");
+        assert_eq!(page.next("ended")["worked"], false);
+        assert!(!child.wait().unwrap().success());
+        assert!(!place.work().join("ran.txt").exists());
+    }
+
     let source = r#"
         who = input("Who?", "Ana")
         hi  = run("Say hi", "show ${who}")

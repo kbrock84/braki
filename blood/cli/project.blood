@@ -52,22 +52,28 @@ pub fn scan_project(mut p:Project) needs {std.sys.Fs} {
     p.limited=false
     if !p.discover {return}
     p.save_folder=preset(p.root,".braki")
+    let diagrams=preset(p.root,"diagrams")
     p.dirs.push(p.save_folder.clone())
-    p.dirs.push(preset(p.root,"diagrams"))
+    p.dirs.push(diagrams.clone())
     if !p.recursive {return}
+    // Traversal alone grants no access. Only index additional directories
+    // that already contain a diagram, including ones below empty parents.
+    let queue=p.dirs.clone()
     let i:u64=0
-    while i<p.dirs.len() {
-        let rel=p.dirs[i].clone()
+    while i<queue.len() {
+        let rel=queue[i].clone()
         i+=1
         if !trusted_dir(p.root,rel) {continue}
         let entries=std.sys.Fs.list(std.path.join_in(std.path.host_flavor(),p.root,rel)) ?? continue
+        let found=false
         for e in entries {
+            if e.kind is .File && diagram_name(e.name) {found=true}
             if !(e.kind is .Dir) || skip_dir(e.name) {continue}
-            if rel=="" && (e.name==p.dirs[2] || e.name==p.save_folder) {continue}
-            if p.dirs.len()>=4097 {p.limited=true; return}
-            if rel.split("/").len()>=16 {p.limited=true; continue}
-            p.dirs.push(if rel=="" {e.name.clone()} else {"$rel/${e.name}"})
+            if rel=="" && (e.name==diagrams || e.name==p.save_folder) {continue}
+            if queue.len()>=4097 || rel.split("/").len()>=16 {p.limited=true; continue}
+            queue.push(if rel=="" {e.name.clone()} else {"$rel/${e.name}"})
         }
+        if found && rel!="" && rel!=p.save_folder && rel!=diagrams {p.dirs.push(rel)}
     }
 }
 
@@ -117,9 +123,16 @@ pub fn project_read(file:str)->str needs {std.sys.Fs} fails {Usage} {
 }
 
 pub fn cli_create(file:str,source:str)->bool needs {std.sys.Fs} {
-    let fd=std.sys.Fs.open_mode_os(std.path.OsPath.from_str(file),.CreateNew,384) ?? return false
-    defer {std.sys.Fs.close(move fd) ?? ()}
-    std.sys.Fs.write_all(fd,source) ?? return false
+    // Publish only a complete file. A hard link fails if a concurrent save
+    // created the destination while we were writing the staging file.
+    let tmp=std.sys.AtomicFile.create(file,384) ?? return false
+    tmp.write_all(source) ?? {std.sys.AtomicFile.abort(move tmp);return false}
+    let (path,fd)=std.sys.AtomicFile.into_parts(move tmp)
+    defer {std.sys.Fs.remove_os(path) ?? ()}
+    let synced=try std.sys.Fs.sync(fd,.Stable)
+    std.sys.Fs.close(move fd) ?? return false
+    if synced.is_err() {return false}
+    std.sys.Fs.link_os(path,std.path.OsPath.from_str(file)) ?? return false
     true
 }
 
