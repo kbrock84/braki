@@ -15,6 +15,13 @@ priv fn project_names(p:Project)->Vec<str> needs {std.sys.Fs} {
     files
 }
 
+priv fn project_matches(files:Vec<str>,filter:str)->Vec<str> {
+    let rows:Vec<str> = []
+    let q=filter.lower()
+    for s in files {if q=="" || s.lower().contains(q) {rows.push(s.clone())}}
+    rows
+}
+
 // The picker uses the same source directory allowlist as the browser bridge.
 priv fn project_pick(p:Project)->str needs {std.sys.Host,std.os.Libc, TuiWin} {
     let files=project_names(p)
@@ -30,26 +37,38 @@ priv fn project_pick(p:Project)->str needs {std.sys.Host,std.os.Libc, TuiWin} {
     let pos=0u64
     let message=""
     let create=false
+    let rows=project_matches(files,filter)
     while true {
         let size=tui_size(0i32) ?? return ""
         let page=if size.rows>6 {size.rows.to_u64()-6} else {1}
-        let rows:Vec<str> = []
-        let q=filter.lower()
-        for s in files {if q=="" || s.lower().contains(q) {rows.push(s.clone())}}
         sel=std.num.min<u64>(rows.len(),sel)
         let line=if create {"New diagram"} else {"Find"}
-        let out="\x1b[2J\x1b[1;36m  [braki]   Diagrams\x1b[0m\r\n  $line   ${braki.run_clean(filter)}▏\r\n\r\n"
-        let start=sel/page*page
-        for i in start..std.num.min<u64>(start+page,rows.len()+1) {
-            let name=if i==rows.len() {"+ New diagram"} else {braki.run_clean(rows[i])}
-            let mark=if i==sel {"\x1b[36;1m›"} else {" "}
-            out.push(" $mark $name\x1b[0m\r\n")
+        let out="\x1b[2J\x1b[1;36m  [braki]   Diagrams\x1b[0m\r\n  $line   ${braki.run_clean(filter[0..pos])}▏${braki.run_clean(filter[pos..filter.len()])}\r\n\r\n"
+        if create {
+            let folder=if p.discover {p.save_folder.clone()} else {"."}
+            out.push("  Save in $folder   ·   Enter create   Esc cancel   $message")
+        } else {
+            let start=sel/page*page
+            for i in start..std.num.min<u64>(start+page,rows.len()+1) {
+                let name=if i==rows.len() {"+ New diagram"} else {braki.run_clean(rows[i])}
+                let mark=if i==sel {"\x1b[36;1m›"} else {" "}
+                out.push(" $mark $name\x1b[0m\r\n")
+            }
+            out.push("\r\n  ↑↓ move   Enter select   n new   Esc back   $message\x1b[J")
         }
-        out.push("\r\n  ↑↓ move   Enter select   n new   Esc back   $message\x1b[J")
         if !tui_present(out,false) {return ""}
         for k in tui_read_keys(mut decoder,250) {
-            if k.key=="escape" || k.key=="esc" || k.key=="eof" || k.key=="interrupt" {return ""}
-            if !create && filter=="" && k.key=="n" {create=true;break}
+            if k.key=="eof" || k.key=="interrupt" {return ""}
+            if k.key=="esc" {
+                if !create {return ""}
+                create=false
+                filter=""
+                pos=0
+                message=""
+                rows=project_matches(files,filter)
+                continue
+            }
+            if !create && filter=="" && k.key=="n" {create=true;continue}
             if !create && k.key=="up" {if sel>0 {sel-=1};continue}
             if !create && k.key=="down" {if sel<rows.len() {sel+=1};continue}
             if k.key=="enter" {
@@ -65,7 +84,8 @@ priv fn project_pick(p:Project)->str needs {std.sys.Host,std.os.Libc, TuiWin} {
             tui_type(mut filter,mut pos,k,false)
             sel=0
             message=""
-            break
+            // A single terminal read can contain the whole query and Enter.
+            if !create {rows=project_matches(files,filter)}
         }
     }
     ""
