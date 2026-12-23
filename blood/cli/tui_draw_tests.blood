@@ -1,0 +1,18 @@
+namespace braki_cli
+
+test "terminal snapshots fit a split console and keep retry context" {
+    let source="diagram[Shop](down)\ns=[Shopper]\nw=[Web app]\nv=if[Cart valid?]\np=err[Show what's wrong]\nb=group[Backend] { a=[API] }\n{s} > {w} > {v}\n{v:yes} -place order> {a} > [Mail]\n{v:no} > {p} -try again> {w}\nnote[Retries 3 times] ~ {a}"
+    let d=braki.compile(source,"shop.braki",Map.new(),false)
+    for width in [36u64,60,80,95,144] {
+        let text=tui_snapshot(d,width,19)
+        assert std.text.join(text.split_whitespace()," ").contains("try again")
+        for line in text.lines() {assert tui_width(line)<=width}
+        if width>=80 {
+            let diagram=text.splitn("Connections",2)[0].clone()
+            assert diagram.contains("yes place order")
+            assert diagram.contains("Show what's wrong")
+            assert diagram.contains("Retries 3 times")
+            assert diagram.contains("Backend")
+        }
+    }
+}

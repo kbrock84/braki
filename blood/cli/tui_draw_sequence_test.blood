@@ -1,0 +1,13 @@
+namespace braki_cli
+test "terminal sequence frames retain alternate outcomes" {
+    let source="diagram[Logging in](sequence)\nu=user[User]\na=[App]\nx=api[Auth]\nd=db[Accounts]\n{u} -email and password> {a} -sign in> {x}\n{x} -find account> {d}\n{d} ~account~> {x}\n{x} -check password> {x}\n{x} - note[Slow on purpose: bcrypt]\ngroup[password is wrong](red) {\n{x} ~401~> {a}\n{a} -try again> {u}\n}\ngroup[password is right](green) {\n{x} ~session token~> {a}\n{a} -home page> {u}\n}"
+    let d=braki.compile(source,"auth.braki",Map.new(),false)
+    for width in [36u64,80,132] {
+        let text=tui_snapshot(d,width,24)
+        assert text.contains("password is wrong")
+        assert text.contains("password is right")
+        assert text.contains("check password")
+        for line in text.lines() {assert tui_width(line)<=width}
+        if width>=80 {assert text.contains("▶") && text.contains("◀")}
+    }
+}

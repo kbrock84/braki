@@ -40,6 +40,7 @@ node blood/assets.mjs
 mkdir -p target/blood
 (cd blood && blood check && blood --frozen test && blood --frozen build braki_cli.main -o ../target/blood/braki)
 target/blood/braki check examples/checkout.braki
+target/blood/braki view examples/checkout.braki --plain
 target/blood/braki run examples/first-run.braki --plan
 target/blood/braki examples/login.braki -o target/blood/login.svg
 ```

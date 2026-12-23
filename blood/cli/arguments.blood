@@ -7,7 +7,7 @@ pub struct Arguments {
     pub dark:bool=false
     pub root:str=""
     pub context:str=""
-    pub discover:bool=false
+    pub discover:bool=false, pub plain:bool=false
     pub allow_code:bool=false
     pub safe:bool=false
     pub settings:Settings=Settings {}
@@ -60,6 +60,7 @@ priv fn flag(mut a:Arguments, option:str)->bool {
     match option {
         "--allow-code" => a.allow_code=true,
         "--safe" => a.safe=true,
+        "--plain" => a.plain=true,
         "--live" => a.settings.live=true,
         "--from-editor" => { a.settings.live=true; a.settings.from_editor=true },
         "--discover" => a.discover=true,
@@ -107,6 +108,8 @@ pub fn arguments(args:Vec<str>)->Arguments fails { Usage } {
 
 pub fn validate_cli(a:Arguments)->str {
     let cmd=if a.words.is_empty() {""} else {a.words[0]}
+    if a.plain && cmd!="view" {return "--plain is only for braki view"}
+    if cmd=="view" && (a.allow_code || a.output!="" || a.format!="") {return "view draws in the terminal without code templates or output files"}
     if a.safe {
         match cmd {
             "run" | "edit" | "review" | "architecture" | "guide" => return "--safe is only for drawing and checking diagrams",

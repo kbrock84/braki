@@ -1,6 +1,6 @@
 namespace braki
 
-priv struct SvgNode { title:LabelBlock, details:LabelBlock, box:SvgBox, inner:str="" }
+pub struct SvgNode { pub title:LabelBlock, pub details:LabelBlock, pub box:SvgBox, pub inner:str="" }
 
 priv fn table_pair(line:str)->(str,str) {
     let words=line.splitn(":",2)

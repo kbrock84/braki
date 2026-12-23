@@ -1,0 +1,152 @@
+namespace braki_cli
+
+// Never let labels, subprocess output or a theme insert terminal instructions.
+priv fn tui_clean(raw:str)->str {
+    let value=""
+    for c in raw.chars() {
+        if c==9 || c==10 || c==13 {value.push(" ")}
+        else if c>=32 && (c<127 || c>=160) && !(c>=8234 && c<=8238) && !(c>=8294 && c<=8297) {
+            value.push_char(c)
+        }
+    }
+    value
+}
+
+pub fn tui_width(raw:str)->u64 {
+    let w:u64=0
+    for c in raw.chars() {w+=std.text.char_width(c)}
+    w
+}
+
+pub fn tui_clip(raw:str,width:u64)->str {
+    let value=tui_clean(raw)
+    if width==0 {return ""}
+    if tui_width(value)<=width {return value}
+    let out=""
+    let used:u64=0
+    for c in value.chars() {
+        let w=std.text.char_width(c)
+        if w+used>=width {break}
+        used+=w
+        out.push_char(c)
+    }
+    out.push("…")
+    out
+}
+
+priv fn tui_wrap(raw:str,width:u64)->Vec<str> {
+    let rows:Vec<str> = []
+    let row=""
+    let used:u64=0
+    if width==0 {return rows}
+    for word in tui_clean(raw).split(" ") {
+        if used>0 && used+1+tui_width(word)>width {
+            rows.push(move row)
+            row=""
+            used=0
+        }
+        if used>0 {row.push(" "); used+=1}
+        for c in word.chars() {
+            let w=std.text.char_width(c)
+            if w>width {continue}
+            if used+w>width {
+                rows.push(move row)
+                row=""
+                used=0
+            }
+            row.push_char(c)
+            used+=w
+        }
+    }
+    rows.push(move row)
+    rows
+}
+
+priv struct TuiCell { text:str=" ", fg:u64=6, bg:u64=0, line:u64=0 }
+priv struct TuiGrid { w:i64,h:i64,cells:Vec<TuiCell>,colors:Vec<str> }
+
+priv fn tui_grid(w:i64,h:i64,palette:TuiTheme)->TuiGrid {
+    TuiGrid{w,h,colors:palette.colors.clone(),cells:Vec.filled<TuiCell>((w*h).to_u64(),TuiCell{})}
+}
+priv fn tui_color(mut grid:TuiGrid,color:str)->u64 {
+    for i in 0..grid.colors.len() {if grid.colors[i]==color {return i}}
+    grid.colors.push(color.clone())
+    grid.colors.len()-1
+}
+priv fn tui_tint(mut grid:TuiGrid,base:u64,tone:u64,f:f64)->u64 {
+    let blend=braki.svg_mix(grid.colors[base],grid.colors[tone],f)
+    tui_color(mut grid,blend)
+}
+
+priv fn tui_fill(mut grid:TuiGrid,b:TuiBox,bg:u64) {
+    let left=std.num.max<i64>(0,b.x)
+    let right=std.num.min<i64>(grid.w,b.x+b.w)
+    let top=std.num.max<i64>(0,b.y)
+    let bottom=std.num.min<i64>(grid.h,b.y+b.h)
+    for y in top..bottom {
+        for x in left..right {grid.cells[(y*grid.w+x).to_u64()]=TuiCell{bg}}
+    }
+}
+
+priv fn tui_put(mut grid:TuiGrid,x:i64,y:i64,room:i64,text:str,color:u64) {
+    if y<0 || y>=grid.h || room<=0 || x>=grid.w || x+room<=0 {return}
+    let at=x
+    for c in tui_clip(text,room.to_u64()).chars() {
+        let w=std.text.char_width(c).to_i64()
+        if at+w>grid.w {break}
+        if at>=0 {
+            let i=(y*grid.w+at).to_u64()
+            if w==0 {
+                if at>x && at>0 {grid.cells[i-1].text.push_char(c)}
+                continue
+            }
+            let value=""
+            value.push_char(c)
+            grid.cells[i].text=move value
+            grid.cells[i].fg=color
+            if w==2 {grid.cells[i+1].text=""}
+        }
+        at+=w
+    }
+}
+
+priv fn tui_lines(grid:TuiGrid,ansi:bool,indexed:bool)->str {
+    let out=""
+    let ink:Vec<str> = []
+    for color in grid.colors {
+        let rgb=std.text.from_hex(color.strip_prefix("#") ?? "") ?? return ""
+        if rgb.len()!=3 {return ""}
+        if indexed {
+            let slot=tui_xterm(rgb[0].to_i64(),rgb[1].to_i64(),rgb[2].to_i64())
+            ink.push("5;$slot")
+            continue
+        }
+        ink.push("2;${rgb[0].to_u64()};${rgb[1].to_u64()};${rgb[2].to_u64()}")
+    }
+    for y in 0..grid.h {
+        if y!=0 {out.push(if ansi {"\r\n"} else {"\n"})}
+        let fg=ink.len()
+        let bg=ink.len()
+        let row=""
+        let skip=false
+        for x in 0..grid.w {
+            let c=grid.cells[(y*grid.w+x).to_u64()]
+            if ansi {
+                if bg!=c.bg {row.push("\x1b[48;${ink[c.bg]}m");bg=c.bg}
+                if fg!=c.fg && c.text!=" " {row.push("\x1b[38;${ink[c.fg]}m");fg=c.fg}
+            }
+            // Overlays can obscure just one cell of a wide character.
+            if skip {skip=false;continue}
+            if c.text=="" {row.push(" ");continue}
+            if tui_width(c.text)>1 {
+                if x+1==grid.w || grid.cells[(y*grid.w+x+1).to_u64()].text!="" {row.push(" ");continue}
+                skip=true
+            }
+            row.push(c.text)
+        }
+        if ansi {row.push("\x1b[0m")}
+        else {row=row.trim_end()}
+        out.push(row)
+    }
+    out
+}

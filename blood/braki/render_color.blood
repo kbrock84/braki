@@ -7,7 +7,7 @@ priv struct SvgTheme {
 }
 priv struct SvgPaint { fill:str, stroke:str, ink:str }
 
-priv fn svg_mix(a:str,b:str,t:f64)->str {
+pub fn svg_mix(a:str,b:str,t:f64)->str {
     let l=std.text.from_hex(a.strip_prefix("#") ?? "") ?? return "#64748b"
     let r=std.text.from_hex(b.strip_prefix("#") ?? "") ?? return "#64748b"
     if l.len()!=3 || r.len()!=3 {return "#64748b"}

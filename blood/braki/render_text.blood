@@ -1,11 +1,11 @@
 namespace braki
 
-priv struct LabelBlock {
-    lines:Vec<str> = []
-    width:f64=0.0
-    height:f64=0.0
-    size:f64=14.0
-    lead:f64=18.0
+pub struct LabelBlock {
+    pub lines:Vec<str> = []
+    pub width:f64=0.0
+    pub height:f64=0.0
+    pub size:f64=14.0
+    pub lead:f64=18.0
 }
 
 priv fn svg_num(n:f64)->str {

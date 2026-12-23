@@ -51,7 +51,7 @@ priv fn link_turn(l:XY,r:XY,horizontal:bool,lane:f64)->Vec<XY> {
     [l,pt(l.x,lane),pt(r.x,lane),r]
 }
 
-priv fn route_links(d:Diagram,mut p:DrawingPlan) {
+pub fn route_links(d:Diagram,mut p:DrawingPlan) {
     let bounds=svg_bounds(p)
     let pairs=Set.new<u64>()
     for k in 0..p.src.len() {

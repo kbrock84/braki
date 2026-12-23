@@ -5,9 +5,9 @@ namespace braki
 @derive(Copy)
 priv struct TrackCell { id:u64, col:u64=0, row:u64=0 }
 @derive(Copy)
-priv struct LocalLink { a:u64,b:u64,k:u64 }
+pub struct LocalLink { pub a:u64,pub b:u64,pub k:u64 }
 
-priv fn layout_child(parents:Vec<u64>,id:u64,root:u64)->u64 {
+pub fn layout_child(parents:Vec<u64>,id:u64,root:u64)->u64 {
     let i=id
     for _ in 0..parents.len() {
         if i>=parents.len() {break}
@@ -82,7 +82,7 @@ priv fn explicit_tracks(d:Diagram,place:Placing,cs:Vec<TrackCell>,links:Vec<Loca
 }
 
 // Reverse only DFS back edges for ranking. Original directions survive drawing.
-priv fn flow_ranks(count:u64,links:Vec<LocalLink>)->Vec<u64> {
+pub fn flow_ranks(count:u64,links:Vec<LocalLink>)->Vec<u64> {
     let out:Vec<Vec<u64>> = []
     let prior:Vec<Vec<u64>> = []
     for _ in 0..count {out.push([])

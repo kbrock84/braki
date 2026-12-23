@@ -1,22 +1,22 @@
 namespace braki
 
 // IDs index nodes first, followed by containers. All positions are in SVG units.
-priv struct DrawingPlan {
-    ids:Map<str,u64> = Map.new()
-    boxes:Vec<SvgBox> = []
-    parents:Vec<u64> = []
-    labels:Vec<LabelBlock> = []
-    routes:Vec<Vec<XY>> = []
-    captions:Vec<SvgBox> = []
-    src:Vec<u64> = []
-    dst:Vec<u64> = []
-    guides:Vec<SvgBox> = []
+pub struct DrawingPlan {
+    pub ids:Map<str,u64> = Map.new()
+    pub boxes:Vec<SvgBox> = []
+    pub parents:Vec<u64> = []
+    pub labels:Vec<LabelBlock> = []
+    pub routes:Vec<Vec<XY>> = []
+    pub captions:Vec<SvgBox> = []
+    pub src:Vec<u64> = []
+    pub dst:Vec<u64> = []
+    pub guides:Vec<SvgBox> = []
 }
 
-priv fn box_at(x:f64,y:f64,w:f64,h:f64)->SvgBox {SvgBox{x,y,w,h}}
+pub fn box_at(x:f64,y:f64,w:f64,h:f64)->SvgBox {SvgBox{x,y,w,h}}
 priv fn mid_x(b:SvgBox)->f64 {b.x+b.w/2.0}
 priv fn mid_y(b:SvgBox)->f64 {b.y+b.h/2.0}
-priv fn layout_plan(d:Diagram,nodes:Vec<SvgNode>)->DrawingPlan {
+pub fn layout_plan(d:Diagram,nodes:Vec<SvgNode>)->DrawingPlan {
     let plan=DrawingPlan{}
     for i in 0..nodes.len() {
         plan.ids.insert(d.nodes[i].id.clone(),i)
@@ -47,7 +47,7 @@ priv fn group_label(g:Group)->XY {
     pt(b.width+if g.look.icon!="" {22.0} else {0.0},b.height)
 }
 
-priv fn svg_bounds(p:DrawingPlan)->SvgBox {
+pub fn svg_bounds(p:DrawingPlan)->SvgBox {
     let a=std.f64.INFINITY
     let b=std.f64.INFINITY
     let c=std.f64.NEG_INFINITY
