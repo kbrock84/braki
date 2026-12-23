@@ -47,6 +47,10 @@ pub fn workflow_plan(d:braki.Diagram, settings:Settings)->str {
     if minutes.ends_with(".0") { minutes=minutes[0..minutes.len()-2].clone() }
     out.push("\n  Limits: $minutes minutes a step, ${settings.tokens} tokens")
     if rounds>0 { out.push(", $rounds rounds") }
-    if scripts { out.push("\n  Commands can do anything you can. You'll be asked about each one first.") }
+    if scripts {
+        out.push("\n  Commands can do anything you can.")
+        if settings.tui {out.push(" Approval covers all branches, retries and substituted arguments for this run.")}
+        else {out.push(" You'll be asked about each one first.")}
+    }
     braki.run_clean(out)
 }

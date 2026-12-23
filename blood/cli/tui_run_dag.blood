@@ -1,0 +1,63 @@
+namespace braki_cli
+
+priv struct RunRow {
+    label:str, state:str="queued", info:str="", output:str=""
+    rail:str=" ", parents:str="", attempt:u64=0
+}
+
+priv fn tui_ordinal(index:u64)->str {
+    let n=index+1
+    if n<10 {"0$n"} else {"$n"}
+}
+
+// Keep one stable row per reachable step. Each wave contains only peers.
+// Reference upstream row numbers so joins, alternatives and retries stay explicit.
+priv fn tui_run_init(plan:braki.RunPlan,color:bool)->TuiRun {
+    let r=TuiRun {color}
+    let order=plan.inputs.clone()
+    let pending=Set.new<u64>()
+    for i in plan.used {
+        if plan.steps[i].kind!="input" {pending.insert(i)}
+    }
+    let rails:Map<u64,str> = Map.new()
+    while !pending.is_empty() {
+        let wave:Vec<u64> = []
+        for i in plan.used {
+            if !pending.contains(i) {continue}
+            let ready=true
+            for src in plan.incoming[i] {if pending.contains(src) {ready=false;break}}
+            if ready {wave.push(i)}
+        }
+        // Break a retry loop at its entry. The back edge remains in parents.
+        if wave.is_empty() {
+            for i in plan.starts {if pending.contains(i) {wave.push(i);break}}
+            if wave.is_empty() {
+                for i in order {
+                    for next in plan.outgoing[i] {if pending.contains(next) {wave.push(next);break}}
+                    if !wave.is_empty() {break}
+                }
+            }
+            if wave.is_empty() {break}
+        }
+        for k in 0..wave.len() {
+            let i=wave[k]
+            let _=pending.remove(i)
+            order.push(i)
+            if wave.len()>1 {rails.insert(i,if k==0 {"╭"} else if k+1==wave.len() {"╰"} else {"├"})}
+        }
+    }
+    for n in 0..order.len() {r.current.insert(order[n],n)}
+    for i in order {
+        let parents:Vec<str> = []
+        for edge in plan.arrows {
+            if edge.dst!=i {continue}
+            let n=r.current.get(edge.src) ?? continue
+            let branch=if edge.answer=="" {""} else {" · ${edge.answer}"}
+            parents.push("${tui_ordinal(n)}$branch")
+        }
+        let step=plan.steps[i]
+        let label=if step.label=="" {step.node.id.clone()} else {step.label.clone()}
+        r.rows.push(RunRow {label,rail:rails.get(i) ?? " ",parents:std.text.join(parents,", ")})
+    }
+    r
+}

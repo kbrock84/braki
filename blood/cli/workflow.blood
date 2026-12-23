@@ -114,7 +114,7 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 n
     }
     let desk=RunDesk {settings:settings.clone(),folder:cwd.clone(),original:cwd.clone(),home:home.clone()}
     if settings.live {live_emit(bus,"ready")}
-    if settings.from_editor || !settings.yes {
+    if !settings.tui && (settings.from_editor || !settings.yes) {
         let key=run_description_key(desk,plan)
         let req=RunQuestion {written:shown.clone(),key,always:"this exact plan, in this folder",
             missing:"nobody is here to agree to this plan; run it in a terminal, or pass --yes if you have read it"}
@@ -126,6 +126,7 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 n
         if settings.live { live_emit(bus,"{\"event\":\"input\",\"index\":$i,\"value\":${std.json.encode(value)}}") }
         desk.results.insert(s.node.id.clone(),braki.RunValue {result:value.clone()})
     }
+    if settings.tui {run_review(bus,mut desk,plan,shown)?}
     run_dir(home)?
     run_dir("$home/runs")?
     let filename=std.path.file_name_in(std.path.host_flavor(),file) ?? "run"

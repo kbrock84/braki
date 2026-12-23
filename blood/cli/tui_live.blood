@@ -1,35 +1,41 @@
 namespace braki_cli
 
-// One row per attempt. Parallel steps may finish in a different order.
-priv struct RunRow {
-    label:str, state:str="run", info:str="", output:str=""
-}
 priv struct TuiRun {
-    c:Control=Control {}, plan:str="", answer:str="", summary:str="", status:str="Running"
+    c:Control=Control {}, color:bool=false, focus:u64=0, answer:str="", summary:str="", status:str="Running"
     rows:Vec<RunRow> = [], current:Map<u64,u64> = Map.new()
-    lines:Vec<str> = [], width:u64=0, showing_output:bool=false, showing_prompt:bool=false
+    lines:Vec<str> = [], width:u64=0, target:u64=0, showing_output:bool=false, showing_prompt:bool=false
     follow:bool=true, output:bool=false, history:bool=false
     scroll:u64=0, limit:u64=0, page:i64=1, accept_at:u64=0
 }
 
-priv fn tui_receive(d:braki.Diagram,mut r:TuiRun,raw:str) {
+priv fn tui_receive(mut r:TuiRun,raw:str) {
     if raw=="ready" || raw=="" {return}
     r.width=0
     let c=std.json.Cursor.new(raw)
     let event=cli_field(raw,"event")
     let summary=cli_field(raw,"summary")
-    if summary!="" {if summary!="done" {r.summary=summary};return}
+    if summary!="" {
+        if summary!="done" {r.summary=summary}
+        return
+    }
     if event=="ended" {
         r.c.done=true
         r.c.question=""
+        r.history=false
         r.status=if c.bool_or("worked",false) ?? false {"Done"} else {"Stopped"}
         if r.summary=="" && r.status!="Done" {r.summary=cli_field(raw,"said")}
         for i in 0..r.rows.len() {
-            if r.rows[i].state=="run" {r.rows[i].state="stop"}
+            if r.rows[i].state=="run" || r.rows[i].state=="ask" {r.rows[i].state="stop"}
+            if r.rows[i].state=="queued" {r.rows[i].state="skip"}
         }
         return
     }
     if cli_field(raw,"kind")!="" {
+        if cli_field(raw,"kind")=="choice" {
+            let i=c.u64_or("step",0) ?? 0
+            r.focus=r.current.get(i) ?? 0
+            if r.focus<r.rows.len() {r.rows[r.focus].state="ask"}
+        }
         r.c.id+=1
         r.c.question=raw.clone()
         r.answer=""
@@ -38,21 +44,15 @@ priv fn tui_receive(d:braki.Diagram,mut r:TuiRun,raw:str) {
         return
     }
     let i=(c.field("index") ?? return).as_u64() ?? return
-    let label=if i<d.nodes.len() {d.nodes[i].label.clone()} else {
-        let j=i-d.nodes.len()
-        if j>=d.inputs.len() {return}
-        d.inputs[j].label.clone()
-    }
-    let pos=r.current.get(i) ?? r.rows.len()
-    if event=="started" || pos==r.rows.len() {
-        let attempt=c.u64_or("time",1) ?? 1
-        if attempt>1 {label.push(" (#$attempt)")}
-        pos=r.rows.len()
-        r.current.insert(i,pos)
-        r.rows.push(RunRow {label})
-    }
+    let pos=r.current.get(i) ?? return
+    r.focus=pos
     match event {
-        "started"=>return,
+        "started"=>{
+            r.rows[pos].state="run"
+            r.rows[pos].attempt=c.u64_or("time",1) ?? 1
+            r.rows[pos].info=""
+            r.rows[pos].output=""
+        },
         "input"=>r.rows[pos].state="set",
         "finished"=>{
             let secs=std.text.fmt_f64_fixed((c.field("seconds") ?? return).as_f64() ?? 0.0,2)
@@ -77,12 +77,11 @@ priv fn tui_receive(d:braki.Diagram,mut r:TuiRun,raw:str) {
             r.rows[pos].info=info
             r.rows[pos].output=out
         },
-        "failed"=>{r.rows[pos].state="fail";r.rows[pos].info=cli_field(raw,"message")},
+        "failed"=>r.rows[pos].state="fail",
         "left"=>{
-            if r.rows[pos].state=="run" {r.rows[pos].state="ok"}
+            if r.rows[pos].state!="fail" && r.rows[pos].state!="set" {r.rows[pos].state="ok"}
             let answer=cli_field(raw,"answer")
             if answer!="" {r.rows[pos].info.push(" → $answer")}
-            let _=r.current.remove(i)
         },
         _=>return
     }
@@ -93,8 +92,7 @@ priv fn tui_question_text(r:TuiRun)->str {
     let kind=cli_field(q,"kind")
     let c=std.json.Cursor.new(q)
     let body=""
-    if kind=="permission" && cli_field(q,"command")=="" {body.push("${r.plan}\n\n")}
-    for key in ["about","command","question","details"] {
+    for key in ["question","details"] {
         let part=cli_field(q,key)
         if part!="" {body.push("${braki.run_clean(part)}\n")}
     }
@@ -115,57 +113,59 @@ priv fn tui_question_text(r:TuiRun)->str {
 }
 
 // Only rewrap on new events, content changes or resize, never on a scroll or clock tick.
-priv fn tui_run_body(r:TuiRun,w:u64,asking:bool)->Vec<str> {
+priv fn tui_run_body(mut r:TuiRun,w:u64,asking:bool) {
     let lines:Vec<str> = []
     if asking {
+        let rail=run_ink(r.color,"33","│")
         for line in tui_question_text(r).lines() {
-            for row in tui_wrap(line,w) {lines.push(row.clone())}
+            let tone=if lines.is_empty() {"1;33"} else if line.starts_with("  ") && !line.starts_with("    ") {"1;36"} else {"0"}
+            for row in tui_wrap(line,w-2) {lines.push("$rail ${run_ink(r.color,tone,row)}")}
         }
-        return lines
-    }
-    for row in r.rows {
-        let info=if row.info=="" {""} else {"  ${row.info.trim()}"}
-        for part in tui_wrap("[${row.state}] ${row.label}$info",w) {lines.push(part.clone())}
-        if r.output {
-            for line in row.output.lines() {
-                for part in tui_wrap(line,w-2) {lines.push("  $part")}
+    } else {
+        for n in 0..r.rows.len() {
+            if n==r.focus {r.target=lines.len()}
+            run_step_lines(mut lines,r.rows[n],n,w,r.color,r.output)
+        }
+        if r.summary!="" {
+            r.target=lines.len()
+            for line in r.summary.lines() {
+                for part in tui_wrap(line,w) {lines.push(run_ink(r.color,if r.status=="Done" {"32"} else {"31"},part))}
             }
         }
     }
-    for line in r.summary.lines() {for part in tui_wrap(line,w) {lines.push(part.clone())}}
-    lines
+    r.lines=move lines
 }
 
-// Inherit the host terminal's colors. Only these fixed sequences style the text.
 priv fn tui_run_frame(mut r:TuiRun,title:str,w:u64,h:u64,seconds:u64)->str {
     if w<20 || h<5 {return "\x1b[2JResize"}
     let asking=r.c.question!="" && !r.history
     if r.width!=w || r.showing_output!=r.output || r.showing_prompt!=asking {
-        r.lines=tui_run_body(r,w,asking)
+        tui_run_body(mut r,w,asking)
         r.width=w
         r.showing_output=r.output
         r.showing_prompt=asking
     }
-    let status=if r.c.question!="" {"Waiting"} else if r.c.done {r.status.clone()} else {"${r.status} ${seconds}s"}
-    let hint=if r.c.done {"q close"} else if r.history {"Tab answer"} else {"^C stop"}
+    let hint=if r.history {"Tab answer"} else {"^C stop"}
     let footer=if r.c.done {"q close  i output  ↑↓ scroll"} else {"$hint  i output  ↑↓ scroll  End follow"}
     let count=h-2
     if asking {
         let kind=cli_field(r.c.question,"kind")
         if kind=="permission" {
-            footer=if r.answer=="yes" {"Enter yes  Esc reset"} else {"y↵ allow  n deny"}
+            footer=if r.answer=="yes" {"Enter run  Esc reset"} else {"y↵ approve  n deny"}
         } else {
             count-=1
             footer=if kind=="choice" {"Number then Enter"} else {"Enter submit"}
         }
-        footer.push("  ^C stop  Tab steps")
+        footer.push("  ^C stop  Tab steps  ↑↓ scroll")
     }
     r.limit=std.num.max<u64>(count,r.lines.len())-count
     r.page=(count-1).to_i64()
-    r.scroll=if !asking && r.follow {r.limit} else {std.num.min<u64>(r.scroll,r.limit)}
-    if r.limit>0 {status.push("  ↕ ${r.scroll+1}/${r.limit+1}")}
-    let header=tui_clip("$status  $title",w)
-    let text="\x1b[K\x1b[1m$header\x1b[0m"
+    if !asking && r.follow {
+        let above=if r.c.done && r.summary=="" {count-1} else {count/2}
+        r.scroll=if r.target>above {r.target-above} else {0}
+    }
+    r.scroll=std.num.min<u64>(r.scroll,r.limit)
+    let text="\x1b[K${run_heading(r,title,w,seconds)}"
     for i in r.scroll..r.scroll+count {
         let line=if i<r.lines.len() {r.lines[i].clone()} else {""}
         text.push("\r\n\x1b[K$line")
@@ -174,9 +174,9 @@ priv fn tui_run_frame(mut r:TuiRun,title:str,w:u64,h:u64,seconds:u64)->str {
         let start=if r.answer.len()>w-4 {r.answer.len()-(w-4)} else {0u64}
         while !r.answer.is_char_boundary(start) {start+=1}
         let value=tui_clip(r.answer[start..r.answer.len()],w-4)
-        text.push("\r\n\x1b[K> ${value}▏")
+        text.push("\r\n\x1b[K${run_ink(r.color,"1;33","›")} ${value}▏")
     }
-    text.push("\r\n\x1b[K${tui_clip(footer,w)}")
+    text.push("\r\n\x1b[K${run_keys(footer,w,r.color)}")
     text
 }
 

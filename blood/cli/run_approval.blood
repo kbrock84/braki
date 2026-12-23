@@ -32,7 +32,7 @@ priv fn run_accessible(settings:Settings)->bool needs {std.sys.Stdio} {
 priv struct RunDesk {
     settings:Settings, folder:str, original:str, home:str
     notes:str="", results:Map<str,braki.RunValue> = Map.new()
-    tokens:u64=0
+    tokens:u64=0, reviewed:Map<u64,str> = Map.new()
 }
 
 priv struct RunQuestion {
@@ -94,16 +94,45 @@ priv fn run_permission(bus:LiveBus,desk:RunDesk, req:RunQuestion, step:braki.Run
     }
 }
 
-priv fn run_allow(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, argv:Vec<str>) needs {std.sys.Host} fails {braki.RunError} {
-    for source in desk.settings.allow {
+priv fn run_allowed(settings:Settings,step:braki.RunStep)->bool {
+    for source in settings.allow {
         let allowed=braki.run_parse(source) ?? continue
         if allowed.len()!=step.args.len() { continue }
         let same=true
         for k in 0..allowed.len() {
             if allowed[k].source!=step.args[k].source || allowed[k].dynamic!=step.args[k].dynamic { same=false }
         }
-        if same { return }
+        if same { return true }
     }
+    false
+}
+
+// This permission belongs to one in-memory plan. A remembered Start or --yes
+// alone never grants permission to run commands.
+priv fn run_review(bus:LiveBus,mut desk:RunDesk,plan:braki.RunPlan,shown:str) needs {std.sys.Host} fails {braki.RunError} {
+    let ask=!desk.settings.yes
+    for i in plan.used {
+        let step=plan.steps[i]
+        if step.kind!="run" {continue}
+        desk.reviewed.insert(i,run_signature(desk,step)?)
+        if !run_allowed(desk.settings,step) {ask=true}
+    }
+    if ask {
+        let choice=live_ask(bus,"{\"kind\":\"permission\",\"question\":\"Approve this run and all listed steps?\",\"details\":${std.json.encode(shown)}}")
+        if choice!="yes" {fail braki.RunError {message:"not started"}}
+    }
+}
+
+// Recheck the batch after any sibling review question and before dispatch.
+priv fn run_verify(desk:RunDesk,job:RunJob) needs {std.sys.Fs} fails {braki.RunError} {
+    let approved=desk.reviewed.get(job.i) ?? ""
+    if approved=="" || approved!=run_signature(desk,job.step)? {
+        fail braki.RunError {message:"command files changed since review. Restart to review the updated run"}
+    }
+}
+
+priv fn run_allow(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, argv:Vec<str>) needs {std.sys.Host} fails {braki.RunError} {
+    if run_allowed(desk.settings,step) {return}
     let written=run_display(step.args)
     let key=run_signature(desk,step)?
     let req=RunQuestion {i:.Some(i),label:step.label.clone(),display:braki.run_quoted(argv),written:written.clone(),

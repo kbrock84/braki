@@ -1,0 +1,85 @@
+namespace braki_cli
+
+// ANSI palette slots inherit the user's terminal colors. Only fixed codes
+// reach SGR. Sanitize all workflow data before adding decoration.
+priv fn run_ink(color:bool,code:str,text:str)->str {
+    if !color {return text.clone()}
+    "\x1b[${code}m$text\x1b[0m"
+}
+
+priv fn run_mark(state:str)->(str,str) {
+    match state {
+        "run"=>("▶ run ","1;36"), "ask"=>("? ask ","1;33"),
+        "ok"=>("✓ done","32"), "set"=>("✓ set ","34"),
+        "fail"=>("× fail","1;31"), "stop"=>("■ stop","31"),
+        "skip"=>("– skip","2"), _=>("○ wait","2")
+    }
+}
+
+priv fn run_step_lines(mut lines:Vec<str>,row:RunRow,n:u64,w:u64,color:bool,output:bool) {
+    let (mark,tone)=run_mark(row.state)
+    let number=tui_ordinal(n)
+    let lead="${run_ink(color,"2",number)} ${run_ink(color,"35",row.rail)} ${run_ink(color,tone,mark)} "
+    let indent=tui_width(number)+10
+    let width=w-indent
+    let pad=" ".repeat(indent)
+    let again=if row.attempt>1 {" #${row.attempt}"} else {""}
+    let name=tui_clean("${row.label}$again")
+    let parents=if row.parents=="" {""} else {tui_clean("← ${row.parents}")}
+    let info=tui_clean(row.info.trim())
+    let detail=if parents!="" && info!="" {"$info  $parents"} else {"$info$parents"}
+    let shade=if row.state=="queued" || row.state=="skip" {"2"} else if row.state=="run" {"1;36"} else {"1"}
+    let prefix=lead
+    for part in tui_wrap(name,width) {
+        lines.push("$prefix${run_ink(color,shade,part)}")
+        prefix=pad.clone()
+    }
+    if detail!="" {
+        let used=tui_width(name)+tui_width(detail)
+        if used+1<=width {
+            let gap=" ".repeat(width-used)
+            let last=lines.len()-1
+            lines[last].push("$gap${run_ink(color,"2;36",detail)}")
+        } else {
+            for part in tui_wrap(detail,width) {lines.push("$pad${run_ink(color,"36",part)}")}
+        }
+    }
+    if output && row.output!="" {
+        for line in row.output.lines() {
+            for part in tui_wrap(line,w-6) {lines.push("    ${run_ink(color,"2;36","│")} $part")}
+        }
+    }
+}
+
+priv fn run_heading(r:TuiRun,title:str,w:u64,seconds:u64)->str {
+    let kind=cli_field(r.c.question,"kind")
+    let (state,tone)=match kind {
+        "permission"=>("REVIEW","33"), "value"=>("INPUT","34"), "choice"=>("DECIDE","33"),
+        _=>if !r.c.done {("RUN","36")} else if r.status=="Done" {("DONE","32")} else {("STOP","31")}
+    }
+    let active=0u64
+    for row in r.rows {if row.state=="run" {active+=1}}
+    let tail=if active>1 {"$active active"} else if r.limit>0 {"↕ ${r.scroll+1}/${r.limit+1}"} else if kind=="" {"${seconds}s"} else {""}
+    let room=w-tui_width(state)-4
+    if tui_width(tail)+5>room {tail=""}
+    let name=tui_clip(if title=="" {"Workflow"} else {title},room-tui_width(tail))
+    let gap=" ".repeat(room-tui_width(tail)-tui_width(name)+1)
+    let badge=run_ink(r.color,"1;7;$tone"," $state ")
+    "$badge ${run_ink(r.color,"1",name)}$gap${run_ink(r.color,tone,tail)}"
+}
+
+priv fn run_keys(raw:str,w:u64,color:bool)->str {
+    let text=""
+    let room=w
+    for action in raw.split("  ") {
+        let parts=action.splitn(" ",2)
+        if parts.len()!=2 {continue}
+        let size=tui_width(action)+2
+        if size>room+2 {continue}
+        text.push("${run_ink(color,"1;36",parts[0])} ${parts[1]}")
+        if size>=room {break}
+        text.push("  ")
+        room-=size
+    }
+    text
+}

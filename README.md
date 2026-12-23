@@ -256,14 +256,22 @@ braki run examples/ticket.braki              # ask and answer in the terminal
 
 Try the [release rehearsal](examples/terminal.braki) with Node.js installed. It checks
 the runtime and computes a checksum in parallel. It never publishes anything.
-Review the plan and commands with the arrow keys. Press **y**, then **Enter**, to allow one request
-or **n** to decline it. Enter accepts a default value or submits a numbered choice.
-Press **Tab** to check the step list and again to return to the prompt.
+In `--tui` or the terminal editor, enter any requested inputs first. Review
+the folder, step prompts, commands and limits. Press **y**, then **Enter**,
+to approve the whole run once, or **n** to cancel. This covers every listed
+branch and retry, including arguments filled from inputs and earlier results.
+A change to a checked script file stops the run for a fresh review.
+An explicit `ask` step still pauses for your decision. Enter the number and
+press **Enter**. **Tab** shows the workflow while a question is open.
 
-The terminal runner uses the terminal's own colors. It shows one row per
-attempt, including parallel steps. Press **i** to show or hide captured output.
-Use the wheel, arrows or Page Up/Down to scroll steps and long prompts.
-**Home** jumps to the top and **End** follows the latest activity.
+Each step keeps its own row. The numbers after **←** identify dependencies.
+Read **← 03, 04** as a join from steps 03 and 04. A bracket groups steps at
+the same depth. Running steps turn cyan, completed steps green and failures
+red. Decisions use amber. Set `NO_COLOR=1` to keep only the icons and labels.
+
+Press **i** to show the latest attempt's output. The mouse wheel, arrows and
+Page Up/Down scroll the workflow and long prompts. **Home** jumps to the top
+and **End** follows the active step or jumps to the bottom after completion.
 **Ctrl+C** stops the run.
 Press **q** after it ends to return to your shell. Use a separate invocation
 for browser mode (`--live`), an automation log (`--json`) or a plan (`--plan`).
@@ -293,7 +301,7 @@ The page is for you alone. It's served on this computer only, on a new port with
 ### What keeps it safe
 
 - **Drawing never runs anything.** Only `braki run` does, and it first shows every prompt, command and permission in full.
-- **You're asked about each script**, with its arguments filled in: yes, no or always. Always covers that command in that folder, as long as the script files it names stay the same. Delete `~/.braki/approved` to forget them all.
+- **The terminal status view asks once per run.** Plain runs and the browser ask about individual scripts with the arguments filled in. Choose yes, no or always. Always covers that command in that folder, as long as the script files it names stay the same. Delete `~/.braki/approved` to forget them all.
 - **Agents can only read**, unless a step says `can edit`. Those work in a separate copy of your repository, on a branch of its own, so your files stay as they are. Each agent's own limits keep it in there, though some can still write to your temp folder. `--here` edits your files directly instead.
 - **What a step returns is only ever data.** It's one argument or part of a prompt, never a command, and can't turn into an option.
 - **Everything has a limit**: 3 rounds for a loop, 30 minutes for a step, and 5 million tokens, after which no new agent starts. Ctrl+C ends everything that's running.

@@ -11,8 +11,8 @@ priv fn tui_queued_stop(mut decoder:TuiDecoder)->bool needs {std.os.Libc, TuiWin
     true
 }
 
-pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,plan:str)->u8 needs {std.sys.Stdio,std.os.Libc, TuiWin} {
-    let r=TuiRun {plan:plan.clone()}
+pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,agent:str,color:bool)->u8 needs {std.sys.Stdio,std.os.Libc, TuiWin} {
+    let r=tui_run_init(braki.run_build(d,agent),color)
     defer {if !r.c.done {stop.store(1,.Release);answers.close()}}
     defer {tui_end()}
     if !tui_begin() {return 2}
@@ -20,7 +20,7 @@ pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Ch
     let dirty=true
     let last_w=0u64
     let last_h=0u64
-    let started=std.perf.now_ns()
+    let started=0u64
     let last=0u64
     while true {
         let fresh=false
@@ -28,7 +28,10 @@ pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Ch
             if r.c.done {break}
             let .Ok(raw)=events.recv_timeout(100000) else {break}
             if cli_field(raw,"kind")!="" {fresh=true}
-            tui_receive(d,mut r,raw)
+            if started==0 && (cli_field(raw,"event")=="started" || cli_field(raw,"kind")=="choice") {
+                started=std.perf.now_ns()
+            }
+            tui_receive(mut r,raw)
             dirty=true
         }
         if fresh && tui_queued_stop(mut decoder) {return 130}
@@ -36,7 +39,7 @@ pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Ch
         let w=std.num.min<u64>(size.cols.to_u64(),400)
         let h=std.num.min<u64>(size.rows.to_u64(),150)
         let small=w<20 || h<5
-        let seconds=(std.perf.now_ns()-started)/1000000000
+        let seconds=if started==0 {0u64} else if r.c.done {last} else {(std.perf.now_ns()-started)/1000000000}
         let pending=r.c.question!=""
         if dirty || w!=last_w || h!=last_h || (!pending && !r.c.done && seconds!=last) {
             let frame=tui_run_frame(mut r,d.title,w,h,seconds)
@@ -69,7 +72,7 @@ pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Ch
             }
             if k.key=="i" {r.output=!r.output}
             if tui_scroll(mut r.scroll,k.key,r.page,r.limit) {
-                r.follow=k.key=="end" || (r.limit>0 && r.scroll==r.limit)
+                r.follow=k.key=="end" && !r.c.done
             }
         }
     }
