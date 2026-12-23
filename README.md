@@ -136,7 +136,8 @@ Open [braki.dev](https://braki.dev/) and choose a sample or start a blank diagra
 
 Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable copy.
 
-Run `braki edit` for the terminal builder. Choose a file, press `n` to create one,
+With the released Rust CLI, run `braki edit` to connect this folder to [braki.dev](https://braki.dev/).
+With the [Blood CLI](blood/README.md), `braki edit` opens the terminal builder. Choose a file, press `n` to create one,
 or go straight to `braki edit diagrams/checkout.braki`. Space opens graph actions.
 
 | Key | Action |
@@ -165,9 +166,9 @@ Open a group with Enter to position its contents. Inline expansion uses a
 temporary layout. Shift+L releases manual positions in the current scope and
 keeps notes in place.
 
-Run `braki edit --browser` to open a connected tab on [braki.dev](https://braki.dev/).
+In the Blood CLI, run `braki edit --browser` to open a connected tab on [braki.dev](https://braki.dev/).
 Keep the terminal open while editing. Press Ctrl+C to disconnect.
-Both editors support the following folder choices. Add `--browser` to any of them to use the site.
+Both builds support these folder choices. Add `--browser` only when connecting the Blood CLI to the site.
 
 | Command | What the editor lists |
 | --- | --- |
@@ -182,7 +183,7 @@ In the browser, project mode groups files by folder. **New diagram** suggests `.
 Discovery includes Git-ignored diagrams. It skips links, hidden folders except `.braki/`, and common dependency and output folders such as `venv`, `out`, `bin` and `obj`. Share only a trusted tree.
 Recursive scans visit up to 4,096 subfolders and 16 levels on connection or **Rescan**. Narrow a partial scan with `braki edit <folder> --discover`. Known folders refresh automatically.
 
-To connect an existing tab, run `braki edit --browser --no-open` and paste the private link into **Connect CLI**. Keep the link secret. You can also [run the editor locally](#run-the-site-locally). The editor can read and write regular `.braki` files in connected folders. Choose **Save copy to CLI** to put a browser draft there. If a save conflicts with another edit, keep a copy before reloading. **Run** opens a separate page for review and approval. Code templates stay disabled in the editor.
+To connect an existing tab, run `braki edit --no-open` (Rust) or `braki edit --browser --no-open` (Blood) and paste the private link into **Connect CLI**. Keep the link secret. You can also [run the editor locally](#run-the-site-locally). The editor can read and write regular `.braki` files in connected folders. Choose **Save copy to CLI** to put a browser draft there. If a save conflicts with another edit, keep a copy before reloading. **Run** opens a separate page for review and approval. Code templates stay disabled in the editor.
 
 ### Explore architecture and changes
 

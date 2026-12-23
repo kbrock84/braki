@@ -61,7 +61,8 @@ priv fn read_chain(mut p:Scanner, mut data:Parsed, parent:str, visible:str, dept
         let a=lines[i]
         let simple=lines.len()==1 && stops[0].len()==1 && stops[1].len()==1 && stops[0][0].ref_only && stops[1][0].ref_only && stops[1][0].outcome=="" && !a.left && a.right && a.words.is_empty()
         let line=source_range(data.offsets,first,p.pos)
-        data.links.push(PendingLink {line:a.clone(),left:stops[i].clone(),right:stops[i+1].clone(),group:visible.clone(),source:"{\"line\":$line,\"simple\":$simple}"})
+        data.links.push(PendingLink {line:a.clone(),left:stops[i].clone(),right:stops[i+1].clone(),group:visible.clone(),
+            source:"{\"line\":$line,\"simple\":$simple}",chained:lines.len()>1})
     }
     cells
 }

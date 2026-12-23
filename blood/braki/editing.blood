@@ -14,7 +14,7 @@ pub fn tui_index(src:str,files:Map<str,str>,selected:str)->TuiIndex {
     let _=read_block(mut p,mut data,"","",0) ?? return idx
     for it in data.items {idx.items.insert(it.node.id.clone(),it.clone())}
     for link in data.links {
-        if link.left.len()!=1 || link.right.len()!=1 {continue}
+        if link.chained || link.left.len()!=1 || link.right.len()!=1 {continue}
         let l=link.left[0]
         let r=link.right[0]
         if !(l.ref_only && r.ref_only) || (l.id!=selected && r.id!=selected) {continue}
@@ -84,6 +84,11 @@ pub fn tui_append(src:str,idx:TuiIndex,parent:str,stmt:str)->str {
 }
 pub fn tui_rename(src:str,it:Item,name:str)->str {
     let text=std.json.encode(name)
+    // A one-argument command or agent uses the original string as its work.
+    // Insert the new label before it to preserve escapes and interpolation.
+    if it.node.step && !it.node.has_text && it.node.kind!="ask" && it.node.kind!="input" {
+        return tui_replace(src,it.label_start-1,it.label_start-1,"$text, ")
+    }
     if it.label_start>0 && byte_at(src,it.label_start-1)==34 && byte_at(src,it.label_end)==34 {
         return tui_replace(src,it.label_start,it.label_end,text[1..text.len()-1])
     }
@@ -99,14 +104,17 @@ pub fn tui_work(src:str,it:Item)->Option<TuiSpan> {
     let _=quoted(mut p) ?? return .None
     .Some(TuiSpan {a,b:p.pos-1})
 }
-pub fn tui_source_style(src:str,at:u64,value:str,direction:bool)->str {
+priv fn tui_source_style(src:str,at:u64,value:str,direction:bool,step:bool)->str {
     let p=Scanner {src:src.clone(),pos:at}
     let words=looks(mut p) ?? return src.clone()
     if p.pos==at {return tui_replace(src,at,at,"($value)")}
     let cursor=at
+    let model=false
     for word in words {
         let i=src.find_from(word,cursor) ?? return src.clone()
         cursor=i+word.len()
+        if model {model=false;continue}
+        if step && word=="model" {model=true;continue}
         let match_word=if direction {word=="down" || word=="right"} else {
             palette_color(word)!="" || (word.starts_with("#") && hex_color(word)!="")
         }
@@ -136,7 +144,7 @@ pub fn tui_color_source(src:str,it:Item,color:str)->str {
         if peek(p)!=91 {return src.clone()}
         let _=bracket(mut p) ?? return src.clone()
     }
-    tui_source_style(src,p.pos,color,false)
+    tui_source_style(src,p.pos,color,false,it.node.step)
 }
 pub fn tui_direction(src:str,direction:str)->str {
     let p=Scanner {src:src.clone()}
@@ -144,7 +152,7 @@ pub fn tui_direction(src:str,direction:str)->str {
     if ident(mut p)!="diagram" {return "diagram($direction)${tui_eol(src)}$src"}
     space(mut p)
     if peek(p)==91 {let _=bracket(mut p) ?? return src.clone()}
-    tui_source_style(src,p.pos,direction,true)
+    tui_source_style(src,p.pos,direction,true,false)
 }
 pub fn tui_remove_source(src:str,it:Item,links:Vec<TuiSpan>)->str {
     if !it.alone {return src.clone()}

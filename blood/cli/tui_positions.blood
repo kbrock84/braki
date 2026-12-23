@@ -26,6 +26,34 @@ priv fn tui_pins(src:str)->Map<str,TuiBox> {
     for hint in tui_hints(src) {if !result.contains(hint.id) {result.insert(hint.id.clone(),hint.point)}}
     result
 }
+// Anonymous IDs follow source order. A removed subtree occupies a contiguous
+// range of ordinals. Change only the ID so browser coordinates stay exact.
+priv fn tui_delete(src:str,it:braki.Item,idx:braki.TuiIndex)->str {
+    if !it.alone {return src.clone()}
+    let removed=Set.new<str>()
+    let count=0u64
+    for id in idx.items.keys_view() {
+        let item=idx.items.get(id) ?? continue
+        if item.node.start>=it.node.start && item.node.start<it.node.end {
+            removed.insert(id.clone())
+            if id.starts_with("#") {count+=1}
+        }
+    }
+    let next=braki.tui_remove_source(src,it,idx.links)
+    for hint in tui_hints(next) {
+        if removed.contains(hint.id) {
+            next=braki.tui_replace(next,hint.span.a,hint.span.b,"")
+        } else if count>0 && hint.id.starts_with("#") {
+            let item=idx.items.get(hint.id) ?? continue
+            if item.node.start<it.node.end {continue}
+            let ordinal=std.num.parse_u64(hint.id[1..]) ?? continue
+            let at=next.find_from(hint.id,hint.span.a) ?? continue
+            let shifted=ordinal-count
+            next=braki.tui_replace(next,at,at+hint.id.len(),"#$shifted")
+        }
+    }
+    next
+}
 priv fn tui_repin(src:str,ids:Vec<str>,point:Option<TuiBox>)->str {
     let next=src.clone()
     for hint in tui_hints(src) {
