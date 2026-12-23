@@ -1,0 +1,169 @@
+namespace braki
+
+priv fn read_chain(mut p:Scanner, mut data:Parsed, parent:str, visible:str, depth:u64, name:str, path:str, first:u64)->Vec<ParsedCell> fails { Fault } {
+    let stops:Vec<Vec<Endpoint>> = []
+    let lines:Vec<LineLink> = []
+    let cells:Vec<ParsedCell> = []
+    let created:Vec<u64> = []
+    let refs:Vec<u64> = []
+    let binding=name.clone()
+    let template=path.clone()
+    while true {
+        let group:Vec<Endpoint> = []
+        while true {
+            let reference=peek(p)==123
+            let index=if reference {data.refs.len()} else {data.items.len()}
+            let at=p.pos
+            let end=parse_item(mut p,mut data,binding,parent,template,depth)?
+            binding=""
+            template=""
+            if reference {refs.push(index)}
+            else if end.id!="" {created.push(index)}
+            else if name!="" || !lines.is_empty() {fail Fault {at,message:"empty cells cannot be connected or named"}}
+            group.push(end)
+            space(mut p)
+            if !eat(mut p,44) {break}
+            blank(mut p)
+        }
+        stops.push(group)
+        let mark=p.pos
+        blank(mut p)
+        if !arrow(peek(p)) {p.pos=mark; break}
+        lines.push(parse_link(mut p)?)
+    }
+    let alone=lines.is_empty()
+    for i in 0..created.len() {
+        let k=created[i]
+        data.items[k].first=first
+        data.items[k].last=p.pos
+        data.items[k].alone=alone && stops[0].len()==1
+    }
+    if alone {
+        for i in 0..refs.len() {data.refs[refs[i]].group=parent.clone()}
+    }
+    for i in 0..stops.len() {
+        for j in 0..stops[i].len() {
+            let end=stops[i][j]
+            let listed=byte_at(p.src,end.start)==123
+            if alone || !listed {cells.push(ParsedCell {id:end.id.clone(),listed,at:end.start})}
+            let after=i<lines.len() && (lines[i].right || !lines[i].left)
+            let before=i>0 && (lines[i-1].left || !lines[i-1].right)
+            if end.outcome!="" && !before && !after {
+                data.warnings.push(Fault {at:end.start,message:"this outcome has no arrow leaving it, so it is not shown"})
+            }
+        }
+    }
+    for i in 0..lines.len() {
+        data.arrows+=stops[i].len()*stops[i+1].len()
+        if (data.safe && data.arrows>1024) || data.arrows>1000000 {
+            fail Fault {at:first,message:"diagram too large to preview"}
+        }
+        let a=lines[i]
+        let simple=lines.len()==1 && stops[0].len()==1 && stops[1].len()==1 && stops[0][0].ref_only && stops[1][0].ref_only && stops[1][0].outcome=="" && !a.left && a.right && a.words.is_empty()
+        let line=source_range(data.offsets,first,p.pos)
+        data.links.push(PendingLink {line:a.clone(),left:stops[i].clone(),right:stops[i+1].clone(),group:visible.clone(),source:"{\"line\":$line,\"simple\":$simple}"})
+    }
+    cells
+}
+
+priv fn read_block(mut p:Scanner, mut data:Parsed, parent:str, visible:str, depth:u64)->Vec<Vec<ParsedCell>> fails { Fault } {
+    let opened=if p.pos>0 {p.pos-1} else {0}
+    let rows:Vec<Vec<ParsedCell>> = []
+    while true {
+        blank(mut p)
+        if p.pos==p.src.len() {
+            if depth>0 {fail Fault {at:opened,message:"this '{' is never closed"}}
+            break
+        }
+        if depth>0 && eat(mut p,125) {break}
+        let first=p.pos
+        let word=ident(mut p)
+        space(mut p)
+        let chain=false
+        let name=""
+        let embed=""
+        if word!="" && eat(mut p,61) {
+            space(mut p)
+            if peek(p)==34 {
+                if data.text_at.contains(word) {fail Fault {at:first,message:"text '$word' is already defined"}}
+                data.text_at.insert(word.clone(),p.pos+1)
+                data.text.insert(word.clone(),quoted(mut p)?)
+            } else if peek(p)==40 {
+                if " diagram open use row column grid ".contains(" $word ") {fail Fault {at:first,message:"'$word' is a reserved word"}}
+                if data.locals.contains(word) {fail Fault {at:first,message:"type '$word' is already defined"}}
+                let at=p.pos+1
+                if data.source!="" && data.file!="" {data.locals.insert(word.clone())}
+                data.types.insert(word.clone(),Definition {words:looks(mut p)?,at})
+            } else {
+                if p.src[p.pos..].starts_with("open") && byte_at(p.src,gap(p.src,p.pos+4))==40 {
+                    p.pos=gap(p.src,p.pos+4)
+                    embed=parse_path(mut p,mut data,"open")?
+                    space(mut p)
+                    if peek(p)!=91 {
+                        data.types.insert(word.clone(),Definition {words:looks(mut p)?,path:embed.clone(),at:first})
+                    } else {chain=true}
+                } else {chain=true}
+                if chain {
+                    if data.index.contains(word) {fail Fault {at:first,message:"'$word' is already defined"}}
+                    name=word.clone()
+                    data.names.push(source_range(data.offsets,first,first+name.len()))
+                }
+            }
+        } else if word=="diagram" && (peek(p)==91 || peek(p)==40) {
+            if peek(p)==91 {
+                let start=p.pos+1
+                let parts=bracket(mut p)?
+                data.title=parts[0].clone()
+                let a=p.src.find_from(data.title,start) ?? start
+                data.title_range=source_range(data.offsets,a,a+data.title.len())
+            }
+            let opts=looks(mut p)?
+            for i in 0..opts.len() {data.flags.push(opts[i].clone())}
+        } else if word=="use" && peek(p)==40 {
+            let file=parse_path(mut p,mut data,"use")?
+            if file!="" && !data.imports.contains(file) {
+                data.imports.insert(file.clone())
+                if !file.ends_with(".braki") {fail Fault {at:first,message:"use() only works with .braki files"}}
+                let source=data.files.get(file) ?? ""
+                let other=Scanner {src:source}
+                let original=data.file.clone()
+                let flags=data.flags.clone()
+                let title=data.title.clone()
+                let range=data.title_range.clone()
+                let local_types=data.locals.clone()
+                data.flags=[]
+                data.locals=Set.new()
+                data.file=file
+                if data.imports.len()>50 {fail Fault {at:first,message:"too many nested imports"}}
+                let kit=read_block(mut other,mut data,"","",0)?
+                data.file=original
+                data.title=title
+                data.title_range=range
+                for flag in flags {data.flags.push(flag.clone())}
+                data.locals=local_types
+                if !kit.is_empty() {fail Fault {at:first,message:"a kit should only define types and text"}}
+            }
+        } else if word!="" && !container(word) && peek(p)==40 && !call_at(p.src,p.pos) {
+            let previous=data.restyle.get(word) ?? []
+            let opts=looks(mut p)?
+            for i in 0..opts.len() {previous.push(opts[i].clone())}
+            data.restyle.insert(word,previous)
+        } else {
+            if word!="" && peek(p)!=91 && peek(p)!=40 && !(peek(p)==123 && container(word)) {
+                fail Fault {at:first,message:"'$word' on its own doesn't mean anything here",hint:"{$word} refers to a node, ${word}[...] creates one"}
+            }
+            p.pos=first
+            chain=true
+        }
+        if chain {
+            let cells=read_chain(mut p,mut data,parent,visible,depth,name,embed,first)?
+            if !cells.is_empty() {rows.push(cells)}
+        }
+        space(mut p)
+        if p.pos<p.src.len() && peek(p)!=10 && !comment(p) && !(depth>0 && peek(p)==125) {
+            if peek(p)==91 {fail Fault {at:p.pos,message:"unexpected '['",hint:"join nodes with an arrow or list them with a comma"}}
+            fail Fault {at:p.pos,message:"expected the end of the line"}
+        }
+    }
+    rows
+}

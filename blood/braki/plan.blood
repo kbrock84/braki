@@ -1,0 +1,188 @@
+namespace braki
+
+pub struct RunStep {
+    pub node:Node, pub kind:str, pub label:str, pub text:str
+    pub answers:Vec<str> = [], pub otherwise:bool=false
+    pub args:Vec<RunWord> = [], pub times:u64=3
+}
+pub struct RunArrow { pub src:u64, pub dst:u64, pub answer:str, pub edge:u64 }
+pub struct RunPlan {
+    pub steps:Vec<RunStep> = [], pub arrows:Vec<RunArrow> = []
+    pub outgoing:Vec<Vec<u64>> = [], pub incoming:Vec<Vec<u64>> = []
+    pub starts:Vec<u64> = [], pub used:Vec<u64> = [], pub inputs:Vec<u64> = []
+    pub errors:Vec<Diagnostic> = [], pub editing:bool=false
+}
+priv fn run_reachable(adj:Vec<Vec<u64>>, index:u64)->Set<u64> {
+    let found=Set.new<u64>()
+    let next:Vec<u64> = [index]
+    while !next.is_empty() {
+        let at=next.pop() ?? break
+        for dst in adj[at] {
+            if found.insert(dst) { next.push(dst) }
+        }
+    }
+    found
+}
+
+pub fn run_after(plan:RunPlan, index:u64)->Set<u64> { run_reachable(plan.outgoing,index) }
+
+pub fn run_same(answers:Vec<str>, text:str)->Option<str> {
+    for answer in answers { if answer.lower()==text.trim().lower() { return .Some(answer.clone()) } }
+    .None
+}
+
+pub fn run_clean(s:str)->str {
+    let out=""
+    let src=s.replace("\r\n","\n")
+    for (pos,c) in src.char_indices() {
+        if c==9 { out.push("    ") }
+        else if c==10 { out.push("\n") }
+        else if c<32 || (c>=127 && c<=159) || c==173 || c==1564 || c==6158 ||
+          (c>=8203 && c<=8207) || (c>=8232 && c<=8238) || (c>=8288 && c<=8303) ||
+          c==65279 || (c>=65529 && c<=65531) || (c>=917504 && c<=917631) {
+            let hex="0123456789abcdef"
+            let n=c.to_u64()
+            let escaped=""
+            while true {
+                let x=n%16
+                escaped="${hex[x..x+1]}$escaped"
+                n/=16
+                if n==0 { break }
+            }
+            out.push("\\u{$escaped}")
+        } else {
+            let end=pos+1
+            while !src.is_char_boundary(end) { end+=1 }
+            out.push(src[pos..end])
+        }
+    }
+    out
+}
+
+pub fn run_act(kind:str)->bool { kind!="" && kind!="input" }
+
+pub fn run_build(d:Diagram,agent:str)->RunPlan {
+    let plan=RunPlan {}
+    let index=Map.new<str,u64>()
+    let names=Set.new<str>()
+    let inputs=Set.new<str>()
+    let nodes=d.nodes.clone()
+    for n in d.inputs { nodes.push(n.clone()) }
+    for i in 0..nodes.len() {
+        let n=nodes[i]
+        index.insert(n.id.clone(),i)
+        if n.step && n.name!="" { names.insert(n.name.clone()) }
+        if n.step && n.kind=="input" { inputs.insert(n.id.clone()) }
+    }
+    let default_agent=if agent=="" {"claude"} else {agent}
+    let active=false
+    for n in nodes {
+        let kind=if !n.step {""} else if n.kind=="prompt" {default_agent} else {n.kind}
+        let times=if n.times==0 {3} else {n.times}
+        let words:Vec<str> = []
+        for word in n.label.replace("\n"," ").replace("\t"," ").split(" ") {
+            if !word.is_empty() { words.push(word.clone()) }
+        }
+        let label=std.text.join(words," ")
+        let text=if !n.has_text && (kind=="ask" || kind=="input") {""} else {n.text}
+        let step=RunStep {node:n.clone(),kind:kind.clone(),label,text:text.clone(),times}
+        if run_act(kind) { active=true }
+        if kind=="run" {
+            step.args=run_parse(text) catch { RunError { message } => {
+                plan.errors.push(Diagnostic {message})
+                []
+            } }
+        } else if kind=="input" && !run_refs(text).is_empty() {
+            plan.errors.push(Diagnostic {message:"an input is asked for before anything runs"})
+        } else if kind=="" && names.contains(n.label.trim()) {
+            plan.errors.push(Diagnostic {message:"this is only a box that says '${n.label}', so it would do nothing"})
+        } else if run_act(kind) && kind!="ask" && text.trim()=="" {
+            plan.errors.push(Diagnostic {message:"this has nothing to do"})
+        }
+        plan.outgoing.push([])
+        plan.incoming.push([])
+        plan.steps.push(move step)
+    }
+    if d.layout=="sequence" {
+        plan.errors.push(Diagnostic {message:"a sequence shows messages, so it can't be run"})
+        return plan
+    }
+    for k in 0..d.edges.len() {
+        let edge=d.edges[k]
+        if !edge.arrow_end { continue }
+        if !index.contains(edge.from) || !index.contains(edge.to) {
+            plan.errors.push(Diagnostic {message:"an arrow to or from a whole group can't be followed"})
+            continue
+        }
+        if edge.arrow_start {
+            plan.errors.push(Diagnostic {message:"an arrow that points both ways can't be followed"})
+            continue
+        }
+        let src=index.get(edge.from) ?? continue
+        let dst=index.get(edge.to) ?? continue
+        let answer=edge.outcome.trim()
+        if answer=="" { plan.steps[src].otherwise=true }
+        else if !run_act(plan.steps[src].kind) { plan.errors.push(Diagnostic {message:"nothing decides this"}) }
+        else if run_same(plan.steps[src].answers,answer).is_none() { plan.steps[src].answers.push(answer.clone()) }
+        plan.outgoing[src].push(dst)
+        plan.incoming[dst].push(src)
+        plan.arrows.push(RunArrow {src,dst,answer,edge:k})
+    }
+    let used=Set.new<u64>()
+    if plan.arrows.is_empty() {
+        for i in 0..nodes.len() {
+            if plan.steps[i].kind!="input" { plan.starts.push(i); used.insert(i) }
+        }
+        if plan.starts.len()>1 { plan.errors.push(Diagnostic {message:"nothing says when to run this"}) }
+    } else {
+        // A source component contributes the first written arrow in that component.
+        for a in plan.arrows {
+            if used.contains(a.src) { continue }
+            let after=run_after(plan,a.src)
+            // Predecessors must all belong to this same cycle.
+            let before=run_reachable(plan.incoming,a.src)
+            let source=for i in before.items_view() {
+                if !after.contains(i) { break false }
+            } else { true }
+            if source {
+                plan.starts.push(a.src)
+                used.insert(a.src)
+                for i in after.items_view() { used.insert(i) }
+            }
+        }
+        plan.starts.sort()
+    }
+    if !active { plan.errors.push(Diagnostic {message:"there is nothing to run here"}) }
+    let scripts=false
+    let wanted=Set.new<str>()
+    for i in 0..nodes.len() {
+        let step=plan.steps[i]
+        if used.contains(i) {
+            plan.used.push(i)
+            if step.kind=="run" { scripts=true }
+            if step.node.can_edit { plan.editing=true }
+        }
+        if !run_act(step.kind) { continue }
+        for field in run_refs(step.text) {
+            let name=field.split(".")[0].clone()
+            if used.contains(i) { wanted.insert(name.clone()) }
+            if inputs.contains(name) { continue }
+            let j=index.get(name) ?? nodes.len()
+            if j>=nodes.len() || !run_after(plan,j).contains(i) {
+                plan.errors.push(Diagnostic {message:"this uses ${run_ref(name)}, which never runs before it"})
+            }
+        }
+    }
+    for i in 0..nodes.len() {
+        if plan.steps[i].kind=="input" && (used.contains(i) || wanted.contains(nodes[i].id) || scripts) {
+            plan.inputs.push(i)
+        }
+    }
+    plan
+}
+
+pub fn workflow_errors(d:Diagram)->Vec<Diagnostic> {
+    for n in d.nodes { if n.step { return run_build(d,"claude").errors } }
+    if !d.inputs.is_empty() { return run_build(d,"claude").errors }
+    []
+}

@@ -1,0 +1,6 @@
+Package {
+    name: "braki_cli"
+    version: "0.1.0-beta.1"
+    entry: "braki_cli.main"
+    deps: [Dep { name: "braki", caps: [] }]
+}

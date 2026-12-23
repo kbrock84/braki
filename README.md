@@ -123,12 +123,15 @@ The first command previews the [investigation prompt](docs/architecture-prompt.t
 
 The review and architecture commands each offer one snapshot through a private, single-use link. Neither grants filesystem access or permission to start a workflow. Use `--no-open` to print the link without launching a browser.
 
+### Build with Blood
+
+The [Blood package and native CLI](blood/README.md) share the diagram engine with the browser. See the package guide to import Braki with `blood pkg add`, build the CLI and compare it with the current release.
+
 ### Run the site locally
 
-The editor uses Node 22.12+, Rust, and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
+The editor uses Node 22.12+ and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
 
 ```sh
-rustup target add wasm32-unknown-unknown
 npm --prefix web ci
 npm --prefix web run dev
 ```
@@ -196,6 +199,14 @@ Know what it doesn't do:
 - Codex is held to its permissions by the operating system. Claude, and Grok on Windows, are held to them only by the tools they're given.
 
 Without anyone there to answer, such as in CI, pass `--yes` for the plan and `--allow "cargo test"` for each script. `--json` prints what happens as JSON lines. Everything the steps said is kept in `~/.braki/runs`.
+
+### Braki on GitHub
+
+GitHub Actions runs this workflow with the Blood CLI on Linux and the Rust CLI on Windows and macOS. Tests start in parallel. Linux also verifies the SVG previews, runs the Blood CLI tests and tests the image renderer and editor before benchmarking.
+
+[![Rust and GitHub tests join before platform checks and benchmarks](.github/ci.braki.svg)](.github/ci.braki)
+
+[View Braki source](.github/ci.braki) · [Add a diagram to your README or run the checks locally](docs/github.md)
 
 ## With an LLM
 

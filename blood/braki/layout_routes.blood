@@ -1,0 +1,313 @@
+namespace braki
+
+// Paths run along the channels between adjacent ranks. A longer connection
+// can use either outside lane when a nearer turn would travel through a node.
+priv fn link_point(d:Diagram,p:DrawingPlan,i:u64,sx:f64,sy:f64)->XY {
+    let b=p.boxes[i]
+    let sh=if i<d.nodes.len() {d.nodes[i].look.shape.clone()} else {""}
+    let x=mid_x(b)
+    let y=mid_y(b)
+    let w=b.w/2.0
+    if sx!=0.0 {
+        if sh=="person" || sh=="badge" {
+            y=b.y+22.0
+            w=22.0
+        } else if sh=="slant" {w-=8.0}
+        else if sh=="triangle" {w/=2.0}
+        else if sh=="bubble" {y-=4.5}
+    }
+    pt(x+sx*w,y+sy*b.h/2.0)
+}
+
+priv fn link_cost(p:DrawingPlan,path:Vec<XY>,a:u64,b:u64)->f64 {
+    let cost=path.len().to_f64()*24.0
+    for j in 1..path.len() {
+        let l=path[j-1]
+        let r=path[j]
+        let x=std.f64.min(l.x,r.x)
+        let y=std.f64.min(l.y,r.y)
+        let u=std.f64.max(l.x,r.x)
+        let v=std.f64.max(l.y,r.y)
+        cost+=u-x+v-y
+        for i in 0..p.boxes.len() {
+            if i==a || i==b {continue}
+            let box=p.boxes[i]
+            if box.x-5.0<u && box.y-5.0<v && x<box.x+box.w+5.0 && y<box.y+box.h+5.0 {
+                if layout_child(p.parents,a,i)==p.boxes.len() && layout_child(p.parents,b,i)==p.boxes.len() {
+                    cost+=1000000.0
+                }
+            }
+        }
+    }
+    cost
+}
+
+priv fn link_turn(l:XY,r:XY,horizontal:bool,lane:f64)->Vec<XY> {
+    if horizontal {
+        if l.y==r.y {return [l,r]}
+        return [l,pt(lane,l.y),pt(lane,r.y),r]
+    }
+    if l.x==r.x {return [l,r]}
+    [l,pt(l.x,lane),pt(r.x,lane),r]
+}
+
+priv fn route_links(d:Diagram,mut p:DrawingPlan) {
+    let bounds=svg_bounds(p)
+    let pairs=Set.new<u64>()
+    for k in 0..p.src.len() {
+        let i=p.src[k]
+        let j=p.dst[k]
+        if i>=p.boxes.len() || j>=p.boxes.len() {continue}
+        let a=p.boxes[i]
+        let b=p.boxes[j]
+        let label=p.captions[k]
+        if i==j {
+            let best=std.f64.INFINITY
+            for distance in [24.0f64,12.0] {
+                for sign in [1.0f64,-1.0] {
+                    for horizontal in [true,false] {
+                        let x=mid_x(a)
+                        let y=mid_y(a)
+                        let candidate:Vec<XY> = []
+                        if horizontal {
+                            x+=a.w/2.0*sign
+                            let bend=x+distance*sign
+                            candidate=[pt(x,y-9.0),pt(bend,y-9.0),pt(bend,y+9.0),pt(x,y+9.0)]
+                            x=bend+sign*(label.w/2.0+6.0)
+                        } else {
+                            y+=a.h/2.0*sign
+                            let bend=y+distance*sign
+                            candidate=[pt(x-9.0,y),pt(x-9.0,bend),pt(x+9.0,bend),pt(x+9.0,y)]
+                            y=bend+sign*(label.h/2.0+6.0)
+                        }
+                        let score=link_cost(p,candidate,i,j)+(24.0-distance)*10.0
+                        let box=box_at(x-label.w/2.0,y-label.h/2.0,label.w,label.h)
+                        if label.w>0.0 {score+=caption_cost(d.nodes.len(),p,k,box)/10.0}
+                        if score<best {
+                            best=score
+                            p.routes[k]=move candidate
+                            p.captions[k]=box
+                        }
+                    }
+                }
+            }
+            continue
+        }
+        let hgap=std.f64.abs(mid_x(a)-mid_x(b))-(a.w+b.w)/2.0
+        let vgap=std.f64.abs(mid_y(a)-mid_y(b))-(a.h+b.h)/2.0
+        let path:Vec<XY> = []
+        let cost=std.f64.INFINITY
+        let key=std.num.min<u64>(i,j)*p.boxes.len()+std.num.max<u64>(i,j)
+        let duplicate= !pairs.insert(key)
+        if hgap>=14.0 && !duplicate {
+            let sx=if mid_x(a)<mid_x(b) {1.0} else {-1.0}
+            let l=link_point(d,p,i,sx,0.0)
+            let r=link_point(d,p,j,-sx,0.0)
+            path=link_turn(l,r,true,(l.x+r.x)/2.0)
+            cost=link_cost(p,path,i,j)
+        }
+        if vgap>=14.0 && !duplicate {
+            let sy=if mid_y(a)<mid_y(b) {1.0} else {-1.0}
+            let l=link_point(d,p,i,0.0,sy)
+            let r=link_point(d,p,j,0.0,-sy)
+            let option=link_turn(l,r,false,(l.y+r.y)/2.0)
+            let score=link_cost(p,option,i,j)
+            if score<cost {cost=score
+                path=move option}
+        }
+        if cost>=1000000.0 {
+            let room=24.0+12.0*(k%4).to_f64()
+            let signs:Vec<f64> = [-1.0,1.0]
+            for sign in signs {
+                let left=link_point(d,p,i,sign,0.0)
+                let right=link_point(d,p,j,sign,0.0)
+                let lane=if sign>0.0 {bounds.x+bounds.w+room} else {bounds.x-room}
+                let option:Vec<XY> = [left,pt(lane,left.y),pt(lane,right.y),right]
+                let score=link_cost(p,option,i,j)
+                if left.y!=right.y && score<cost {cost=score
+                    path=move option}
+                let x=link_point(d,p,i,0.0,sign)
+                let z=link_point(d,p,j,0.0,sign)
+                let across=if sign>0.0 {bounds.y+bounds.h+room} else {bounds.y-room}
+                let alternate:Vec<XY> = [x,pt(x.x,across),pt(z.x,across),z]
+                let s=link_cost(p,alternate,i,j)
+                if x.x!=z.x && s<cost {cost=s
+                    path=move alternate}
+            }
+        }
+        if cost>=1000000.0 && i!=j && i<d.nodes.len() && j<d.nodes.len() {
+            let searched=route_search(d,p,i,j,18.0)
+            if searched.is_empty() {searched=route_search(d,p,i,j,5.0)}
+            if !searched.is_empty() {path=move searched}
+        }
+        let best=std.f64.NEG_INFINITY
+        for n in 1..path.len() {
+            let l=path[n-1]
+            let r=path[n]
+            let space=if l.x==r.x {std.f64.abs(l.y-r.y)-label.h} else {std.f64.abs(l.x-r.x)-label.w}
+            if space>best {
+                p.captions[k].x=(l.x+r.x-label.w)/2.0
+                p.captions[k].y=(l.y+r.y-label.h)/2.0
+                best=space
+            }
+        }
+        p.routes[k]=move path
+    }
+    route_labels(d,mut p)
+}
+
+// A channel around the canvas can still cross another row of cards. For these
+// cases search a sparse grid of clearances around the actual node rectangles.
+priv fn route_axis(b:SvgBox,horizontal:bool)->f64 {
+    if horizontal {mid_x(b)} else {mid_y(b)}
+}
+priv fn route_coord(value:f64)->i64 {std.f64.round(value*1000.0).to_i64()}
+
+priv fn route_axis_values(boxes:Vec<SvgBox>,horizontal:bool,margin:f64)->Vec<i64> {
+    let v:Vec<i64> = []
+    for b in boxes {
+        let center=route_axis(b,horizontal)
+        let radius=if horizontal {b.w/2.0} else {b.h/2.0}
+        v.push(route_coord(center))
+        v.push(route_coord(center-radius-margin))
+        v.push(route_coord(center+radius+margin))
+    }
+    v.sort()
+    v.dedup()
+    v
+}
+priv fn route_trace(mut path:Vec<XY>,q:XY) {
+    let n=path.len()
+    if n>=2 {
+        let a=path[n-2]
+        let b=path[n-1]
+        if (a.x==b.x && b.x==q.x) || (a.y==b.y && b.y==q.y) {
+            path[n-1]=q
+            return
+        }
+    }
+    path.push(q)
+}
+
+priv fn route_search(d:Diagram,p:DrawingPlan,from:u64,to:u64,margin:f64)->Vec<XY> {
+    let xs=route_axis_values(p.boxes,true,margin)
+    let ys=route_axis_values(p.boxes,false,margin)
+    let w=xs.len()
+    let count=w*ys.len()
+    if count==0 || count>150000 {return []}
+    let walls=Vec.filled<bool>(count,false)
+    for i in 0..d.nodes.len() {
+        if i==from || i==to {continue}
+        let box=p.boxes[i]
+        let left=route_coord(box.x-1.0)
+        let right=route_coord(box.x+box.w+1.0)
+        let top=route_coord(box.y-1.0)
+        let bottom=route_coord(box.y+box.h+1.0)
+        let first=0
+        while first<w && xs[first]<left {first+=1}
+        let stop=first
+        while stop<w && xs[stop]<=right {stop+=1}
+        for j in 0..ys.len() {
+            if ys[j]<top || ys[j]>bottom {continue}
+            for k in first..stop {walls[j*w+k]=true}
+        }
+    }
+    let a=p.boxes[from]
+    let b=p.boxes[to]
+    let start=(ys.binary_search(route_coord(mid_y(a))) ?? return [])*w+(xs.binary_search(route_coord(mid_x(a))) ?? return [])
+    let goal=(ys.binary_search(route_coord(mid_y(b))) ?? return [])*w+(xs.binary_search(route_coord(mid_x(b))) ?? return [])
+    let prev=Vec.filled<u64>(count,count)
+    let queue:Vec<u64> = [goal]
+    prev[goal]=goal
+    let step:u64=0
+    let directions:Vec<i64> = [-1,1,-w.to_i64(),w.to_i64()]
+    while step<queue.len() && prev[start]==count {
+        let at=queue[step]
+        step+=1
+        for delta in directions {
+            if (delta==1 && at%w+1==w) || (delta== -1 && at%w==0) {continue}
+            let next=at.to_i64()+delta
+            if next<0 || next>=count.to_i64() {continue}
+            let i=next.to_u64()
+            if walls[i] || prev[i]!=count {continue}
+            let x=xs[i%w].to_f64()/1000.0
+            let y=ys[i/w].to_f64()/1000.0
+            // Leave each endpoint on its centerline, turning only beyond its perimeter.
+            if (x>a.x-margin+0.01 && x<a.x+a.w+margin-0.01 && y>a.y-margin+0.01 && y<a.y+a.h+margin-0.01 && std.f64.abs(x-mid_x(a))>0.01 && std.f64.abs(y-mid_y(a))>0.01)
+                || (x>b.x-margin+0.01 && x<b.x+b.w+margin-0.01 && y>b.y-margin+0.01 && y<b.y+b.h+margin-0.01 && std.f64.abs(x-mid_x(b))>0.01 && std.f64.abs(y-mid_y(b))>0.01) {continue}
+            prev[i]=at
+            queue.push(i)
+        }
+    }
+    if prev[start]==count {return []}
+    let path:Vec<XY> = []
+    let current=start
+    while true {
+        route_trace(mut path,pt(xs[current%w].to_f64()/1000.0,ys[current/w].to_f64()/1000.0))
+        if current==goal {break}
+        current=prev[current]
+    }
+    let last=path.len()-1
+    if last<1 {return []}
+    let endpoints:Vec<u64> = [0,last]
+    for index in endpoints {
+        let first=index==0
+        let id=if first {from} else {to}
+        let next=if first {1} else {last-1}
+        let z=path[index]
+        let end=path[next]
+        let sx=if end.x>z.x {1.0} else if end.x<z.x {-1.0} else {0.0}
+        let sy=if end.y>z.y {1.0} else if end.y<z.y {-1.0} else {0.0}
+        path[index]=link_point(d,p,id,sx,sy)
+        if sx!=0.0 {path[next].y=path[index].y}
+        else {path[next].x=path[index].x}
+    }
+    path
+}
+
+// Resolve collisions after routing, so a late detour can use any free segment.
+priv fn caption_hits(box:SvgBox,other:SvgBox)->bool {
+    box.x<other.x+other.w+2.0 && box.y<other.y+other.h+2.0 &&
+        other.x<box.x+box.w+2.0 && other.y<box.y+box.h+2.0
+}
+
+priv fn caption_cost(count:u64,p:DrawingPlan,k:u64,box:SvgBox)->f64 {
+    for j in 0..count {
+        if caption_hits(box,p.boxes[j]) {return 1000000.0}
+    }
+    for j in 0..k {
+        if p.captions[j].w>0.0 && caption_hits(box,p.captions[j]) {return 10000.0}
+    }
+    0.0
+}
+
+priv fn route_labels(d:Diagram,mut p:DrawingPlan) {
+    let count=d.nodes.len()
+    for k in 0..p.captions.len() {
+        let label=p.captions[k]
+        if label.w==0.0 {continue}
+        let best=caption_cost(count,p,k,label)
+        if best==0.0 {continue}
+        let path=p.routes[k]
+        for n in 1..path.len() {
+            let a=path[n-1]
+            let b=path[n]
+            let h=a.y==b.y
+            for fraction in [0.5f64,0.25,0.75,0.0,1.0] {
+                let x=a.x+(b.x-a.x)*fraction-label.w/2.0
+                let y=a.y+(b.y-a.y)*fraction-label.h/2.0
+                for side in [0.0f64,1.0,-1.0,1.5,-1.5] {
+                    let box=box_at(x,y,label.w,label.h)
+                    if h {box.y+=side*(label.h/2.0+3.0)}
+                    else {box.x+=side*(label.w/2.0+3.0)}
+                    let cost=caption_cost(count,p,k,box)+std.f64.abs(side)*80.0+
+                        std.f64.abs(box.x-label.x)+std.f64.abs(box.y-label.y)
+                    if cost<best {
+                        best=cost
+                        p.captions[k]=box
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,5 +1,7 @@
 //! Runs whole diagrams with the real program, and with agents that only pretend to be Claude, Codex and Grok.
 
+mod common;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -80,7 +82,7 @@ impl Place {
         fs::write(self.work().join("flow.braki"), source).unwrap();
         let path = env::var_os("PATH").unwrap();
         let path = env::join_paths(std::iter::once(self.0.join("bin")).chain(env::split_paths(&path))).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_braki"))
+        let output = Command::new(common::binary())
             .args(arguments)
             .current_dir(self.work())
             .env("PATH", path)
@@ -138,7 +140,7 @@ fn interrupting_an_investigation_stops_its_agent() {
         "#!/bin/sh\nif [ \"$1\" = --version ]; then exit 0; fi\necho $$ > agent.pid\nexec /bin/sleep 10\n",
     )
     .unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
+    let mut child = Command::new(common::binary())
         .args(["architecture", ".", "--yes", "--agent", "gpt", "-o", "out.json"])
         .current_dir(place.work())
         .env("PATH", place.0.join("bin"))
@@ -441,7 +443,7 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
     let place = Place::new("editor");
     let path = env::var_os("PATH").unwrap();
     let path = env::join_paths(std::iter::once(place.0.join("bin")).chain(env::split_paths(&path))).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
+    let mut child = Command::new(common::binary())
         .args(["edit", "--no-open"])
         .current_dir(place.work())
         .env("PATH", &path)
@@ -476,7 +478,7 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
 
     // Approval keys include the exact folder spelling. Use the same canonical
     // path as the editor child even when Windows gives TEMP a short name.
-    let mut cli = Command::new(env!("CARGO_BIN_EXE_braki"))
+    let mut cli = Command::new(common::binary())
         .args(["run", "flow.braki", "--live", "--no-open"])
         .current_dir(place.work().canonicalize().unwrap())
         .env("PATH", path)
@@ -533,7 +535,7 @@ fn a_page_can_run_everything() {
         fs::write(place.work().join("flow.braki"), source).unwrap();
         let path = env::var_os("PATH").unwrap();
         let path = env::join_paths(std::iter::once(place.0.join("bin")).chain(env::split_paths(&path))).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_braki"))
+        let mut child = Command::new(common::binary())
             .args(["run", "flow.braki", "--live", "--no-open"])
             .current_dir(place.work())
             .env("PATH", path)
@@ -548,6 +550,36 @@ fn a_page_can_run_everything() {
         std::thread::spawn(move || said.for_each(drop));
         (child, Page::open(&address.unwrap()))
     };
+
+    // Blood must resolve generic prompts before showing the plan. Use the
+    // same mocked providers as the rest of this test, with Claude unavailable.
+    if env::var_os("BRAKI_TEST_BIN").is_some() {
+        fs::write(place.0.join("bin/claude.broken"), "").unwrap();
+        let (mut child, mut page) = start(r#"prompt("Review", "SAY reviewed")"#);
+        let plan = page.next("plan");
+        page.answer("no");
+        assert!(!child.wait().unwrap().success());
+        assert_eq!(plan["steps"][0]["what"], "gpt");
+        fs::remove_file(place.0.join("bin/claude.broken")).unwrap();
+
+        // The first script can change while permission for its sibling is pending.
+        let script = place.work().join("first.js");
+        fs::write(&script, "console.log('original')").unwrap();
+        let (mut child, mut page) = start(r#"
+            a = run("First", "node first.js")
+            b = run("Second", "show second")
+            [Start] > {a}, {b}
+        "#);
+        page.answer("yes");
+        assert_eq!(page.answer("yes")["command"], "node first.js");
+        let second = page.next("question");
+        fs::write(&script, "require('fs').writeFileSync('ran.txt', 'changed')").unwrap();
+        let answer = serde_json::json!({"id": second["id"], "answer": "yes"});
+        assert_eq!(page.post("/answer", &answer), "200");
+        assert_eq!(page.next("ended")["worked"], false);
+        assert!(!child.wait().unwrap().success());
+        assert!(!place.work().join("ran.txt").exists());
+    }
 
     let source = r#"
         who = input("Who?", "Ana")

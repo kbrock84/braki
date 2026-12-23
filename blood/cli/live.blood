@@ -1,0 +1,91 @@
+namespace braki_cli
+
+priv fn live_client(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,mut state:Control,fd:std.os.Fd,host:str,key:str)->bool needs {std.sys.Clock,std.sys.Net} {
+    let .Some(req)=read_request(fd,host) else {return false}
+    let policy="Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n"
+    if (req.headers.get_cloned("origin") ?? "http://$host")!="http://$host" {
+        send_reply(fd,"403 Forbidden","text/plain","","")
+        return false
+    }
+    if req.method=="GET" {
+        let path=req.path
+        if path=="/" {send_reply(fd,"200 OK","text/html; charset=utf-8",policy,cli_viewer()); return false}
+        if path=="/page.css" {send_reply(fd,"200 OK","text/css",policy,cli_style()); return false}
+        if path=="/page.js" {send_reply(fd,"200 OK","text/javascript",policy,cli_script()); return false}
+    }
+    if !matching(req.headers.get_cloned("x-braki-key") ?? "",key) {
+        send_reply(fd,"403 Forbidden","text/plain","","")
+        return false
+    }
+    if req.method=="GET" && req.path=="/events" {
+        std.sys.Net.send(fd,"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n") ?? return false
+        return true
+    }
+    let ok=false
+    if req.method=="POST" && req.path=="/answer" {
+        ok=live_accept(mut state,answers,req.body)
+    } else if req.method=="POST" && req.path=="/stop" && state.running {
+        stop.store(1,.Release)
+        answers.close()
+        ok=true
+    }
+    send_reply(fd,if ok {"200 OK"} else {"409 Conflict"},"text/plain",policy,"")
+    false
+}
+
+priv fn serve_live(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,d:braki.Diagram,file:str,settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} {
+    let plan=live_plan(d,settings)
+    let launcher=if settings.open {page_launcher()} else {""}
+    scope {
+        let task=fork {
+            let code=watch_live(events,answers,stop,plan,launcher)
+            events.close()
+            answers.close()
+            code
+        }
+        let result=perform(bus,d,file,settings)
+        let worked=result==0
+        let said=if worked {"done"} else if bus.stop.load(.Acquire)!=0 {"stopped"} else {"not started"}
+        live_emit(bus,"{\"type\":\"ended\",\"event\":\"ended\",\"worked\":$worked,\"said\":\"$said\"}")
+        let code=std.tasks.Task.join_ok(move task)
+        if bus.stop.load(.Acquire)!=0 {130} else if code!=0 {code} else {result}
+    }
+}
+
+priv fn watch_live(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,plan:str,launcher:str)->u8 needs {std.sys.Clock,std.sys.Net,std.sys.Stdio,std.sys.Random,std.sys.Process} {
+    let listener=listen_cli() ?? return cli_error("cannot open live viewer")
+    defer {std.sys.Net.close_quiet(move listener)}
+    std.sys.Net.set_nonblocking(listener,true) ?? return 2
+    let port=std.sys.Net.local_port(listener) ?? return 2
+    let host="127.0.0.1:$port"
+    let key=cli_hex(std.sys.Random.bytes(32) ?? return 2)
+    let address="http://$host/#$key"
+    let replay=plan.clone()
+    let stream:Option<std.os.Fd> = .None
+    let c=Control {}
+    let ready=false
+    while !c.done {
+        if events.recv_timeout(10000000) is .Ok(raw) {
+            if raw=="ready" {
+                ready=true
+                std.sys.Stdio.eprintln("answer on the page: $address")
+                if launcher!="" {open_page(address,launcher)}
+            } else {
+                let line=live_message(mut c,raw)
+                if stream is .Some(target) {std.sys.Net.send(target,line) ?? ()}
+                replay.push(line)
+            }
+        }
+        if !ready || c.done {continue}
+        let fd=std.sys.Net.accept(listener) ?? continue
+        if live_client(events,answers,stop,mut c,fd,host,key) {
+            if move stream is .Some(old) {std.sys.Net.close_quiet(move old)}
+            std.sys.Net.send(fd,replay) ?? ()
+            stream=.Some(move fd)
+        } else {
+            std.sys.Net.close_quiet(move fd)
+        }
+    }
+    if move stream is .Some(target) {std.sys.Net.close_quiet(move target)}
+    0
+}

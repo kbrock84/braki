@@ -1,0 +1,169 @@
+namespace braki
+
+priv struct ParsedCell { id:str, listed:bool, at:u64 }
+priv struct Item {
+    node:Node
+    words:Vec<str> = []
+    path:str=""
+    label_start:u64=0
+    label_end:u64=0
+    first:u64=0
+    last:u64=0
+    alone:bool=false
+    body:Vec<Vec<ParsedCell>> = []
+}
+priv struct Endpoint { id:str, outcome:str="", ref_only:bool=false, start:u64=0 }
+priv struct Reference { id:str, start:u64, group:str="", words:Vec<str> = [] }
+priv struct PendingLink { line:LineLink, left:Vec<Endpoint>, right:Vec<Endpoint>, group:str, source:str }
+priv struct Definition { path:str="", words:Vec<str> = [], at:u64=0 }
+priv struct Parsed {
+    colors:Map<str,str>
+    icons:Set<str> = Set.new()
+    shapes:Set<str> = Set.new()
+    layouts:Set<str> = Set.new()
+    workspace:bool=false
+    file:str
+    source:str=""
+    text_at:Map<str,u64> = Map.new()
+    locals:Set<str> = Set.new()
+    safe:bool
+    files:Map<str,str>
+    items:Vec<Item> = []
+    index:Map<str,u64> = Map.new()
+    refs:Vec<Reference> = []
+    links:Vec<PendingLink> = []
+    text:Map<str,str> = Map.new()
+    types:Map<str,Definition> = Map.new()
+    restyle:Map<str,Vec<str>> = Map.new()
+    imports:Set<str> = Set.new()
+    warnings:Vec<Fault> = []
+    errors:Vec<Fault> = []
+    commands:Set<str> = Set.new()
+    arrows:u64=0
+    anon:u64=0
+    title:str=""
+    flags:Vec<str> = []
+    title_range:str="null"
+    names:Vec<str> = []
+    offsets:Vec<u64> = []
+}
+priv fn parse_path(mut p:Scanner, mut data:Parsed, name:str)->str fails { Fault } {
+    if data.safe {fail Fault {at:p.pos,message:"${name}() is not available in a standalone preview"}}
+    p.pos+=1
+    space(mut p)
+    let raw=quoted(mut p)?
+    let path=expand_value(data,raw,p.pos,[],false)?
+    space(mut p)
+    if !eat(mut p,41) {fail Fault {at:p.pos,message:"expected ')' after the path"}}
+    if data.workspace {
+        let relative=if path.starts_with("./") {path[2..].clone()} else {path.clone()}
+        for part in relative.split("/") {
+            if !relative.ends_with(".braki") || relative.contains("\\") || part=="" || part==".." || part=="." {
+                data.errors.push(Fault {at:p.pos,message:"the editor opens only .braki files in this workspace"})
+                return ""
+            }
+        }
+    }
+    let dir=std.path.parent(data.file) ?? ""
+    let file=std.path.normalize(std.path.join(dir,path))
+    if !data.files.contains(file) {
+        let problem=Fault {at:p.pos,missing:file.clone(),message:"add $file to this workspace first"}
+        if !data.workspace {fail problem}
+        data.errors.push(problem)
+        return ""
+    }
+    file
+}
+
+priv fn parse_item(mut p:Scanner, mut data:Parsed, name:str, parent:str, path:str, depth:u64)->Endpoint fails { Fault } {
+    let start=p.pos
+    if eat(mut p,123) {
+        space(mut p)
+        let at=p.pos
+        let id=ident(mut p)
+        if id=="" || name!="" {fail Fault {at:start,message:"expected a name inside {...}",hint:"names use letters, digits and _"}}
+        data.names.push(source_range(data.offsets,at,p.pos))
+        space(mut p)
+        let outcome=""
+        if eat(mut p,58) {
+            let from=p.pos
+            while p.pos<p.src.len() && peek(p)!=125 && peek(p)!=10 {p.pos+=1}
+            outcome=p.src[from..p.pos].trim()
+        }
+        if !eat(mut p,125) {
+            if p.src[start..].contains("}") {fail Fault {at:start,message:"not a valid name",hint:"names use letters, digits and _"}}
+            fail Fault {at:start,message:"this '{' is never closed"}
+        }
+        let words=looks(mut p)?
+        let simple=words.len()==0
+        data.refs.push(Reference {id:id.clone(),start,words})
+        return Endpoint {id,outcome,ref_only:simple,start}
+    }
+    if eat(mut p,46) {return Endpoint {id:"",start}}
+    let kind=ident(mut p)
+    if kind=="" {kind="node"}
+    let id=name.clone()
+    if id=="" {
+        data.anon+=1
+        id="#${data.anon}"
+    }
+    if data.index.contains(id) { fail Fault {at:start,message:"'$id' is already defined"} }
+    if data.safe && data.items.len()>=512 {fail Fault {at:start,message:"diagram too large to preview"}}
+    let n=Node {id:id.clone(),name:name.clone(),kind:kind.clone(),start,group:parent.clone()}
+    let label_start=p.pos
+    let label_end=p.pos
+    if container(kind) {
+        label_start=start
+        if byte_at(p.src,gap(p.src,p.pos))==91 {fail Fault {at:start,message:"a $kind isn't drawn, so it has no label",hint:"group[Label]($kind) { ... } has both"}}
+    } else if peek(p)==91 {
+        label_start+=1
+        let parts=bracket(mut p)?
+        n.label=parts[0].clone()
+        label_start=p.src.find_from(n.label,label_start) ?? label_start
+        label_end=label_start+n.label.len()
+        n.details=parts.slice(1,parts.len())
+    } else if call_at(p.src,gap(p.src,p.pos)) {
+        if !" input prompt claude gpt grok run ask ".contains(" $kind ") {
+            fail Fault {at:start,message:"there is no step called '$kind'"}
+        }
+        n.step=true
+        space(mut p)
+        p.pos+=1
+        blank(mut p)
+        label_start=p.pos+1
+        n.label=quoted(mut p)?
+        label_end=p.pos-1
+        blank(mut p)
+        if eat(mut p,44) {
+            blank(mut p)
+            if peek(p)!=41 {
+                n.has_text=true
+                n.text=quoted(mut p)?
+                blank(mut p)
+                if eat(mut p,44) {blank(mut p)}
+            }
+        }
+        if !eat(mut p,41) {fail Fault {at:p.pos,message:"expected ')' to end ${kind}(...)"}}
+        if name!="" {data.commands.insert(name.clone())}
+     } else {
+        if start!=p.pos {
+            if name!="" {fail Fault {at:start,message:"'$name' needs a value",hint:"name a node: $name = [label]"}}
+            fail Fault {at:start,message:"'$kind' is not a node",hint:"use {$kind} to refer to one, or ${kind}[...] to create one"}
+        }
+        fail Fault {at:start,message:"expected a node here",hint:"labels go before the arrowhead: {a}-label>{b}"}
+    }
+    let words=looks(mut p)?
+    let i=data.items.len()
+    data.index.insert(id.clone(),i)
+    data.items.push(Item {node:n,words,path:path.clone(),label_start,label_end})
+    if kind=="group" || container(kind) {
+        blank(mut p)
+        if !eat(mut p,123) {fail Fault {at:start,message:"a $kind needs contents",hint:"group[Label] { {api}, {worker} }"}}
+        if depth>=50 {fail Fault {at:start,message:"groups are nested too deeply"}}
+        let visible=if kind=="group" {id} else {parent}
+        let lines=read_block(mut p,mut data,id,visible,depth+1)?
+        data.items[i].body=lines
+    }
+    data.items[i].node.end=p.pos
+    Endpoint {id,start}
+}

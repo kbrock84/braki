@@ -1,0 +1,50 @@
+namespace braki
+
+priv fn source_range(offsets:Vec<u64>,start:u64,end:u64)->str {
+    let a=offsets.get(start) ?? start
+    let b=offsets.get(end) ?? end
+    "[$a,$b]"
+}
+
+priv fn utf16_offsets(s:str)->Vec<u64> {
+    let result:Vec<u64> = [0]
+    let n:u64=0
+    for i in 0..s.len() {
+        let c=s.byte(i)
+        if c<128 || c>=192 {n+=1}
+        if c>=240 {n+=1}
+        result.push(n)
+    }
+    result
+}
+
+priv fn literal_source(data:Parsed,item:Item)->str {
+    let n=item.node
+    let range=source_range(data.offsets,n.start,n.end)
+    let line=source_range(data.offsets,item.first,item.last)
+    let label_range=source_range(data.offsets,item.label_start,item.label_end)
+    let work=if n.has_text {std.json.encode(literal_text(n.text))} else {"null"}
+    let details:Vec<str> = []
+    for i in 0..n.details.len() {details.push(literal_text(n.details[i]))}
+    "{\"range\":$range,\"line\":$line,\"alone\":${item.alone},\"label\":${std.json.encode(literal_text(n.label))},\"labelRange\":$label_range,\"details\":${std.json.encode(details)},\"looks\":${std.json.encode(item.words)},\"step\":${n.step},\"work\":$work}"
+}
+// Source metadata describes editable expressions, before variable resolution.
+priv fn literal_text(text:str)->str {
+    let s=unindent(text)
+    if !s.contains("\\") {return s}
+    let out=""
+    let i:u64=0
+    while i<s.len() {
+        if s.byte(i)==92 && i+1<s.len() {
+            let c=s.byte(i+1)
+            if c==110 {out.push("\n");i+=2;continue}
+            if c==36 && byte_at(s,i+2)==123 {out.push("\\")}
+            if c==92 || c==34 || c==91 || c==93 || c==123 || c==125 || c==36 || c==124 {i+=1}
+        }
+        let start=i
+        i+=1
+        while i<s.len() && s.byte(i)!=92 {i+=1}
+        out.push(s[start..i])
+    }
+    out
+}

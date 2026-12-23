@@ -1,0 +1,61 @@
+namespace braki_cli
+
+priv fn run_process(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<Vec<str>>)->std.sys.Output needs { std.sys.Process } fails { braki.RunError } {
+    let stop=std.sync.Atomic.new<u64>(0)
+    run_child(argv,cwd,input,minutes,env,stop)?
+}
+
+priv fn run_child(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<Vec<str>>, stop:std.sync.Atomic<u64>)->std.sys.Output needs {std.sys.Process} fails {braki.RunError} {
+    let cmd=std.sys.command(argv[0])
+    for i in 1..argv.len() { std.sys.arg(mut cmd,argv[i]) }
+    std.sys.in_dir(mut cmd,cwd)
+    std.sys.timeout(mut cmd,(minutes*60000000000.0).to_u64())
+    cmd.env=env.clone()
+    let child=std.sys.spawn_stdin(cmd) ?? fail braki.RunError {message:"can't start ${argv[0]}"}
+    child.write_all(input) ?? {}
+    child.close_stdin()
+    let bytes=std.bytes.Bytes.new()
+    let start=std.perf.now_ns()
+    let timeout=(minutes*60000000000.0).to_u64()
+    let problem=""
+    while true {
+        if stop.load(.Acquire)!=0 { problem="cancelled"; break }
+        if std.perf.now_ns()-start>=timeout { problem="time limit reached; --minutes allows more"; break }
+        let n=child.read_within(mut bytes,25000000) catch {
+            std.sys.IoError {kind,..}=>{
+                if kind is .TimedOut { continue }
+                problem="could not read process output"
+                break
+            }
+        }
+        if n==0 { break }
+    }
+    if problem!="" {
+        std.sys.PipeChild.abort(move child)
+        fail braki.RunError {message:problem}
+    }
+    let result=std.sys.PipeChild.close(move child) ?? fail braki.RunError {message:"could not collect output from ${argv[0]}"}
+    if result.timed_out { fail braki.RunError {message:"time limit reached; --minutes allows more"} }
+    let text=bytes.to_str() ?? fail braki.RunError {message:"output is not UTF-8"}
+    text.push(result.stdout)
+    result.stdout=text
+    result
+}
+priv fn run_code(status:std.sys.Exit)->i64 {
+    match status { .Code {code} => code.to_i64(), _ => -1 }
+}
+priv fn run_cwd()->str needs {std.sys.Host} {
+    std.sys.Fs.resolve(".") ?? ""
+}
+priv fn run_environment(grok:bool)->Option<Vec<str>> needs {std.sys.Env} {
+    if grok {
+        let env:Vec<str> = []
+        for (name,value) in std.sys.Env.vars() {
+            if name!="GROK_CLAUDE_MCPS_ENABLED" && name!="GROK_CURSOR_MCPS_ENABLED" { env.push("$name=$value") }
+        }
+        env.push("GROK_CLAUDE_MCPS_ENABLED=false")
+        env.push("GROK_CURSOR_MCPS_ENABLED=false")
+        return .Some(move env)
+    }
+    .None
+}

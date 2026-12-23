@@ -1,0 +1,92 @@
+namespace braki_cli
+
+priv struct Request {
+    method:str, path:str, headers:Map<str,str>, body:str
+}
+
+// One incomplete loopback request must not hold the editor or approval page open.
+priv fn read_chunk(fd:std.os.Fd,mut buf:std.bytes.Bytes,limit:u64,deadline:u64)->u64 needs {std.sys.Net,std.sys.Clock} {
+    while std.sys.Clock.now()<deadline {
+        let n=std.sys.Net.recv_upto(fd,mut buf,limit) catch {
+            std.sys.IoError {kind,..}=>{
+                if !(kind is .WouldBlock) {return 0}
+                std.sys.Clock.sleep(std.time.millis(2))
+                continue
+            }
+        }
+        return n
+    }
+    0
+}
+
+priv fn receive(fd:std.os.Fd)->Option<Request> needs {std.sys.Net,std.sys.Clock} {
+    std.sys.Net.set_nonblocking(fd,true) ?? return .None
+    defer {std.sys.Net.set_nonblocking(fd,false) ?? ()}
+    let deadline=std.sys.Clock.now()+3000000000
+    let buf=std.bytes.Bytes.new()
+    let boundary:u64=0
+    while boundary==0 {
+        let start=if buf.len()>3 {buf.len()-3} else {0}
+        if buf.len()>=16384 {return .None}
+        let n=read_chunk(fd,mut buf,16384-buf.len(),deadline)
+        if n==0 {return .None}
+        let b=buf.view_of()
+        for i in start..buf.len() {
+            if i+3<buf.len() && b[i]==13 && b[i+1]==10 && b[i+2]==13 && b[i+3]==10 {
+                boundary=i+4
+                break
+            }
+        }
+    }
+    let head=std.text.from_utf8_slice(buf.view_of()[0..boundary-4]) ?? return .None
+    let lines=head.split("\r\n")
+    if lines.is_empty() {return .None}
+    let first=lines[0].split(" ")
+    if first.len()!=3 || first[2]!="HTTP/1.1" {return .None}
+    let h:Map<str,str> = Map.new()
+    for i in 1..lines.len() {
+        let line=lines[i]
+        let k=line.find(":") ?? return .None
+        let field=line[0..k].lower()
+        if field=="transfer-encoding" || field.trim()!=field || h.contains(field) {return .None}
+        h.insert(field,line[k+1..line.len()].trim())
+    }
+    let len=std.num.parse_u64(h.get_cloned("content-length") ?? "0") ?? return .None
+    if len>1048576 {return .None}
+    while buf.len()<boundary+len {
+        let n=read_chunk(fd,mut buf,boundary+len-buf.len(),deadline)
+        if n==0 {return .None}
+    }
+    let body=std.text.from_utf8_slice(buf.view_of()[boundary..boundary+len]) ?? return .None
+    .Some(Request {method:first[0].clone(),path:first[1].clone(),headers:move h,body})
+}
+
+priv fn send_reply(fd:std.os.Fd,status:str,kind:str,extra:str,body:str) needs {std.sys.Net} {
+    let headers="HTTP/1.1 $status\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Type: $kind\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n$extra\r\n"
+    std.sys.Net.send(fd,headers) ?? return
+    std.sys.Net.send(fd,body) ?? ()
+}
+
+pub fn cli_hex(bytes:[u8])->str {
+    let table="0123456789abcdef"
+    let b=std.bytes.Bytes.new()
+    for v in bytes {
+        b.push_byte(table.byte(v.to_u64()/16))
+        b.push_byte(table.byte(v.to_u64()%16))
+    }
+    b.to_str() ?? ""
+}
+
+priv fn site_url()->str needs {std.sys.Env} {
+    let .Some(url)=std.sys.Env.var("BRAKI_EDITOR_ORIGIN") else { return "https://braki.dev" }
+    let prefix="http://127.0.0.1:"
+    if !url.starts_with(prefix) {return ""}
+    let n=std.num.parse_u64(url[prefix.len()..url.len()]) ?? return ""
+    if n==0 || n>65535 || url!="${prefix}$n" {return ""}
+    url
+}
+
+priv fn listen_cli()->std.os.Fd needs {std.sys.Net} fails {std.sys.IoError} {
+    let ip=std.sys.Ipv4Addr.from_bits(2130706433)
+    std.sys.Net.listen(std.sys.SocketAddr.v4(ip,0),std.sys.ListenOptions {})?
+}

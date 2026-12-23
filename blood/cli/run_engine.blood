@@ -1,0 +1,186 @@
+namespace braki_cli
+
+priv fn run_event(bus:LiveBus,desk:RunDesk, i:u64, step:braki.RunStep, kind:str, data:str) needs { std.sys.Host } {
+    let base="\"event\":\"$kind\",\"step\":${std.json.encode(step.node.id)}"
+    if kind!="left" { base.push(",\"label\":${std.json.encode(step.label)}") }
+    if desk.settings.json { std.sys.Stdio.write_out("{$base,$data}\n") ?? () }
+    if desk.settings.live { live_emit(bus,"{$base,\"index\":$i,$data}") }
+}
+
+priv fn run_failed(bus:LiveBus,desk:RunDesk, i:u64, step:braki.RunStep, message:str) needs {std.sys.Host} fails {braki.RunError} {
+    run_event(bus,desk,i,step,"failed","\"message\":${std.json.encode(message)}")
+    fail braki.RunError {message:"'${step.label}' didn't work\n$message"}
+}
+
+priv fn run_leave(bus:LiveBus,desk:RunDesk, plan:braki.RunPlan, i:u64, answer:Option<str>, mut waiting:Vec<u64>) needs { std.sys.Host } {
+    let step=plan.steps[i]
+    let known=braki.run_same(step.answers,answer ?? "") ?? ""
+    let names:Vec<str> = []
+    let edges:Vec<u64> = []
+    for a in plan.arrows {
+        if a.src==i && a.answer.lower()==known.lower() {
+            if !waiting.contains(a.dst) { waiting.push(a.dst) }
+            names.push(plan.steps[a.dst].node.id.clone())
+            edges.push(a.edge)
+        }
+    }
+    let data="\"answer\":${std.json.encode(answer)},\"to\":${std.json.encode(names)}"
+    if desk.settings.live { data.push(",\"arrows\":${std.json.encode(edges)}") }
+    run_event(bus,desk,i,step,"left",data)
+}
+
+priv struct RunJob {
+    step:braki.RunStep, i:u64, round:u64, folder:str, minutes:f64
+    approval:str="", env:Option<Vec<str>> = .None, prefix:str, argv:Vec<str> = [], input:str=""
+}
+
+priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u64)->RunJob needs { std.sys.Host } fails {braki.RunError} {
+    let job=RunJob {step:step.clone(),i,round,folder:desk.folder.clone(),minutes:desk.settings.minutes,
+        prefix:"${desk.notes}/${i+1}-${run_slug(step.node.id)}-$round"}
+    if step.kind=="run" {
+        job.argv=run_argv(step.args,desk.results)?
+        job.approval=run_allow(bus,desk,step,i,job.argv)?
+        job.input=run_input_json(desk.results)
+    } else {
+        if desk.tokens>=desk.settings.tokens {
+            fail braki.RunError {message:"the run has used ${desk.tokens} tokens; --tokens allows more"}
+        }
+        job.env=run_environment(step.kind=="grok")
+        job.input=run_fill(step.text,desk.results)?
+    }
+    job
+}
+
+priv fn run_task(job:RunJob,stop:std.sync.Atomic<u64>)->braki.RunValue needs { std.sys.Process,std.sys.Fs } fails {braki.RunError} {
+    let s=job.step
+    if s.kind=="run" { return run_script(job.folder,job.minutes,job.prefix,s,job.argv,job.input,stop)? }
+    agent_work(AgentTask {env:job.env.clone(),agent:s.kind.clone(),folder:job.folder.clone(),minutes:job.minutes,prefix:job.prefix.clone(),
+        edit:s.node.can_edit,model:s.node.model.clone(),choices:s.answers.clone(),other:s.otherwise || s.answers.len()==1},job.input,stop)?
+}
+
+priv struct RunOutcome { value:braki.RunValue=braki.RunValue {}, seconds:f64=0.0, problem:str="" }
+priv fn run_single(job:RunJob,stop:std.sync.Atomic<u64>)->RunOutcome needs {std.sys.Clock,std.sys.Process,std.sys.Fs} {
+    let start=std.sys.Clock.now()
+    let value=run_task(job,stop) catch { braki.RunError {message}=>{
+        if message!="cancelled" { stop.store(1,.Release) }
+        return RunOutcome {problem:message}
+    } }
+    RunOutcome {value,seconds:(std.sys.Clock.now()-start).to_f64()/1000000000.0}
+}
+
+priv fn run_finish(bus:LiveBus,mut desk:RunDesk, job:RunJob, outcome:RunOutcome) needs {std.sys.Host} fails {braki.RunError} {
+    let i=job.i
+    let step=job.step
+    if outcome.problem!="" { run_failed(bus,desk,i,step,outcome.problem)? }
+    let v=outcome.value
+    let data="\"time\":${job.round},\"seconds\":${outcome.seconds},\"result\":${std.json.encode(v.result)},\"errors\":${std.json.encode(v.errors)},\"code\":${std.json.encode(v.code)},\"answer\":${std.json.encode(v.answer)},\"tokens\":${v.tokens}"
+    run_event(bus,desk,i,step,"finished",data)
+    let choice=if v.answer is .Some(answer) {": $answer"} else {""}
+    let tokens=if v.tokens>0 {", ${v.tokens} tokens"} else {""}
+    let duration=std.text.fmt_f64_fixed(outcome.seconds,1)
+    std.sys.Stdio.eprintln(braki.run_clean("+ ${step.label}$choice  (${duration}s$tokens)"))
+    let lines=braki.run_clean(v.result).lines()
+    for k in 0..std.num.min<u64>(12,lines.len()) { std.sys.Stdio.eprintln("      ${lines[k]}") }
+    if lines.len()>12 { std.sys.Stdio.eprintln("      ... and ${lines.len()-12} more lines") }
+    desk.tokens+=std.num.min<u64>(std.u64.MAX-desk.tokens,v.tokens)
+    desk.results.insert(step.node.id.clone(),v.clone())
+}
+
+// A join waits only for branches that are still reachable. A cycle with no
+// independent ready job resumes at its earliest waiting step.
+priv fn run_ready(plan:braki.RunPlan, waiting:Vec<u64>)->Vec<u64> {
+    let blocked=Set.new<u64>()
+    for i in waiting {
+        let reachable=braki.run_after(plan,i)
+        for k in waiting { if k!=i && reachable.contains(k) { blocked.insert(k) } }
+    }
+    let ready:Vec<u64> = []
+    for i in waiting {
+        if !blocked.contains(i) { ready.push(i) }
+        if ready.len()==4 { break }
+    }
+    if ready.is_empty() && !waiting.is_empty() { ready.push(waiting[0]) }
+    ready
+}
+
+priv fn run_loop(bus:LiveBus,mut desk:RunDesk, plan:braki.RunPlan) needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
+    let waiting=plan.starts.clone()
+    let counts:Vec<u64> = []
+    for _ in plan.steps { counts.push(0) }
+    while !waiting.is_empty() {
+        let ready=run_ready(plan,waiting)
+        let rest:Vec<u64> = []
+        for k in waiting { if !ready.contains(k) { rest.push(k) } }
+        waiting=move rest
+        let jobs:Vec<RunJob> = []
+        for i in ready {
+            let step=plan.steps[i]
+            if counts[i]>=step.times {
+                run_failed(bus,desk,i,step,"it has already run ${step.times} times; (up to ${step.times*2}) would allow more")?
+            }
+            counts[i]+=1
+            if !braki.run_act(step.kind) { run_leave(bus,desk,plan,i,.None,mut waiting); continue }
+            if step.kind=="ask" {
+                let answer=run_ask(bus,desk,step,i)?
+                desk.results.insert(step.node.id.clone(),braki.RunValue {result:answer.clone(),answer:.Some(answer.clone())})
+                run_leave(bus,desk,plan,i,.Some(answer.clone()),mut waiting)
+                continue
+            }
+            let job=run_prepare(bus,desk,step,i,counts[i]) catch { braki.RunError {message}=>{
+                run_failed(bus,desk,i,step,message)?
+                continue
+            } }
+            jobs.push(move job)
+        }
+        if jobs.is_empty() { continue }
+        for job in jobs {
+            run_verify(desk,job) catch {braki.RunError {message}=>{
+                run_failed(bus,desk,job.i,job.step,message)?
+            } }
+        }
+        for job in jobs {
+            run_event(bus,desk,job.i,job.step,"started","\"time\":${job.round}")
+            let again=if job.round>1 {" (round ${job.round})"} else {""}
+            std.sys.Stdio.eprintln(braki.run_clean("\n> ${job.step.label}$again"))
+        }
+        let outcomes=watched_batch(jobs,bus.stop)?
+        if bus.stop.load(.Acquire)!=0 {fail braki.RunError {message:"stopped"}}
+        for k in 0..jobs.len() {
+            if outcomes[k].problem=="cancelled" { continue }
+            run_finish(bus,mut desk,jobs[k],outcomes[k])?
+            run_leave(bus,desk,plan,jobs[k].i,outcomes[k].value.answer,mut waiting)
+        }
+    }
+}
+priv fn run_batch(jobs:Vec<RunJob>)->Vec<RunOutcome> needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
+    let flag=std.sync.Atomic.new<u64>(0)
+    watched_batch(jobs,flag)?
+}
+priv fn watched_batch(jobs:Vec<RunJob>, external:std.sync.Atomic<u64>)->Vec<RunOutcome> needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
+    let watcher=std.sys.Signals.open([.Int,.Term]) ?? fail braki.RunError {message:"can't listen for Ctrl+C"}
+    let stop=std.sync.Atomic.new<u64>(0)
+    let finished=std.sync.Atomic.new<u64>(0)
+    let interrupted=false
+    let outcomes=scope {
+        let work=fork {
+            let values=std.tasks.par_map<RunJob,RunOutcome>(jobs, |job| run_single(job,stop))
+            finished.store(1,.Release)
+            values
+        }
+        while finished.load(.Acquire)==0 {
+            if external.load(.Acquire)!=0 { stop.store(1,.Release); break }
+            if (std.sys.Signals.wait(watcher,.Some(20000000)) ?? .None).is_some() {
+                interrupted=true
+                stop.store(1,.Release)
+                break
+            }
+        }
+        std.tasks.Task.join_ok(move work)
+    }
+    std.sys.Signals.close(move watcher) ?? ()
+    if interrupted {
+        std.sys.Stdio.eprintln("stopped")
+        std.sys.Process.exit(130)
+    }
+    outcomes
+}

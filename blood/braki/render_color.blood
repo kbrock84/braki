@@ -1,0 +1,60 @@
+namespace braki
+
+priv struct SvgTheme {
+    dark:bool=false
+    bg:str="#ffffff"
+    ink:str="#1c2430"
+}
+priv struct SvgPaint { fill:str, stroke:str, ink:str }
+
+priv fn svg_mix(a:str,b:str,t:f64)->str {
+    let l=std.text.from_hex(a.strip_prefix("#") ?? "") ?? return "#64748b"
+    let r=std.text.from_hex(b.strip_prefix("#") ?? "") ?? return "#64748b"
+    if l.len()!=3 || r.len()!=3 {return "#64748b"}
+    let out="#"
+    for i in 0..3 {
+        let v=l[i].to_f64()
+        let ch=std.f64.round(v+(r[i].to_f64()-v)*t).to_u64()
+        std.text.push_hex_u64(mut out,ch,2)
+    }
+    out
+}
+priv fn luminance(rgb:str)->f64 {
+    let parts=std.text.from_hex(rgb.strip_prefix("#") ?? "") ?? return 0.0
+    if parts.len()!=3 {return 0.0}
+    let weight:Vec<f64> = [0.2126,0.7152,0.0722]
+    let l=0.0
+    for i in 0..3 {
+        let s=parts[i].to_f64()/255.0
+        l += weight[i]*if s<=0.04045 {s/12.92} else {std.f64.pow((s+0.055)/1.055,2.4)}
+    }
+    l
+}
+priv fn svg_paint(color:str,fill:str,t:SvgTheme)->SvgPaint {
+    let value=hex_color(color)
+    let base=if value=="" {"#64748b"} else {value.clone()}
+    if fill=="solid" {
+        let lum=luminance(base)+0.05
+        let ink=if 1.05/lum>=lum/(luminance("#1c2430")+0.05) {"#ffffff"} else {"#1c2430"}
+        return SvgPaint {fill:base.clone(),stroke:svg_mix(base,t.ink,0.2),ink}
+    }
+    let f=if fill=="outline" {0.0} else if t.dark {0.2} else {0.1}
+    SvgPaint {
+        fill:svg_mix(t.bg,base,f),
+        stroke:if t.dark {svg_mix(base,t.ink,0.15)} else {base.clone()},
+        ink:svg_mix(base,t.ink,0.75)
+    }
+}
+priv fn svg_stroke(l:Look)->str {
+    let s=if l.thick {" stroke-width=\"3\""} else {" stroke-width=\"1.5\""}
+    if l.dashed { s.push(if l.thick {" stroke-dasharray=\"9 6\""} else {" stroke-dasharray=\"5 4\""}) }
+    s
+}
+priv fn svg_wrap(l:Look,body:str,safe:bool)->str {
+    let inner=if l.faded {"<g opacity=\"0.45\">$body</g>"} else {body.clone()}
+    let h=l.href
+    if !safe && (h.starts_with("http://") || h.starts_with("https://") || h.starts_with("mailto:") || h.starts_with("/") || h.starts_with("./") || h.starts_with("../")) {
+        return "<a href=\"${xml_escape(h)}\">$inner</a>"
+    }
+    inner
+}

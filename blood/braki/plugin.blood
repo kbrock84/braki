@@ -1,0 +1,33 @@
+namespace braki
+
+// A plugin is explicit input to compile_custom and render_custom. The renderer
+// never loads executable code from diagram text or from a file on disk.
+pub struct Plugin {
+    pub types:str=""
+    pub colors:Map<str,str> = Map.new()
+    pub icons:Map<str,str> = Map.new()
+    pub shapes:Map<str,PluginShape> = Map.new()
+    pub layouts:Map<str,PluginLayout> = Map.new()
+}
+
+@derive(Copy)
+pub struct XY { pub x:f64=0.0, pub y:f64=0.0 }
+@derive(Copy)
+pub struct SvgBox { pub x:f64=0.0, pub y:f64=0.0, pub w:f64=0.0, pub h:f64=0.0 }
+
+@derive(Copy)
+pub struct PluginShape {
+    // The outline is closed automatically. Coordinates are local to the node.
+    pub outline:fn(f64,f64)->Vec<XY>
+}
+@derive(Copy)
+pub struct PluginLayout {
+    // Input boxes are in diagram order, nodes followed by groups.
+    pub place:fn(Diagram,Vec<SvgBox>)->PluginPlacement
+}
+pub struct PluginPlacement {
+    pub boxes:Vec<SvgBox>
+    // Routes are optional. Supply one per edge or let Braki route all of them.
+    pub routes:Vec<Vec<XY>> = []
+    pub captions:Vec<SvgBox> = []
+}

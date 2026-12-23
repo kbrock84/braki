@@ -1,0 +1,92 @@
+namespace braki_cli
+
+pub fn cli_error(text:str)->u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("braki: $text")
+    2
+}
+
+pub fn cli_print(text:str)->u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out(text) ?? return 1
+    0
+}
+
+pub fn cli_read(file:str)->str needs { std.sys.Fs, std.sys.Stdio } fails { Usage } {
+    if file!="-" {
+        return std.sys.Fs.read_text(file) ?? fail Usage {message:"can't read $file"}
+    }
+    let buf=std.bytes.Bytes.new()
+    while (std.sys.Stdio.read_in(mut buf) ?? fail Usage {message:"can't read stdin"})>0 {}
+    buf.to_str() ?? fail Usage {message:"stdin is not UTF-8"}
+}
+
+priv fn report(diagnostics:Vec<braki.Diagnostic>,file:str)->bool needs { std.sys.Stdio } {
+    let ok=true
+    for d in diagnostics {
+        let label=if d.warning {"warning"} else {"error"}
+        let name=if d.file=="" {file} else {d.file}
+        let detail="${name}:${d.line}:${d.column} $label: ${d.message}"
+        for line in d.frame.lines() {detail.push("\n  $line")}
+        if d.hint!="" {detail.push("\n  hint: ${d.hint}")}
+        std.sys.Stdio.eprintln("$detail\n")
+        if !d.warning {ok=false}
+    }
+    ok
+}
+
+priv fn process_file(a:Arguments, input:str, checking:bool, running:bool)->u8 needs { std.sys.Host, std.tasks.Tasks } {
+    if running && input=="-" {return cli_error("a run needs a file, because you may have to answer questions")}
+    let source=cli_read(input) catch {Usage {message}=>return cli_error(message)}
+    let name=if input=="-" {"stdin"} else {input}
+    let d=cli_compile(source,name,a)
+    if !report(d.diagnostics,name) {return 1}
+    if running {return run_workflow(d,name,a.settings)}
+    if checking {
+        if !report(braki.workflow_errors(d),name) {return 1}
+        std.sys.Stdio.eprintln("ok")
+        return 0
+    }
+    let html=a.format=="html" || (a.format=="" && a.output.lower().ends_with(".html"))
+    let drawing=braki.render(d,a.dark,html,false,a.safe)
+    if drawing=="" {return 1}
+    let ext=if html {"html"} else {"svg"}
+    let path=if a.output!="" {a.output} else if input=="-" {"-"} else {std.path.with_extension_in(std.path.host_flavor(),input,ext) ?? "$input.$ext"}
+    if path=="-" {return cli_print(drawing)}
+    std.sys.write_text(path,drawing) ?? return cli_error("can't write $path")
+    std.sys.Stdio.eprintln("wrote $path")
+    0
+}
+
+priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.tasks.Tasks } {
+    if a.help {return cli_print(cli_usage())}
+    if a.version {return cli_print(cli_version())}
+    let issue=validate_cli(a)
+    if issue!="" {return cli_error(issue)}
+    let n=a.words.len()
+    if n==0 {std.sys.Stdio.write_err_bytes(cli_usage()) ?? (); return 2}
+    let cmd=a.words[0]
+    if n==1 && cmd=="guide" {return cli_print(cli_guide())}
+    if n<=2 {
+        let arg=if n==2 {a.words[1]} else {""}
+        match cmd {
+            "edit" => return serve_editor(arg,a.discover,a.settings.open),
+            "architecture" => return investigate(arg,a),
+            "review" => {
+                if n==1 {return cli_error("supply a patch file or pipe a diff with git diff | braki review -")}
+                return review_patch(arg,a.settings.open)
+            },
+            "check" | "run" => {
+                if n==1 {return cli_error(if cmd=="run" {"which file should be run?"} else {"which file should be checked?"})}
+                return process_file(a,arg,cmd=="check",cmd=="run")
+            },
+            _ => if n==1 {return process_file(a,cmd,false,false)}
+        }
+    }
+    cli_error("unexpected argument '${a.words[1]}'\nrun braki --help for usage")
+}
+
+pub fn main()->u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let a=arguments(std.os.args()) catch {Usage {message}=>return cli_error(message)}
+        dispatch(a)
+    }
+}

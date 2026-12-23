@@ -1,0 +1,72 @@
+namespace braki
+
+priv fn report_fault(name:str,source:str,f:Fault,warning:bool)->Diagnostic {
+    let line:u64=1
+    let left:u64=0
+    let at=source.floor_char_boundary(std.num.min<u64>(f.at,source.len()))
+    for i in 0..at {
+        if source.byte(i)==10 {line+=1; left=i+1}
+    }
+    let right=source.find_from("\n",at) ?? source.len()
+    let pad=""
+    let col:u64=1
+    let gutter="$line | "
+    for i in 0..gutter.len() {pad.push(" ")}
+    for c in source[left..at].chars() {
+        col+=1
+        pad.push(if c==9 {"\t"} else {" "})
+    }
+    let frame="$gutter${source[left..right]}\n$pad^"
+    Diagnostic {missing:f.missing.clone(),message:f.message.clone(),hint:f.hint.clone(),file:name.clone(),line,column:col,frame,warning}
+}
+
+// A single missing letter for short words, up to two for longer words.
+// Keep the edit distance calculation bounded on malformed identifiers.
+priv fn nearest(word:str,known:[str])->str {
+    if word.len()>80 {return ""}
+    let best=""
+    let limit:u64=if word.len()<=3 {2} else {3}
+    for w in known {
+        if w.len()>word.len()+limit || word.len()>w.len()+limit {continue}
+        let row:Vec<u64> = []
+        for i in 0..=w.len() {row.push(i)}
+        for i in 0..word.len() {
+            let last=row[0]
+            row[0]=i+1
+            for j in 0..w.len() {
+                let cost=if word.byte(i)==w.byte(j) {0} else {1}
+                let changes=std.num.min<u64>(row[j]+1,row[j+1]+1)
+                let old=row[j+1]
+                row[j+1]=std.num.min<u64>(last+cost,changes)
+                last=old
+            }
+        }
+        if row[w.len()]<limit {
+            best=w.clone()
+            limit=row[w.len()]
+        }
+    }
+    best
+}
+
+priv const SHAPE_WORDS:str=" box round pill circle diamond triangle hexagon octagon slant cylinder tube page cloud person badge pages window frame bubble table plain "
+priv const PLACE_WORDS:str=" row column grid right down left up top middle bottom center compact roomy equal gap "
+priv fn advice(data:Parsed,w:str,style:bool)->str {
+    if style && " light dark flow sequence ".contains(" $w ") {return "that belongs to the whole diagram: diagram($w)"}
+    if style && PLACE_WORDS.contains(" $w ") {return "position is up to what holds a node: row, column, grid, group or diagram"}
+    let near=usual_name(w)
+    if near=="" && !style && SHAPE_WORDS.contains(" $w ") {return "'$w' is a shape; make it a type first: $w = ($w)"}
+    if near=="" && style {near=nearest(w,"blue green gray purple teal orange pink yellow red solid dashed thick faded soft outline".split(" "))}
+    if near=="" {near=nearest(w,data.types.keys_view())}
+    if near!="" {return "did you mean '$near'?"}
+    if style {"try a color, shape, or type"} else {"define it: $w = (round blue)"}
+}
+priv fn place_hint(kind:str,w:str)->str {
+    let near=nearest(w,PLACE_WORDS.trim().split(" "))
+    if near!="" && near!=w {return "did you mean '$near'?"}
+    if " top bottom left right down up ".contains(" $w ") {
+        if kind=="column" {return "a column lines up left, center or right"}
+        if kind=="row" {return "a row lines up top, middle or bottom"}
+    }
+    "a $kind isn't drawn; to give it a box and looks, write group[Label]($kind $w) { ... }"
+}

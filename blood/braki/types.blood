@@ -1,0 +1,91 @@
+namespace braki
+
+// Bundled vocabulary from src/types.braki and src/icons.rs.
+pub const BUILTIN_TYPES: str = "// The built-in types. They are ordinary braki, so a diagram can restyle or replace any of them.\n// A type that uses its own name gets the icon or the shape with that name.\n\nnode  = (round gray)\ngroup = (round gray)\nedge  = (gray)\n\n// Steps\nstart   = (pill green)\nend     = (pill gray)\nif      = (diamond yellow)\nok      = (round green)\nerr     = (octagon red)\nio      = (slant purple)\nprocess = (frame gray)\napprove = (approve green)\nwait    = (wait yellow)\ntimer   = (timer yellow)\ngoal    = (goal green)\n\n// Steps that braki can run\ninput  = (edit purple)\nprompt = (ai teal)\nclaude = (ai orange)\ngpt    = (ai green)\ngrok   = (ai gray)\nrun    = (terminal gray)\nask    = (help yellow)\n\n// Writing\nnote  = (page yellow)\ntext  = (plain gray)\ntable = (table blue)\n\n// People and places\nuser   = (person purple)\nteam   = (badge team purple)\nbot    = (badge bot teal)\nstore  = (badge store orange)\noffice = (badge office gray)\nhome   = (badge home gray)\nplace  = (badge place red)\ntruck  = (badge truck orange)\n\n// Devices\nphone   = (badge phone gray)\ntablet  = (badge tablet gray)\nlaptop  = (badge laptop gray)\ndesktop = (badge desktop gray)\nwatch   = (badge watch gray)\ntv      = (badge tv gray)\nprinter = (badge printer gray)\ncamera  = (badge camera gray)\nsensor  = (badge sensor gray)\ndevice  = (badge device gray)\n\n// What people see and do\nscreen   = (window purple)\nbrowser  = (window web purple)\napp      = (app purple)\nweb      = (web purple)\nform     = (form purple)\nclick    = (click purple)\nlogin    = (login purple)\nsearch   = (search purple)\ncart     = (cart purple)\npayment  = (payment purple)\nedit     = (edit purple)\nupload   = (upload purple)\ndownload = (download purple)\nsettings = (settings purple)\nreview   = (review purple)\ncalendar = (calendar purple)\nhelp     = (help purple)\nimage    = (image purple)\nvideo    = (video purple)\n\n// Reaching people\nemail = (email pink)\nchat  = (bubble pink)\ncall  = (call pink)\nalert = (alert pink)\n\n// What runs\napi       = (hexagon teal)\nserver    = (server teal)\nservice   = (service teal)\ncontainer = (container teal)\ncluster   = (cluster teal)\nfunction  = (function teal)\nworker    = (worker teal)\ngateway   = (gateway teal)\nbalancer  = (balancer teal)\nnetwork   = (network teal)\nai        = (ai teal)\ncloud     = (cloud gray)\n\n// Messages between programs\nqueue   = (tube orange)\nevent   = (event orange)\ntopic   = (topic orange)\nstream  = (stream orange)\nwebhook = (webhook orange)\n\n// Data\ndb        = (cylinder blue)\ncache     = (cache blue)\nbucket    = (bucket blue)\nwarehouse = (warehouse blue)\ndoc       = (page gray)\ndocs      = (pages gray)\nfile      = (file blue)\nfolder    = (folder blue)\nlog       = (log blue)\nchart     = (chart blue)\n\n// Keeping things safe\nlock     = (lock red)\nkey      = (key red)\nshield   = (shield red)\nfirewall = (firewall red)\n\n// Building software\ncode     = (code gray)\nterminal = (terminal gray)\nrepo     = (repo gray)\npipeline = (pipeline gray)\npackage  = (package gray)\ndeploy   = (deploy gray)\ntest     = (test gray)\nbug      = (bug gray)\nmonitor  = (monitor gray)\n"
+priv const ICON_WORDS: str = " phone tablet laptop desktop watch tv printer camera device sensor team bot store office home place truck web app form click search cart payment email call alert calendar image video upload download settings login edit review help goal approve wait timer server service container cluster function worker gateway balancer network firewall ai event topic stream webhook cache bucket file folder warehouse log chart lock key shield code terminal repo pipeline package deploy test bug monitor "
+
+priv fn palette_color(name:str)->str {
+    match name {
+        "gray" => "#64748b",
+        "red" => "#dc3d43",
+        "orange" => "#e8702a",
+        "yellow" => "#d39e00",
+        "green" => "#2f9e5b",
+        "teal" => "#0d949e",
+        "blue" => "#3b7ddd",
+        "purple" => "#8257d9",
+        "pink" => "#d6489a",
+        _ => ""
+    }
+}
+
+priv fn usual_name(w:str)->str {
+    match w.replace("-","_").lower() {
+        "actor" => "user",
+        "admin" => "user",
+        "approval" => "approve",
+        "auth" => "lock",
+        "broker" => "queue",
+        "cdn" => "web",
+        "chatbot" => "bot",
+        "checkout" => "cart",
+        "ci" => "pipeline",
+        "cli" => "terminal",
+        "clock" => "timer",
+        "component" => "service",
+        "computer" => "desktop",
+        "config" => "settings",
+        "credit_card" => "payment",
+        "cron" => "timer",
+        "customer" => "user",
+        "dashboard" => "chart",
+        "data_warehouse" => "warehouse",
+        "database" => "db",
+        "decision" => "if",
+        "delay" => "wait",
+        "dir" => "folder",
+        "directory" => "folder",
+        "document" => "doc",
+        "documents" => "docs",
+        "error" => "err",
+        "finish" => "end",
+        "flag" => "goal",
+        "git" => "repo",
+        "host" => "server",
+        "iot" => "sensor",
+        "job" => "worker",
+        "kafka" => "stream",
+        "kubernetes" => "cluster",
+        "lambda" => "function",
+        "library" => "package",
+        "load_balancer" => "balancer",
+        "location" => "place",
+        "logs" => "log",
+        "mail" => "email",
+        "message" => "chat",
+        "metrics" => "monitor",
+        "microservice" => "service",
+        "mobile" => "phone",
+        "model" => "ai",
+        "notification" => "alert",
+        "object_storage" => "bucket",
+        "person" => "user",
+        "pc" => "desktop",
+        "photo" => "image",
+        "report" => "chart",
+        "router" => "network",
+        "s3" => "bucket",
+        "schedule" => "timer",
+        "secret" => "key",
+        "shop" => "store",
+        "smartphone" => "phone",
+        "storage" => "bucket",
+        "subprocess" => "process",
+        "success" => "ok",
+        "vm" => "server",
+        "warning" => "alert",
+        "website" => "web",
+        "wifi" => "sensor",
+        _=>""
+    }
+}

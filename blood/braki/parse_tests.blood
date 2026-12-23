@@ -1,0 +1,88 @@
+namespace braki
+
+test "source spans count UTF-16 code units while labels keep their original expressions" {
+    let text="// 🌍\na = input(\"Name\")\nb = group[B] { c = ask(\"Hello\", \"$${a}\") }\n{a} > {c}"
+    let d=compile(text,"entry.braki",Map.new(),false)
+    assert d.diagnostics.is_empty()
+    assert d.nodes[0].source.contains("\"range\":[10,23]")
+    assert d.nodes[1].source.contains("\"work\":\"$${a}\"")
+    assert d.edges[0].source.contains("\"simple\":true")
+}
+
+test "chains of endpoints resolve in order through groups and forward references" {
+    let text="a = [A]\nb = [B]\n{a}, {b} -\"x > [y]\">(blue) {db}\nrow { {a}, {b} }\ndb = db[DB]"
+    let d=compile(text,"example.braki",Map.new(),false)
+    assert d.diagnostics.is_empty()
+    assert d.edges.len()==2
+    assert d.edges[1].label=="x > [y]"
+    assert d.edges[1].look.color=="#3b7ddd"
+    assert d.groups[0].placing.arrangement=="row"
+    assert d.nodes[2].look.shape=="cylinder"
+}
+
+test "sequence calls may repeat and normal links coalesce" {
+    let text="a=[A]\nb=[B]\n{a}>{b}\n{a}>{b}"
+    assert compile(text,"test",Map.new(),false).edges.len()==1
+    assert compile("diagram(sequence)\n$text","test",Map.new(),false).edges.len()==2
+}
+
+test "safe mode strips links and rejects imports even when present" {
+    let files=Map.new<str,str>()
+    files.insert("part.braki","[Inner]")
+    let linked=compile("[Go](https://example.org)","test",files,true)
+    assert linked.nodes[0].look.href==""
+    let imported=compile("[Box]\nuse(\"./part.braki\")","stdin",files,true)
+    assert imported.diagnostics[0].line==2
+    assert imported.diagnostics[0].message.contains("not available")
+}
+
+test "preview limits apply after expanding row endpoints too" {
+    let cells:Vec<str> = []
+    for i in 0..33 {cells.push("[Node]")}
+    let row=std.text.join(cells,",")
+    let d=compile("a=row { $row }\nb=row { $row }\n{a} > {b}","test",Map.new(),true)
+    assert d.diagnostics[0].message.contains("too large to preview")
+}
+
+test "workflow instructions preserve results, step limits and model options" {
+    let text="task=input(\"Request\")\nship=claude(\"Write\", \"Build $${task}\")(can edit model haiku up to 4)\n{ship} > end[Done]"
+    let d=compile(text,"work.braki",Map.new(),false)
+    assert d.diagnostics.is_empty()
+    assert d.inputs[0].name=="task"
+    assert d.nodes[0].model=="haiku"
+    assert d.nodes[0].can_edit
+    assert d.nodes[0].times==4
+    assert d.nodes[0].text=="Build $${task}"
+}
+
+test "text cannot shadow a step result in either declaration order" {
+    let text="ticket = \"fixed\""
+    let step="ticket = input(\"Ticket\")"
+    let files=Map.new<str,str>()
+    files.insert("kit.braki",text.clone())
+    for source in ["$text\n$step","$step\n$text","$step\nuse(\"kit.braki\")"] {
+        let d=compile(source,"work.braki",files,false)
+        assert d.diagnostics.len()==1
+        assert d.diagnostics[0].message=="'ticket' is also the name of some text"
+        assert !d.diagnostics[0].warning
+    }
+    assert compile("$text\nticket = [Box]","work.braki",files,false).diagnostics.is_empty()
+}
+
+test "misplaced styles include the location and a correction" {
+    let d=compile("[A]\n[B](bleu)","test",Map.new(),false)
+    assert d.diagnostics[0].line==2
+    assert d.diagnostics[0].column==5
+    assert d.diagnostics[0].hint.contains("blue")
+}
+test "embedded diagrams resolve beside their parent and report cycles" {
+    let s="child = open(\"./part.braki\")[Detail]"
+    let files=Map.new<str,str>()
+    files.insert("services/part.braki","[Child $${label}]")
+    let d=compile(s,"services/shop.braki",files,false)
+    assert d.diagnostics.is_empty()
+    assert d.nodes[0].look.template=="services/part.braki"
+    files.insert("services/part.braki",s.clone())
+    let looped=compile(s,"services/shop.braki",files,false)
+    assert looped.diagnostics[0].message.contains("containing itself")
+}

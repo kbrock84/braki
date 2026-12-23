@@ -1,0 +1,86 @@
+namespace braki
+
+priv fn unindent(s:str)->str {
+    let lines=s.split("\n")
+    let result=""
+    for i in 0..lines.len() {
+        let line=lines[i]
+        let start=if i==0 {0} else {gap(line,0)}
+        let end=line.len()
+        if i+1<lines.len() {
+            while end>start && (line.byte(end-1)==32 || line.byte(end-1)==9 || line.byte(end-1)==13) {end-=1}
+        }
+        if i>0 {result.push("\n")}
+        result.push(line[start..end])
+    }
+    result
+}
+
+priv fn expand_value(data:Parsed,s:str,at:u64,path:Vec<str>,runtime:bool)->str fails { Fault } {
+    let result=""
+    let i:u64=0
+    while i<s.len() {
+        if s.byte(i)==92 && i+1<s.len() {
+            let c=s.byte(i+1)
+            if c==110 {result.push("\n")}
+            else if c==36 && runtime {result.push("\\$")}
+            else if c==92 || c==34 || c==91 || c==93 || c==123 || c==125 || c==36 || c==124 {result.push(s[i+1..i+2])}
+            else {result.push("\\"); i+=1; continue}
+            i+=2
+        } else if s.byte(i)==36 && byte_at(s,i+1)==123 {
+            let end=s.find_from("}",i+2) ?? fail Fault {at,message:"unclosed interpolation"}
+            let name=s[i+2..end].trim()
+            let head=name.split(".").get(0) ?? ""
+            if path.contains(name) || path.len()>50 {fail Fault {at,message:"'$name' is defined in terms of itself"}}
+            if data.text.contains(name) {
+                let stack=path.clone()
+                stack.push(name.clone())
+                result.push(expand_value(data,data.text.get(name) ?? "",data.text_at.get(name) ?? at,stack,runtime)?)
+            } else if data.commands.contains(head) {
+                if runtime {result.push(s[i..end+1])}
+                else {result.push(name)}
+            } else {fail Fault {at,message:"there is no text called '$name'",hint:"define it: $name = \"...\""}}
+            i=end+1
+        } else {
+            let start=i
+            i+=1
+            while i<s.len() && s.byte(i)!=92 && s.byte(i)!=36 {i+=1}
+            result.push(s[start..i])
+        }
+        if result.len()>4194304 {fail Fault {at,message:"expanded text is too long"}}
+    }
+    result
+}
+
+priv fn step_options(mut n:Node, words:Vec<str>)->Vec<str> fails { Fault } {
+    let opts:Vec<str> = []
+    let i:u64=0
+    let at=n.start
+    let agent=n.kind=="prompt" || n.kind=="gpt" || n.kind=="claude" || n.kind=="grok"
+    while i<words.len() {
+        let word=words[i]
+        i+=1
+        if word=="can" || word=="model" {
+            if !agent {fail Fault {at,message:"only a step for an agent can have this"}}
+            let next=words.get(i) ?? ""
+            if word=="can" {
+                if next!="edit" {fail Fault {at,message:"'can' needs to say what"}}
+                n.can_edit=true
+            } else {
+                if next=="" || next.byte(0)==95 || (!letter(next.byte(0)) && !digit(next.byte(0))) {fail Fault {at,message:"'model' needs the name of one"}}
+                for j in 0..next.len() {
+                    let c=next.byte(j)
+                    if !letter(c) && !digit(c) && c!=46 && c!=45 && c!=47 && c!=64 {fail Fault {at,message:"invalid model name"}}
+                }
+                n.model=next
+            }
+            i+=1
+        } else if word=="up" && (words.get(i) ?? "")=="to" {
+            let limit=std.num.parse_u64(words.get(i+1) ?? "") ?? 0
+            if limit==0 || limit>100 {fail Fault {at,message:"'up to' needs a number from 1 to 100"}}
+            n.times=limit
+            i+=2
+        } else {opts.push(word.clone())}
+    }
+    opts
+}

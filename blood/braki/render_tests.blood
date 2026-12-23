@@ -1,0 +1,79 @@
+namespace braki
+
+test "labels stay inert inside svg and standalone previews drop links" {
+    let d=compile("diagram[<Store>]\n[x & y](https://example.org) -send> [z]","check.braki",Map.new(),false)
+    let text=render(d,false,false,true,true)
+    assert text.contains("&#60;Store&#62;")
+    assert text.contains("x &#38; y")
+    assert !text.contains("href=")
+    assert text.contains("data-step=\"0\"")
+    assert text.contains("data-edge=\"0\"")
+    assert render(d,true,true,false,false).contains("<a href=\"https://example.org\">")
+}
+
+test "sequence self-messages occupy their own row inside a frame" {
+    let d=compile("diagram(sequence)\na=[A]\nb=[B]\n{a} -hello> {b}\ngroup[Work] { {b} -loop> {b} }","s.braki",Map.new(),false)
+    let svg=render(d,false,false,false,false)
+    assert svg.contains("stroke-dasharray=\"3 4\"")
+    assert svg.contains(">Work<")
+    assert svg.contains(">loop<")
+    assert svg.contains(">hello<")
+}
+
+test "templates receive their own label with xml escaping" {
+    let files=Map.new<str,str>()
+    files.insert("card.html","<p data-size=\"160x40\">$${label}<br>$${details}</p>")
+    files.insert("inner.braki","[inner $${label}]")
+    let source="c=open(\"./card.html\")\ni=open(\"./inner.braki\")\nc[<script>|data] > i[one] > i[two]"
+    let d=compile(source,"view.braki",files,false)
+    let svg=render(d,false,false,false,false)
+    assert svg.contains("&#60;script&#62;<br/>data")
+    assert svg.contains(">inner one<")
+    assert svg.contains(">inner two<")
+}
+
+test "feedback loops keep the main chain ordered" {
+    let d=compile("a=[open]\nb=[process]\nc=[review]\n{a}>{b}>{c}\n{c} -retry> {b}","f.braki",Map.new(),false)
+    let nodes:Vec<SvgNode> = []
+    for n in d.nodes {nodes.push(svg_measure(n))}
+    let p=layout_plan(d,nodes)
+    flow_layout(d,mut p)
+    assert p.boxes[0].y<p.boxes[1].y && p.boxes[1].y<p.boxes[2].y
+    assert p.routes[2].len()>2
+}
+
+test "html inside svg is standalone xml" {
+    let html="<!DOCTYPE html><p><IMG alt=\"a > b\" src='x' />a<br>b&nbsp;</p>"
+    assert markup_xml(html)=="<p><IMG alt=\"a > b\" src='x'/>a<br/>b&#160;</p>"
+}
+
+test "routing detours around intervening cards" {
+    let d=compile("diagram(row)\na=[left]\nb=[middle]\nc=[right]\n{a} -skip> {c}","f.braki",Map.new(),false)
+    let nodes:Vec<SvgNode> = []
+    for n in d.nodes {nodes.push(svg_measure(n))}
+    let p=layout_plan(d,nodes)
+    flow_layout(d,mut p)
+    assert p.routes[0].len()>=4
+    assert link_cost(p,p.routes[0],0,2)<1000000.0
+    assert !caption_hits(p.boxes[1],p.captions[0])
+}
+
+
+test "plugins add vocabulary, custom outlines, icon paths and layout callbacks" {
+    let plugin=Plugin{types:"lambda = (wedge brand)"}
+    plugin.shapes.insert("wedge",PluginShape {outline:|w,h| [pt(0.0,0.0),pt(w,h),pt(0.0,h)]})
+    plugin.colors.insert("brand","#123456")
+    plugin.icons.insert("glyph","M1 1V22")
+    plugin.layouts.insert("pile",PluginLayout {place:|diagram,boxes| {
+        let out=boxes.clone()
+        for i in 0..diagram.nodes.len() {out[i].y=i.to_f64()*100.0}
+        PluginPlacement{boxes:out}
+    }})
+    let d=compile_custom("diagram(pile)\nlambda[a] > lambda[b](glyph)","test.braki",Map.new(),false,plugin)
+    assert d.diagnostics.is_empty()
+    let svg=render_custom(d,false,false,false,false,plugin)
+    assert svg.contains("stroke=\"#123456\"")
+    assert svg.contains("M1 1V22")
+    assert svg.contains("M0,0L68,42L0,42Z")
+    assert svg.contains("translate(0 100)")
+}

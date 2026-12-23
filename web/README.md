@@ -1,11 +1,10 @@
 # Braki frontend
 
-The editor ships as a static site. The browser and CLI use the same Rust
-compiler. Editing a diagram must never start a workflow.
+The editor ships as a static site. The browser and native Blood CLI share the [Braki package](../blood/README.md). Editing a diagram must never start a workflow.
 
 ## Local checks
 
-Use Node 22.12+, Rust, Clang, LLD and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19).
+Use Node 22.12+, Clang, LLD and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19).
 On Windows, use Ubuntu in WSL for the entire build. On Ubuntu install
 `clang` and `lld` through apt. Download the matching Blood release archive,
 verify it against the release checksums and extract it into its own directory.
@@ -16,13 +15,12 @@ does not require Blood.
 Run from the repository root.
 
 ```sh
-rustup target add wasm32-unknown-unknown
 npm --prefix web ci
 npm --prefix web run dev
 ```
 
 Open http://127.0.0.1:4173/ or set `PORT` before starting the server.
-Restart it after changing Blood, Rust, the icon catalog, the guide or the investigation prompt.
+Restart it after changing Blood, the icon catalog, the guide or the investigation prompt.
 `npm --prefix web test` checks types, builds the site and exercises the
 editor with both compiled WebAssembly modules. Deploy only `web/dist`.
 
@@ -59,8 +57,7 @@ SVG artwork for cards and icons, and keeps focus, scrolling, pointer events
 and native form controls in the browser.
 
 The JavaScript and TypeScript modules still own editor state, source changes,
-layout, routing, storage, CLI pairing and some dialogs. The Rust language
-compiler remains a separate WebAssembly module.
+layout, routing, storage, CLI pairing and some dialogs. The language compiler runs in its own WebAssembly module built from `blood/wasm` and `blood/braki` at the repository root.
 
 For example, choosing a block calls `addBlock` with the intended placement.
 The editor validates the proposed source through WebAssembly before applying
