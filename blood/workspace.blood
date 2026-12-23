@@ -1,1 +1,1 @@
-Workspace { members: ["braki", "cli", "wasm"] }
+Workspace { members: ["braki", "cli", "wasm", "preview"] }

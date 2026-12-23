@@ -85,9 +85,9 @@ priv fn run_description_key(desk:RunDesk, plan:braki.RunPlan)->str {
     run_key(desk,run_hash(parts))
 }
 
-priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
+// Resolve generic prompts before constructing any approval screen.
+priv fn run_settings(d:braki.Diagram,options:Settings)->Settings needs {std.sys.Host} {
     let cwd=run_cwd()
-    if cwd=="" { fail braki.RunError {message:"can't find your working directory"} }
     let settings=options.clone()
     if settings.agent=="" {
         for step in d.nodes {
@@ -99,6 +99,12 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 n
             }
         }
     }
+    settings
+}
+
+priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
+    let cwd=run_cwd()
+    if cwd=="" { fail braki.RunError {message:"can't find your working directory"} }
     let plan=braki.run_build(d,settings.agent)
     if !plan.errors.is_empty() { fail braki.RunError {message:plan.errors[0].message.clone()} }
     let title=if d.title=="" {"This diagram"} else {d.title}
