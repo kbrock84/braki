@@ -3,7 +3,7 @@ namespace braki_cli
 priv struct RunRow {
     label:str, state:str="queued", info:str="", output:str=""
     parents:str="", attempt:u64=0, branch:str="", decision:bool=false
-    lane:u64=0, joins:bool=false, forks:bool=false, below:Vec<u64> = [], retry:str=""
+    agent:bool=false, pulse:u64=0, lane:u64=0, joins:bool=false, forks:bool=false, below:Vec<u64> = [], retry:str=""
 }
 
 priv fn tui_ordinal(index:u64)->str {
@@ -58,7 +58,7 @@ priv fn tui_run_init(plan:braki.RunPlan,color:bool)->TuiRun {
         let step=plan.steps[i]
         let label=if step.label=="" {step.node.id.clone()} else {step.label.clone()}
         if parents.len()!=1 {branch=""}
-        r.rows.push(RunRow {label,branch,decision:step.kind=="ask",parents:std.text.join(parents,", ")})
+        r.rows.push(RunRow {label,branch,agent:agent_program(step.kind)!="",decision:step.kind=="ask",parents:std.text.join(parents,", ")})
     }
     run_lanes(mut r,plan)
     r

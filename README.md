@@ -277,12 +277,22 @@ show the answer beside each outcome. A return arrow (↶) marks a retry.
 Short terminals compress the lines. If the graph is too wide, numbered
 dependencies replace the lanes. Press **i** to see dependencies with output.
 
-Running steps turn cyan, completed steps green and failures
-red. Decisions use amber. Set `NO_COLOR=1` to keep only the icons and labels.
+Running steps have a cyan spinner. A brief pulse settles into a green check
+or a red failure marker. Set `BRAKI_REDUCED_MOTION=1` for static icons or
+`NO_COLOR=1` for monochrome.
 
-Press **i** to show the latest attempt's output. The mouse wheel, arrows and
-Page Up/Down scroll the workflow and long prompts. **Home** jumps to the top
-and **End** follows the active step or jumps to the bottom after completion.
+Dim previews show new script stdout and assistant text as it arrives. Some
+providers deliver a whole message at once. In that case the spinner runs
+until the first message arrives. Tool events and reasoning stay hidden.
+
+- **Enter** opens the active step's output. Click a step to inspect it directly.
+  **←** and **→** switch steps. **Esc** returns to the graph.
+- **i** toggles inline output for every step. The viewer shows up to 64 KiB
+  per attempt. Full saved results are in the run folder.
+- Scroll with the mouse wheel, arrows or Page Up/Down. **Home** jumps to
+  the top. **End** follows the active step or the latest line of open output.
+- While answering a question, press **Tab** first to view the graph.
+
 **Ctrl+C** stops the run.
 Press **q** after it ends to return to your shell. Use a separate invocation
 for browser mode (`--live`), an automation log (`--json`) or a plan (`--plan`).

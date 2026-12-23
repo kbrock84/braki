@@ -17,6 +17,7 @@ priv fn run_rail(r:TuiRun,n:u64,mode:str)->str {
     for k in 0..r.lanes {
         let a=if k<above.len() {above[k]} else {empty}
         let b=if k<below.len() {below[k]} else {empty}
+        if mode=="stem" && k!=row.lane && (a==n || a==empty) {b=empty}
         let incoming=a==n
         let outgoing=b!=empty && (incoming || a==empty)
         if mode=="join" {outgoing=false}
@@ -37,7 +38,7 @@ priv fn run_rail(r:TuiRun,n:u64,mode:str)->str {
         let vertical=targets[k]<empty
         let glyph=if vertical {"│"} else {" "}
         let tone=if vertical {run_mark(r.rows[targets[k]].state).1} else {"2"}
-        if mode!="below" {
+        if mode!="below" && mode!="stem" {
             if k==row.lane && !spacer {
                 glyph=if row.decision {"◆"} else if row.state=="queued" || row.state=="skip" {"○"} else {"●"}
                 tone=run_mark(row.state).1
@@ -54,7 +55,7 @@ priv fn run_rail(r:TuiRun,n:u64,mode:str)->str {
             } else if down[k] && !up[k] {glyph=" "}
             else if up[k] {glyph=" "}
         }
-        let bar=if right && mode!="below" && mode!="point" {"─"} else {" "}
+        let bar=if right && mode!="below" && mode!="stem" && mode!="point" {"─"} else {" "}
         result.push(run_ink(r.color,tone,"$glyph$bar"))
     }
     result

@@ -4,6 +4,8 @@ priv struct TuiRun {
     c:Control=Control {}, color:bool=false, focus:u64=0, answer:str="", summary:str="", status:str="Running"
     lanes:u64=0, height:u64=0, rows:Vec<RunRow> = [], current:Map<u64,u64> = Map.new()
     lines:Vec<str> = [], width:u64=0, target:u64=0, showing_output:bool=false, showing_prompt:bool=false
+    tick:u64=0, motion:bool=false, starts:Vec<u64> = []
+    inspect:Option<u64> = .None, saved_scroll:u64=0, saved_follow:bool=true
     follow:bool=true, output:bool=false, history:bool=false
     scroll:u64=0, limit:u64=0, page:i64=1, accept_at:u64=0
 }
@@ -40,6 +42,7 @@ priv fn tui_receive(mut r:TuiRun,raw:str) {
                 r.rows[r.focus].info=""
             }
         }
+        run_close_output(mut r)
         r.c.id+=1
         r.c.question=raw.clone()
         r.answer=""
@@ -49,9 +52,14 @@ priv fn tui_receive(mut r:TuiRun,raw:str) {
     }
     let i=(c.field("index") ?? return).as_u64() ?? return
     let pos=r.current.get(i) ?? return
+    if event=="preview" {
+        if r.rows[pos].state=="run" {r.rows[pos].output=cli_field(raw,"result")}
+        return
+    }
     r.focus=pos
     match event {
         "started"=>{
+            r.rows[pos].pulse=0
             r.rows[pos].state="run"
             r.rows[pos].attempt=c.u64_or("time",1) ?? 1
             r.rows[pos].info=""
@@ -72,16 +80,13 @@ priv fn tui_receive(mut r:TuiRun,raw:str) {
                 let text=cli_field(raw,field).trim()
                 if text!="" {out.push("$text\n")}
             }
-            if out.len()>65536 {
-                let end=65536u64
-                while !out.is_char_boundary(end) {end-=1}
-                out="${out[0..end]}\n…"
-            }
+            r.rows[pos].pulse=r.tick+6
             r.rows[pos].state=state
             r.rows[pos].info=info
-            r.rows[pos].output=out
+            r.rows[pos].output=run_display_output(out)
         },
         "failed"=>{
+            r.rows[pos].pulse=r.tick+6
             if r.rows[pos].state=="run" {r.rows[pos].state="fail"}
             else {
                 // A pre-dispatch failure has no duration, result or output.
@@ -92,6 +97,7 @@ priv fn tui_receive(mut r:TuiRun,raw:str) {
             }
         },
         "left"=>{
+            if r.rows[pos].state=="ask" || r.rows[pos].state=="queued" {r.rows[pos].pulse=r.tick+6}
             if r.rows[pos].state!="fail" && r.rows[pos].state!="set" {r.rows[pos].state="ok"}
             let answer=cli_field(raw,"answer")
             if answer!="" {r.rows[pos].info.push(" → $answer")}
@@ -133,7 +139,15 @@ priv fn tui_question_text(r:TuiRun)->str {
 // Only rewrap on new events, content changes or resize, never on a scroll or clock tick.
 priv fn tui_run_body(mut r:TuiRun,w:u64,h:u64,asking:bool) {
     let lines:Vec<str> = []
-    if asking {
+    r.starts=[]
+    if r.inspect is .Some(n) {
+        let row=r.rows[n]
+        let value=if row.output!="" {row.output} else if row.state=="run" {"Waiting for output…"} else {"No output yet"}
+        for line in value.lines() {
+            if line.trim()=="" {lines.push("");continue}
+            for part in tui_wrap(line,w-2) {lines.push(" $part")}
+        }
+    } else if asking {
         let rail=run_ink(r.color,"33","│")
         for line in tui_question_text(r).lines() {
             let tone=if lines.is_empty() {"1;33"} else if line.starts_with("  ") && !line.starts_with("    ") {"1;36"} else {"0"}
@@ -141,7 +155,9 @@ priv fn tui_run_body(mut r:TuiRun,w:u64,h:u64,asking:bool) {
         }
     } else {
         let graph=r.lanes>0 && r.lanes*2+16<=w
-        let roomy=graph && h>=2*r.rows.len()+2 && !r.output
+        let previews=0u64
+        for row in r.rows {if row.agent {previews+=1}}
+        let roomy=graph && h>=2*r.rows.len()+2+previews && !r.output
         for n in 0..r.rows.len() {
             if roomy && n>0 {
                 let join=run_rail(r,n,"join")
@@ -153,6 +169,7 @@ priv fn tui_run_body(mut r:TuiRun,w:u64,h:u64,asking:bool) {
             // Never draw a join and a new fork as a path past the decision.
             let split=graph && !roomy && r.rows[n].joins && r.rows[n].forks
             if split {lines.push("   ${run_rail(r,n,"join")}")}
+            r.starts.push(lines.len())
             if n==r.focus {r.target=lines.len()}
             let mode=if roomy {"point"} else if split {"split"} else if graph {"compact"} else {"numbers"}
             run_step_lines(mut lines,r,n,w,mode)
@@ -178,7 +195,7 @@ priv fn tui_run_frame(mut r:TuiRun,title:str,w:u64,h:u64,seconds:u64)->str {
         r.showing_prompt=asking
     }
     let hint=if r.history {"Tab answer"} else {"^C stop"}
-    let footer=if r.c.done {"q close  i output  ↑↓ scroll"} else {"$hint  i output  ↑↓ scroll  End follow"}
+    let footer=if r.c.done {"q close  Enter inspect  i output  ↑↓ scroll"} else {"$hint  Enter inspect  i output  ↑↓ scroll  End follow"}
     let count=h-2
     if asking {
         let kind=cli_field(r.c.question,"kind")
@@ -192,14 +209,24 @@ priv fn tui_run_frame(mut r:TuiRun,title:str,w:u64,h:u64,seconds:u64)->str {
     }
     r.limit=std.num.max<u64>(count,r.lines.len())-count
     r.page=(count-1).to_i64()
-    if !asking && r.follow {
+    let heading=run_heading(r,title,w,seconds)
+    if r.inspect is .Some(n) {
+        let row=r.rows[n]
+        let (mark,tone)=run_mark(row.state)
+        let name=tui_clip("${tui_ordinal(n)}  ${row.label}",w-9)
+        heading=" ${run_ink(r.color,tone,mark)}  $name"
+        if r.motion {heading=run_spark(r,n,heading)}
+        footer="Esc back  ←→ step  ↑↓ scroll  End tail  ^C stop"
+        if r.follow {r.scroll=r.limit}
+    } else if !asking && r.follow {
         let above=if r.c.done && r.summary=="" {count-1} else {count/2}
         r.scroll=if r.target>above {r.target-above} else {0}
     }
     r.scroll=std.num.min<u64>(r.scroll,r.limit)
-    let text="\x1b[K${run_heading(r,title,w,seconds)}"
+    let text="\x1b[K$heading"
     for i in r.scroll..r.scroll+count {
         let line=if i<r.lines.len() {r.lines[i].clone()} else {""}
+        if r.motion && i<r.lines.len() {line=run_animate(r,i,line)}
         text.push("\r\n\x1b[K$line")
     }
     if count==h-3 {

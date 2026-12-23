@@ -2,10 +2,13 @@ namespace braki_cli
 
 priv fn run_process(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<Vec<str>>)->std.sys.Output needs { std.sys.Process } fails { braki.RunError } {
     let stop=std.sync.Atomic.new<u64>(0)
-    run_child(argv,cwd,input,minutes,env,stop)?
+    let events=std.sync.Channel.new<str>(1)
+    let out=try run_child(argv,cwd,input,minutes,env,stop,events,RunFeed {})
+    std.sync.Channel.release(move events)
+    out?
 }
 
-priv fn run_child(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<Vec<str>>, stop:std.sync.Atomic<u64>)->std.sys.Output needs {std.sys.Process} fails {braki.RunError} {
+priv fn run_child(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<Vec<str>>, stop:std.sync.Atomic<u64>, events:std.sync.Channel<str>, feed:RunFeed)->std.sys.Output needs {std.sys.Process} fails {braki.RunError} {
     let cmd=std.sys.command(argv[0])
     for i in 1..argv.len() { std.sys.arg(mut cmd,argv[i]) }
     std.sys.in_dir(mut cmd,cwd)
@@ -17,10 +20,12 @@ priv fn run_child(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<Vec
     let bytes=std.bytes.Bytes.new()
     let start=std.perf.now_ns()
     let timeout=(minutes*60000000000.0).to_u64()
+    let preview=feed.clone()
     let problem=""
     while true {
         if stop.load(.Acquire)!=0 { problem="cancelled"; break }
         if std.perf.now_ns()-start>=timeout { problem="time limit reached; --minutes allows more"; break }
+        if preview.kind!="" {run_preview(mut preview,events,bytes.view_of(),std.perf.now_ns())}
         let n=child.read_within(mut bytes,25000000) catch {
             std.sys.IoError {kind,..}=>{
                 if kind is .TimedOut { continue }

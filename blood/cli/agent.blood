@@ -106,7 +106,7 @@ priv struct AgentTask {
     agent:str, folder:str, prefix:str, minutes:f64
     env:Option<Vec<str>> = .None, edit:bool=false, model:str="", choices:Vec<str> = [], other:bool=false
 }
-priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>)->braki.RunValue needs { std.sys.Process,std.sys.Fs } fails {braki.RunError} {
+priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,feed:RunFeed)->braki.RunValue needs { std.sys.Process,std.sys.Fs } fails {braki.RunError} {
     let prompt=text.clone()
     let schema=""
     if !task.choices.is_empty() {
@@ -120,8 +120,9 @@ priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>)->braki.R
     }
     run_note("${task.prefix}.prompt.txt",prompt)?
     let args=agent_command(task.agent,task.edit,task.model,schema,task.prefix)?
+    if feed.kind=="claude" && task.choices.is_empty() {args.push("--include-partial-messages")}
     let grok=task.agent=="grok"
-    let output=run_child(args,task.folder,if grok {""} else {prompt},task.minutes,task.env,stop)?
+    let output=run_child(args,task.folder,if grok {""} else {prompt},task.minutes,task.env,stop,events,feed)?
     let result=agent_reply(task.agent,output.stdout,task.choices,task.other)?
     run_note("${task.prefix}.result.txt",result.result)?
     result

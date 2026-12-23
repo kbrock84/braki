@@ -1,0 +1,35 @@
+namespace braki_cli
+
+test "preview shows only assistant text and respects split UTF-8 reads" {
+    let feed=RunFeed {kind:"claude"}
+    run_message(mut feed,"{\"type\":\"stream_event\",\"event\":{\"delta\":{\"type\":\"thinking_delta\",\"text\":\"hidden\"}}}")
+    run_message(mut feed,"{\"type\":\"stream_event\",\"event\":{\"delta\":{\"type\":\"text_delta\",\"text\":\"hello\"}}}")
+    assert feed.text=="hello"
+    let events=std.sync.Channel.new<str>(2)
+    let script=RunFeed {kind:"run"}
+    let data=std.bytes.of_str("Hi ✓")
+    run_preview(mut script,events,data.view_of()[0..4],100000000)
+    assert script.text=="Hi "
+    run_preview(mut script,events,data.view_of(),200000000)
+    assert script.text=="Hi ✓"
+    std.sync.Channel.release(move events)
+}
+
+test "inspect a live step until its final answer replaces the preview" {
+    let r=TuiRun {motion:true,tick:10}
+    r.rows.push(RunRow {label:"Review",agent:true})
+    r.current.insert(0,0)
+    tui_receive(mut r,"{\"event\":\"started\",\"index\":0}")
+    tui_receive(mut r,"{\"event\":\"preview\",\"index\":0,\"result\":\"Working on it\"}")
+    let graph=tui_run_frame(mut r,"Demo",46,9,1)
+    r.tick+=1
+    assert graph.contains("Working on it") && graph!=tui_run_frame(mut r,"Demo",46,9,1)
+    run_open_output(mut r,TuiKey {key:"click",y:2})
+    assert tui_run_frame(mut r,"Demo",46,9,1).contains("Esc back")
+    tui_receive(mut r,"{\"event\":\"finished\",\"index\":0,\"seconds\":2,\"code\":0,\"result\":\"All done\"}")
+    let final=tui_run_frame(mut r,"Demo",46,9,2)
+    assert final.contains("All done") && !final.contains("Working on it")
+    run_output_key(mut r,TuiKey {key:"esc"})
+    r.tick+=8
+    assert tui_run_frame(mut r,"Demo",46,9,3).contains("✓ done Review")
+}

@@ -51,17 +51,21 @@ priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u
     job
 }
 
-priv fn run_task(job:RunJob,stop:std.sync.Atomic<u64>)->braki.RunValue needs { std.sys.Process,std.sys.Fs } fails {braki.RunError} {
+priv fn run_task(job:RunJob,stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,feed:RunFeed)->braki.RunValue needs { std.sys.Process,std.sys.Fs } fails {braki.RunError} {
     let s=job.step
-    if s.kind=="run" { return run_script(job.folder,job.minutes,job.prefix,s,job.argv,job.input,stop)? }
+    if s.kind=="run" { return run_script(job.folder,job.minutes,job.prefix,s,job.argv,job.input,stop,events,feed)? }
     agent_work(AgentTask {env:job.env.clone(),agent:s.kind.clone(),folder:job.folder.clone(),minutes:job.minutes,prefix:job.prefix.clone(),
-        edit:s.node.can_edit,model:s.node.model.clone(),choices:s.answers.clone(),other:s.otherwise || s.answers.len()==1},job.input,stop)?
+        edit:s.node.can_edit,model:s.node.model.clone(),choices:s.answers.clone(),other:s.otherwise || s.answers.len()==1},job.input,stop,events,feed)?
 }
 
 priv struct RunOutcome { value:braki.RunValue=braki.RunValue {}, seconds:f64=0.0, problem:str="" }
-priv fn run_single(job:RunJob,stop:std.sync.Atomic<u64>)->RunOutcome needs {std.sys.Clock,std.sys.Process,std.sys.Fs} {
+priv fn run_single(job:RunJob,stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,notify:bool)->RunOutcome needs {std.sys.Clock,std.sys.Process,std.sys.Fs} {
     let start=std.sys.Clock.now()
-    let value=run_task(job,stop) catch { braki.RunError {message}=>{
+    // Structured decisions must pass agent_reply before anything is displayed.
+    let kind=job.step.kind
+    let enabled=notify && (kind=="run" || ((kind=="claude" || kind=="gpt") && job.step.answers.is_empty()))
+    let feed=RunFeed {index:job.i,kind:if enabled {kind.clone()} else {""}}
+    let value=run_task(job,stop,events,feed) catch { braki.RunError {message}=>{
         if message!="cancelled" { stop.store(1,.Release) }
         return RunOutcome {problem:message}
     } }
@@ -174,7 +178,7 @@ priv fn watched_batch(jobs:Vec<RunJob>, external:std.sync.Atomic<u64>, events:st
     let outcomes=scope {
         let work=fork {
             let values=std.tasks.par_map<RunJob,RunOutcome>(jobs, |job| {
-                let outcome=run_single(job,stop)
+                let outcome=run_single(job,stop,events,notify)
                 if notify && outcome.problem=="" {
                     let _=events.send("{\"event\":\"finished\",\"index\":${job.i},${run_outcome_data(job,outcome)}}")
                 }

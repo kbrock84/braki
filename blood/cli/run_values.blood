@@ -87,9 +87,9 @@ priv fn run_input_json(results:Map<str,braki.RunValue>)->str {
     "{${std.text.join(pairs,",")}}"
 }
 
-priv fn run_script(folder:str, minutes:f64, prefix:str, step:braki.RunStep, argv:Vec<str>, input:str, stop:std.sync.Atomic<u64>)->braki.RunValue
+priv fn run_script(folder:str, minutes:f64, prefix:str, step:braki.RunStep, argv:Vec<str>, input:str, stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,feed:RunFeed)->braki.RunValue
     needs {std.sys.Process,std.sys.Fs} fails {braki.RunError} {
-    let out=run_child(argv,folder,input,minutes,.None,stop)?
+    let out=run_child(argv,folder,input,minutes,.None,stop,events,feed)?
     run_note("$prefix.out.txt",out.stdout)?
     run_note("$prefix.err.txt",out.stderr)?
     let code=run_code(out.status)
