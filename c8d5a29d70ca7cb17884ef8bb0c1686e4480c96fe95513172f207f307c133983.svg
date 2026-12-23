@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 302 301" width="302" height="301" role="img" aria-label="Terminal scrolling and run UI" font-family="&#39;Segoe UI&#39;, system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif">
+<title>Terminal scrolling and run UI</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="151" y="41.25" font-size="18" font-weight="600" text-anchor="middle" fill="#1c2430">Terminal scrolling and run UI</text>
+<g transform="translate(151 63)">
+<path d="M0,42L0,79.7" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M0,86L-4.05,77L4.05,77Z" fill="#64748b"/>
+<path d="M0,128L0,165.7" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M0,172L-4.05,163L4.05,163Z" fill="#64748b"/>
+<g transform="translate(-124 0)"><path d="M8,0H240A8,8 0 0 1 248,8V34A8,8 0 0 1 240,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#ebf2fc" stroke="#3b7ddd" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z" transform="translate(15.78 11) scale(0.83)" fill="none" stroke="#3b7ddd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="138" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">Terminal controls · 13 files</text></g>
+<g transform="translate(-111.5 86)"><path d="M8,0H215A8,8 0 0 1 223,8V34A8,8 0 0 1 215,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#ebf2fc" stroke="#3b7ddd" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z" transform="translate(16.09 11) scale(0.83)" fill="none" stroke="#3b7ddd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="125.5" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">CLI commands · 2 files</text></g>
+<g transform="translate(-125 172)"><path d="M8,0H242A8,8 0 0 1 250,8V34A8,8 0 0 1 242,42H8A8,8 0 0 1 0,34V8A8,8 0 0 1 8,0Z" fill="#ebf2fc" stroke="#3b7ddd" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z" transform="translate(16.22 11) scale(0.83)" fill="none" stroke="#3b7ddd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="139" y="25.5" font-size="14" font-weight="600" text-anchor="middle" fill="#243a5b">Web, docs and build · 1 file</text></g>
+</g>
+</svg>
