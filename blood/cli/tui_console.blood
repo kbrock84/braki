@@ -18,6 +18,7 @@ pub fn tui_view(d:braki.Diagram,source:str,theme:str)->u8 needs {std.sys.Host,st
     let last_h=0u64
     let dirty=true
     v.indexed=tui_indexed()
+    v.mono=(std.sys.Env.var("NO_COLOR") ?? "")!=""
     let chosen=if theme=="" {tui_theme_saved()} else {theme.clone()}
     v.theme=if chosen.starts_with("{") {chosen.clone()}else{tui_theme_load(chosen)}
     if tui_palette(v.theme).is_none() {v.theme="crt"}

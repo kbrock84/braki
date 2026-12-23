@@ -135,6 +135,7 @@ priv fn tui_question_text(r:TuiRun)->str {
 }
 priv fn tui_question_panel(mut r:TuiRun,mut text:str,w:i64,h:i64) {
     let .Some(palette)=tui_palette(r.v.theme) else {return}
+    palette.mono=r.v.mono
     let rows:Vec<str> = []
     let width=std.num.min<i64>(96,w)
     let body=tui_question_text(r)
