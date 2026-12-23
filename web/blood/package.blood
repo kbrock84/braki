@@ -1,0 +1,5 @@
+Package {
+    name: "braki_web"
+    version: "0.1.0"
+    ffi: .Some { value: Ffi { symbols: ["braki_ui"] } }
+}

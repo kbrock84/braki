@@ -1,3 +1,4 @@
+import { render as bloodView } from '../blood.js'
 import { fileView, fileNode, fileSize, headingSVG, mapBounds } from './file-map.js'
 import { $, $$, esc, toast, button, icon } from '../ui/ui.js'
 import { glassLight } from './art/reflections.js'
@@ -202,53 +203,41 @@ export function canvas(actions) {
       const p=points[n.id]
       return 'left:'+p.x+'px;top:'+p.y+'px;width:'+p.w+'px;height:'+p.h+'px;--tone:'+taskColor(n,data)
     }
-    const badge=n=>{
-      if(fileNode(n,data))return ''
-      const tag=reviewBadge(graph,n.id)
-      return tag?`<span class="badge status ${tag.status}">${esc(tag.text)}</span>`:''
+    // Keep generated SVG out of the JSON round trip. The compiler supplies
+    // data, Blood owns placement and controls, the artist draws each face.
+    function layer(view,nodes) {
+      const frames=view==='frames'
+      const sequence=!!graph.columns?.length
+      const tiles=nodes.map(n=>{
+        const p=points[n.id]
+        const tag=fileNode(n,data)?null:reviewBadge(graph,n.id)
+        const hasTab=!frames&&graph.toggles.has(n.id)
+        let tabStyle=''
+        if(hasTab){
+          const width=n.file?36:n.count>9?56:46
+          const {left,maxScale}=tabPosition(p,paths,width,!!reviewBadge(graph,n.id))
+          tabStyle=`--tab-width:${width}px;--tab-x:${left}px;--tab-max:${maxScale}`
+        }
+        return {id:n.id,text:n.text||'',kind:n.kind||'',count:n.count||0,linked:!!n.file,
+          style:style(n),hasTab,tabStyle,preview:!!n.preview,badge:tag?.text||'',status:tag?.status||'',
+          titleWidth:frames?String(frameObstacles(n,p)[0].w):''}
+      })
+      const html=bloodView('canvas',{view,valid:!!model.valid,sequence,tiles})
+      if(nodes.length&&!html)throw Error('Invalid '+view+' data')
+      return html.replace(/<braki-art>(\d+)<\/braki-art>/g,(_,index)=>{
+        const n=nodes[index]
+        return frames?`<svg class="linkedPreview" width="${n.preview.w}" height="${n.preview.h}">${n.preview.content}</svg>`:cardFace(n,points[n.id])
+      })
     }
-    const toggle=(n,open)=>{
-      const action=open?'Collapse':'Expand'
-      let style=''
-      if(!open){
-        const width=n.file?36:n.count>9?56:46
-        const {left,maxScale}=tabPosition(points[n.id],paths,width,!!reviewBadge(graph,n.id))
-        style=`--tab-width:${width}px;--tab-x:${left}px;--tab-max:${maxScale}`
-      }
-      const detail=n.file?'Linked diagram':n.count+(n.count===1?' block':' blocks')
-      return `<button class="toggle" style="${style}" data-toggle="${esc(n.id)}" aria-expanded="${open}"
-        aria-label="${action} ${esc(n.text)}" aria-description="Sub-diagram · ${detail}"
-        title="${action} sub-diagram in place · ${detail}">
-        ${open?'':icon('layers',13)+(n.file?'':`<span>${n.count}</span>`)}
-        ${icon('chevron',open?18:13)}
-      </button>`
-    }
-    const properties=n=>`<button class="blockProperties" aria-label="Properties for ${esc(n.text)}" title="Block properties">${icon('more',16)}</button>`
-    $('#frames').innerHTML=graph.frames.map(n=>`<div class="frame" data-id="${esc(n.id)}" style="${style(n)}">
-      <div class="frameHeader" style="--title-width:${frameObstacles(n,points[n.id])[0].w}px">${toggle(n,true)}
-        <button class="grip" title="Drag to move · Double-click to open"><span>${esc(n.text)}</span> <small>${n.count}</small></button>
-        ${n.file?`<small>Linked</small>`:`<button data-inside="${esc(n.id)}" title="Add inside ${esc(n.text)}">${icon('plus',15)}</button>`}
-        ${properties(n)}<button data-open="${esc(n.id)}" title="Open sub-diagram">${icon('open',15)}</button>
-      </div>${n.preview?`<svg class="linkedPreview" width="${n.preview.w}" height="${n.preview.h}">${n.preview.content}</svg>`:''}${badge(n)}</div>`).join('')
+    $('#frames').innerHTML=layer('frames',graph.frames)
     if(graph.columns?.length)$('#frames').insertAdjacentHTML('beforeend',
       '<svg class="columns" width="1" height="1" overflow="visible">'+graph.columns.map(headingSVG).join('')+'</svg>')
     renderEdges()
-    $('#cards').innerHTML=graph.nodes.map(n=>{
-      const p=points[n.id]
-      return `<div class="card" data-id="${esc(n.id)}" style="${style(n)}">
-        <button class="face" aria-label="${esc(n.text)}" title="${esc(n.text)}${n.kind==='group'||n.file?' · Double-click to open':''}">
-          ${cardFace(n,p)}
-        </button>
-        ${n.kind==='note'&&!graph.columns?.length?'<button class="resizeNote" aria-label="Resize note" title="Drag to resize note"></button>':''}
-        ${properties(n)}
-        ${graph.toggles.has(n.id)?toggle(n,false):''}${badge(n)}
-        <button class="port" aria-label="Connect from ${esc(n.text)}" title="Click to add a connected block · Drag to connect">+</button>
-      </div>`
-    }).join('')
+    $('#cards').innerHTML=layer('cards',graph.nodes)
     light.mount(points)
     $('#empty').hidden=!!(graph.nodes.length+graph.frames.length)
-    $('#empty').innerHTML= model.valid ? `<img src="mark.svg" width="52" alt=""><h2>What happens first?</h2>${button('browse','plus','Add a block','border')}`
-      : `<h2>Check the diagram source</h2>${button('code','code','Open code','border')}`
+    $('#empty').innerHTML=layer('empty',[])
+
     miniBounds=extent(points)
     map.innerHTML=minimap(graph,points,miniBounds)
     windowRect=map.querySelector('#miniWindow')

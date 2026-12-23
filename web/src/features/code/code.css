@@ -1,0 +1,12 @@
+
+  #code .sectionHead {
+    gap: 4px;
+  }
+  #code .sectionHead button:not(.icon) {
+    width: auto;
+    flex: none;
+    padding: 0 6px;
+  }
+  #code .sectionHead .name-blocks {
+    color: var(--highlight);
+  }

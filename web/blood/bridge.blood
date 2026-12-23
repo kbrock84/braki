@@ -1,0 +1,22 @@
+namespace braki_web
+
+@export("braki_ui")
+pub fn braki_ui(part:u32, input:[u8], mut out:[u8])->u32 {
+    let payload=std.text.from_utf8_slice(input) ?? ""
+    let html=match part {
+        0 => icon(payload,18),
+        1 => layout_render(payload),
+        2 => code_render(payload),
+        3 => palette_render(payload),
+        4 => header_render(payload),
+        5 => workspace_render(payload),
+        6 => shell_render(),
+        7 => canvas_render(payload),
+        8 => menu_render(payload),
+        9 => inspector_render(payload),
+        _ => ""
+    }
+    if html.len()>out.len() { return html.len().to_u32() }
+    for i in 0..html.len() { out[i]=html.byte(i) }
+    html.len().to_u32()
+}

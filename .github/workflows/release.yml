@@ -35,6 +35,17 @@ jobs:
           if grep -vE '\b(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Zlib)\b' licenses.txt; then exit 1; fi
           if grep -E 'AND .*(GPL|MPL|EPL|CDDL)|(GPL|MPL|EPL|CDDL)[^ ]* AND' licenses.txt; then exit 1; fi
       - run: cargo test --locked -- --include-ignored
+      - name: Install Blood 0.0.19 for the web UI
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-linux-x86_64.tar.gz
+          echo '1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8  blood.tar.gz' | sha256sum -c -
+          mkdir blood-toolchain
+          tar -xzf blood.tar.gz -C blood-toolchain
+          echo "$RUNNER_TEMP/blood-toolchain" >> "$GITHUB_PATH"
       - name: Build and test the diagram editor
         if: runner.os == 'Linux'
         run: |

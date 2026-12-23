@@ -1,0 +1,230 @@
+namespace braki_web;
+
+@derive(std.Json)
+struct HeaderPart { section: str }
+
+@derive(std.Json)
+struct HeaderBar {
+    title: str, filename: str, saveError: str, pending: bool, saving: bool,
+    disk: bool, inMemory: bool, running: bool, code: bool
+}
+
+fn header_render(payload: str) -> str {
+    let part = std.json.decode<HeaderPart>(payload) ?? return ""
+    if part.section == "appearance" {
+        return appearance_panel(std.json.decode<AppearancePanel>(payload) ?? return "")
+    }
+    if part.section == "effects" {
+        return effects_panel(std.json.decode<EffectsPanel>(payload) ?? return "")
+    }
+    header_bar(std.json.decode<HeaderBar>(payload) ?? return "")
+}
+
+fn header_save_label(h: HeaderBar) -> str {
+    if !h.saveError.is_empty() { return "Save failed" }
+    if h.pending { return "Changed on disk" }
+    if h.saving { return "Saving…" }
+    if h.disk { return "On disk" }
+    if h.inMemory { "In memory" } else { "Saved locally" }
+}
+
+fn header_button(action: str, glyph: str, title: str, label: str, style: str, pressed: str) -> str {
+    let state = if pressed.is_empty() { "" } else { " aria-pressed='$pressed'" }
+    let active = if pressed == "true" { " active" } else { "" }
+    let caption = if label.is_empty() { "" } else { "<span>${esc(label)}</span>" }
+    let hint = esc(title)
+    "<button type='button' class='$style$active' data-header='$action' aria-label=\"$hint\" title=\"$hint\"$state>${icon(glyph, 18)}$caption</button>"
+}
+
+fn header_bar(h: HeaderBar) -> str {
+    let label = header_save_label(h)
+    let failed = !h.saveError.is_empty()
+    let hint = if failed { esc(h.saveError) } else { "$label · ${esc(h.filename)}" }
+    let danger = if failed || h.inMemory { "danger" } else { "" }
+    let status = if failed || h.pending { "warn" } else { "saved" }
+    let run = if h.running { "Running" } else { "Run" }
+    let html = "<div id='brand'>"
+    html.push(header_wordmark())
+    html.push(header_button("sidebar", "sidebar", "Toggle sidebar", "", "icon", ""))
+    html.push("</div><button id='name' data-header='file' title='Diagram options'><span>${esc(h.title)}</span>")
+    html.push(icon("chevron", 15))
+    html.push("</button><button id='saved' data-header='storage' title=\"$hint\" class='$danger' aria-label='$label'>${icon(status, 18)}<span>$label</span></button>")
+    html.push("<div id='modes' class='switch' role='group' aria-label='Editor view'>")
+    html.push(header_button("canvas", "canvas", "Canvas", "Canvas", "", "${!h.code}"))
+    html.push(header_button("code", "code", "Code", "Code", "", "${h.code}"))
+    html.push("</div><div class='actions'><button class='icon' title='Appearance' aria-label='Appearance' popovertarget='appearance'>")
+    html.push(icon("gear", 18))
+    html.push("</button><div id='appearance' popover='auto' role='group' aria-label='Appearance'></div>")
+    html.push(header_button("docs", "book", "Documentation", "Docs", "", ""))
+    html.push("<i></i>")
+    html.push(header_button("export", "export", "Export diagram", "Export", "border", ""))
+    html.push(header_button("run", "play", "$run workflow", run, "primary", ""))
+    html.push("</div>")
+    html
+}
+
+fn header_wordmark() -> str {
+    r##"<svg class="wordmark" viewBox="0 0 122 38" role="img" aria-label="[braki]">
+  <g id="braki-mark" fill="currentColor" fill-opacity="var(--mark-opacity, .24)" stroke="currentColor" stroke-width="var(--mark-width, 1.1)">
+    <g color="var(--mark-accent, var(--accent))">
+      <path d="M3 2h10v4.5H7.5v25H13V36H3Z M119 2h-10v4.5h5.5v25H109V36h10Z"/>
+      <circle cx="102" cy="6" r="3.1"/>
+    </g>
+    <g fill-rule="evenodd">
+      <path d="M18 5h5.4v9q2.2-3 6-3c5.7 0 9.3 4.2 9.3 10.1s-3.9 10-9.3 10q-4.1 0-6-3v2.5H18zm5.3 16.1a5 5.3 0 1 0 10 0 5 5.3 0 1 0-10 0"/>
+      <path d="M41 11.5h5.3v3.6q1.7-4 6.8-4v5.6c-4.6-.5-6.7 2-6.7 6.5v7.4H41z"/>
+      <path d="M74.8 11.5v19.1h-5.3V28q-2.2 3.1-6.1 3.1c-5.6 0-9.4-4.3-9.4-10s3.8-10.1 9.4-10.1q4 0 6.1 3.1v-2.6zm-5.2 9.6a5.1 5.3 0 1 0-10.2 0 5.1 5.3 0 1 0 10.2 0"/>
+      <path d="M78.3 5h5.4v14.5l7-8h6.7l-7.6 8 8.1 11.1h-6.6l-5.2-7.3-2.4 2.5v4.8h-5.4zm21 6.5h5.4v19.1h-5.4z"/>
+    </g>
+  </g>
+  <g class="glow">
+    <use href="#braki-mark"/>
+  </g>
+</svg>"##
+}
+
+@derive(std.Json)
+struct HeaderTheme { key: str, name: str, ink: str, background: str }
+
+@derive(std.Json)
+struct HeaderSwatch { name: str, ink: str, accent: str }
+
+@derive(std.Json)
+struct AppearancePanel {
+    style: str, dark: bool, flow: bool, jumps: bool, reduced: bool, compact: bool,
+    color: str, colorName: str, intensity: str, gridVisibility: str,
+    themes: Vec<HeaderTheme>, swatches: Vec<HeaderSwatch>
+}
+
+fn header_choice(key: str, glyph: str, label: str, selected: bool) -> str {
+    "<button data-header='$key' aria-pressed='$selected'>${icon(glyph, 15)}$label</button>"
+}
+
+fn header_switch(key: str, glyph: str, label: str, checked: bool, tooltip: str) -> str {
+    let title = if tooltip.is_empty() { "" } else { " title=\"$tooltip\"" }
+    "<button class='toggle' data-header='$key' role='switch' aria-checked='$checked'$title>${icon(glyph, 16)}$label</button>"
+}
+
+fn header_theme(theme: HeaderTheme, selected: bool) -> str {
+    let ink = esc(theme.ink)
+    let html = "<button class='theme' data-theme=\"${esc(theme.key)}\" aria-pressed='$selected'>"
+    html.push("<svg width='26' height='18' viewBox='0 0 26 18' aria-hidden='true'>")
+    html.push("<rect x='.5' y='.5' width='25' height='17' rx='4' fill=\"${esc(theme.background)}\" stroke='var(--edge)'/>")
+    html.push("<path d='M6 6h7v6h7' fill='none' stroke=\"$ink\" stroke-width='1.5'/>")
+    html.push("<g fill=\"$ink\"><circle cx='6' cy='6' r='2.5'/><circle cx='20' cy='12' r='2.5'/></g></svg>")
+    html.push(esc(theme.name))
+    if selected { html.push(icon("check", 15)) }
+    html.push("</button>")
+    html
+}
+
+fn header_color(p: AppearancePanel) -> str {
+    let tint = if p.style == "draft" { "Pencil" } else if p.style == "plotter" { "Ink" } else { "Glass" }
+    let name = if p.style == "draft" { "pencil" } else if p.style == "plotter" { "ink" } else { "glass" }
+    let html = "<div class='lighting' role='group' aria-label='$tint color'><label for='glass-color'>$tint color</label>"
+    html.push("<output for='glass-color'>${esc(p.colorName)}</output><button aria-label='Reset $name color' data-reset='glass-color'>Reset</button><div class='colors'>")
+    for swatch in p.swatches {
+        let pressed = swatch.accent == p.color
+        let label = esc(swatch.name)
+        html.push("<button class='swatch' style=\"--swatch: ${esc(swatch.ink)}\" aria-label=\"$label\" title=\"$label\" aria-pressed='$pressed' data-swatch=\"${esc(swatch.accent)}\">")
+        if pressed { html.push(icon("check", 14)) }
+        html.push("</button>")
+    }
+    html.push("<input type='color' id='glass-color' title='Custom $name color' aria-label='Custom $name color' value=\"${esc(p.color)}\"></div></div>")
+    html
+}
+
+fn header_level(id: str, label: str, reset: str, value: str, limit: u64) -> str {
+    let number = esc(value)
+    let text = if number == "0" { "Off" } else { "$number%" }
+    let html = "<div class='lighting'><label for='$id'>$label</label><output for='$id'>$text</output>"
+    html.push("<button aria-label='Reset $reset' data-reset='$id'>Reset</button>")
+    html.push("<input id='$id' type='range' min='0' max='$limit' step='5' value=\"$number\" aria-valuetext=\"$text\"></div>")
+    html
+}
+
+fn appearance_panel(p: AppearancePanel) -> str {
+    let html = "<div class='pair' role='group' aria-label='Color mode'>"
+    html.push(header_choice("light", "sun", "Light", !p.dark))
+    html.push(header_choice("dark", "moon", "Dark", p.dark))
+    html.push("</div>")
+    html.push(header_switch("motion", "motion", "Reduced motion", p.reduced, "Use fixed reflections and static connection highlights"))
+    html.push("<h2>Theme</h2>")
+    for theme in p.themes { html.push(header_theme(theme, theme.key == p.style)) }
+    html.push(header_color(p))
+    html.push(header_level("glass-intensity", "Light intensity", "light intensity", p.intensity, 150))
+    html.push(header_level("grid-visibility", "Grid visibility", "grid visibility", p.gridVisibility, 100))
+    html.push("<h2>Shapes</h2><div class='pair' role='group' aria-label='Shapes'>")
+    html.push(header_choice("cards", "box", "Cards", !p.flow))
+    html.push(header_choice("flow", "flow", "Flowchart", p.flow))
+    html.push("</div>")
+    html.push(header_switch("jumps", "connect", "Line jumps", p.jumps, ""))
+    html.push("<button id='effects-open'>")
+    html.push(icon("flow", 16))
+    html.push("Connection effects")
+    html.push(icon("right", 15))
+    html.push("</button>")
+    html.push(header_switch("studio", "grid", "Studio mode", p.compact, "Compact panels and cards"))
+    html.push("<h2>About</h2><a href='https://github.com/kbrock84/braki' target='_blank' rel='noopener noreferrer'>")
+    html.push(icon("code", 16))
+    html.push("Braki on GitHub")
+    html.push(icon("open", 15))
+    html.push("</a>")
+    html
+}
+
+@derive(std.Json)
+struct HeaderRange { key: str, label: str, value: str, low: str, high: str, step: str, unit: str }
+
+@derive(std.Json)
+struct HeaderEase { key: str, label: str }
+
+@derive(std.Json)
+struct EffectsPanel {
+    reduced: bool, lines: bool, nodes: bool, easing: str, color: str,
+    ranges: Vec<HeaderRange>, easings: Vec<HeaderEase>
+}
+
+fn effects_range(r: HeaderRange) -> str {
+    let key = esc(r.key)
+    let value = esc(r.value)
+    let text = if key == "count" && value == "0" { "Auto" }
+        else if key == "pulse" && value == "0" { "Off" }
+        else { "$value${esc(r.unit)}" }
+    let html = "<div class='setting'><label for=\"wire-$key\">${esc(r.label)}</label><output for=\"wire-$key\">$text</output>"
+    html.push("<input id=\"wire-$key\" type='range' min=\"${esc(r.low)}\" max=\"${esc(r.high)}\" step=\"${esc(r.step)}\" value=\"$value\" aria-valuetext=\"$text\"></div>")
+    html
+}
+
+fn effects_panel(p: EffectsPanel) -> str {
+    let html = "<div class='effects'><div class='heading'><button id='effects-back' aria-label='Back to Appearance'>"
+    html.push(icon("right", 16))
+    html.push("</button><h2>Connection effects</h2><button class='reset' aria-label='Reset connection effects' data-reset='effects'>Reset</button></div>")
+    html.push("<svg viewBox='0 0 208 70' aria-label='Connection preview' role='img'>")
+    html.push("<defs><marker id='sample-tip' viewBox='0 0 8 8' refX='7' refY='4' markerWidth='5' markerHeight='5' orient='auto-start-reverse'><path d='M0 0L8 4L0 8Z' fill='var(--accent)'/></marker></defs>")
+    for y in [14u64, 35, 56] {
+        html.push("<path class='sample' d='M15 ${y}H193' fill='none' stroke='var(--accent)' stroke-width='2'")
+        if y == 35 { html.push(" marker-start='url(#sample-tip)'") }
+        if y != 56 { html.push(" marker-end='url(#sample-tip)'") }
+        html.push("/>")
+    }
+    html.push("</svg>")
+    if p.reduced { html.push("<small>Reduced motion is on. Turn it off in Appearance to preview animations.</small>") }
+    html.push("<div class='toggles'><button role='switch' aria-checked='${p.lines}' data-wire='lines'><i></i>Line hover</button>")
+    html.push("<button role='switch' aria-checked='${p.nodes}' data-wire='nodes'><i></i>Node hover</button></div>")
+    for r in p.ranges {
+        html.push(effects_range(r))
+        if r.key == "fade" {
+            html.push("<div class='setting option'><label for='wire-easing'>Fade easing</label><select id='wire-easing'>")
+            for item in p.easings {
+                let selected = if p.easing == item.key { " selected" } else { "" }
+                html.push("<option value=\"${esc(item.key)}\"$selected>${esc(item.label)}</option>")
+            }
+            html.push("</select></div>")
+        } else if r.key == "size" {
+            html.push("<div class='setting option'><label for='wire-color'>Orb color</label><input id='wire-color' type='color' value=\"${esc(p.color)}\"></div>")
+        }
+    }
+    html.push("</div>")
+    html
+}

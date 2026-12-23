@@ -17,58 +17,7 @@
   <script type="module" src="/src/app.js"></script>
 </head>
 <body>
-  <header></header>
-  <main>
-    <aside id="sidebar"></aside>
-    <section id="code" aria-label="Diagram code" hidden></section>
-    <section id="board" aria-label="Workflow canvas" tabindex="0">
-      <div id="grid" aria-hidden="true"></div>
-      <div id="world">
-        <div id="frames"></div>
-        <svg id="wires" width="1" height="1" overflow="visible"></svg>
-        <div id="cards"></div>
-        <svg id="handles" width="1" height="1" overflow="visible"></svg>
-      </div>
-      <div class="topleft">
-        <div class="bar" id="history">
-          <button title="Undo (Ctrl Z)" data-action="undo" data-icon="undo"></button>
-          <button title="Redo (Ctrl Shift Z)" data-action="redo" data-icon="redo"></button>
-        </div>
-        <div class="bar" id="layout"></div>
-        <button class="bar" data-action="service" data-icon="layers" title="Add a service">Service</button>
-        <button class="bar" data-action="trace" data-icon="connect" title="Feature traces">Trace</button>
-        <span id="expansion"></span>
-        <button class="bar" data-action="find" data-icon="search" title="Find in diagram"></button>
-      </div>
-      <div id="trail"><div id="crumbs"></div><div id="context"></div></div>
-      <button id="problems" data-action="issues" hidden></button>
-      <div id="dockLabel" hidden></div>
-      <div id="empty" hidden></div>
-      <div id="zoom" class="bar">
-        <button title="Zoom out" data-action="out" data-icon="minus"></button>
-        <button title="Actual size" data-action="actual" id="scale">100%</button>
-        <button title="Zoom in" data-action="in" data-icon="plus"></button>
-        <i></i><button title="Fit diagram (F)" data-action="fit" data-icon="fit"></button>
-      </div>
-      <div id="toolbox" class="bar">
-        <button title="Select (V)" data-tool="select" data-icon="pointer" class="active"></button>
-        <button title="Pan (H)" data-tool="hand" data-icon="hand"></button>
-        <i></i>
-        <button title="Add block (B)" data-action="browse" data-icon="box"></button>
-        <button title="Connect blocks (C)" data-tool="link" data-icon="connect"></button>
-        <button title="Add text (T)" data-tool="text" data-icon="type"></button>
-        <button title="Add note (N)" data-tool="note" data-icon="note"></button>
-        <i></i>
-        <button title="Keyboard shortcuts (?)" data-action="keys" data-icon="keyboard"></button>
-      </div>
-      <svg id="map" width="148" height="98" role="button" tabindex="0" aria-label="Navigate diagram"></svg>
-    </section>
-    <section id="inspector" hidden></section>
-  </main>
-  <input type="file" id="picker" accept=".braki" multiple hidden>
-  <dialog id="modal"></dialog>
-  <div id="menu" hidden></div>
-  <div role="status" id="toast" hidden></div>
+  <!-- blood-shell -->
   <noscript>Enable JavaScript to edit Braki diagrams locally.</noscript>
 </body>
 </html>

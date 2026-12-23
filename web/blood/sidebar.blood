@@ -1,0 +1,147 @@
+namespace braki_web
+
+@derive(std.Json)
+struct WorkspaceChild { id:str, text:str }
+@derive(std.Json)
+struct WorkspaceFile {
+    index:u64, name:str, title:str, current:bool, children:Vec<WorkspaceChild>
+}
+@derive(std.Json)
+struct WorkspaceFolder { path:str, files:Vec<WorkspaceFile>, expansion:str }
+@derive(std.Json)
+struct WorkspaceBlock { label:str, kind:str }
+@derive(std.Json)
+struct WorkspaceView {
+    view:str, scope:str = "", folder:str = "",
+    connected:bool = false, online:bool = false, scanning:bool = false,
+    discover:bool = false, limited:bool = false, recursive:bool = false,
+    count:u64 = 0, filtering:bool = false, searching:bool = false,
+    dirs:Vec<WorkspaceFolder> = [], disk:Vec<WorkspaceFile> = [], local:Vec<WorkspaceFile> = [],
+    all:bool = false, results:Vec<WorkspaceBlock> = []
+}
+
+fn workspace_button(action:str, key:str, title:str, label:bool) -> str {
+    let h = "<button type=\"button\" data-sidebar=\"$action\""
+    if !label { h.push(" class=\"icon\"") }
+    let safe = esc(title)
+    h.push(" aria-label=\"$safe\" title=\"$safe\">")
+    h.push(icon(key,18))
+    if label { h.push("<span>$safe</span>") }
+    h.push("</button>")
+    h
+}
+
+fn workspace_shell() -> str {
+    let h = "<section id=\"workspace\"><div class=\"sectionHead\"><h2>Diagrams</h2>"
+    h.push(workspace_button("import","folder","Import .braki files",false))
+    h.push(workspace_button("new","plus","New diagram",false))
+    h.push("</div><nav id=\"diagrams\" aria-label=\"Diagrams\"></nav></section>")
+    h.push("<div id=\"explore\">")
+    h.push(workspace_button("codebase","folder","Codebase map",true))
+    h.push(workspace_button("changes","flow","Change graph",true))
+    h.push("</div><section id=\"library\"><div class=\"sectionHead\"><h2>Blocks</h2>")
+    h.push(workspace_button("browse","grid","All blocks",false))
+    h.push("</div></section><button id=\"cli\" data-sidebar=\"connect\"></button>")
+    h
+}
+
+fn workspace_files(mut h:str, files:Vec<WorkspaceFile>, source:str, scope:str) {
+    for file in files {
+        let selected = file.current && scope.is_empty()
+        let cls = if selected {"row chosen"} else {"row"}
+        h.push("<div class=\"$cls\"><button class=\"diagram\" data-$source=\"${file.index}\" title=\"${esc(file.name)}\"")
+        if selected { h.push(" aria-current=\"page\"") }
+        h.push(">${icon("flow",17)}<span>${esc(file.title)}</span></button>")
+        if file.current { h.push(workspace_button("file","more","Options for ${file.title}",false)) }
+        h.push("</div>")
+        for child in file.children {
+            let active = scope == child.id
+            let style = if active {"child chosen"} else {"child"}
+            h.push("<button class=\"$style\" data-child=\"${esc(child.id)}\"")
+            if active { h.push(" aria-current=\"page\"") }
+            h.push(">${icon("layers",15)}<span>${esc(child.text)}</span></button>")
+        }
+    }
+}
+
+fn workspace_project(mut h:str, p:WorkspaceView) {
+    let folder = esc(p.folder)
+    h.push("<div class=\"project\"><small title=\"$folder\">$folder · ${p.count}</small>")
+    h.push("<button data-sidebar=\"rescan\"")
+    h.push(if p.scanning {" disabled>Scanning…"} else {">Rescan"})
+    h.push("</button></div>")
+    if p.limited { h.push("<small>Partial scan. Connect a smaller folder to see more diagrams.</small>") }
+    if p.count > 6 || p.filtering {
+        h.push("<input aria-label=\"Filter project diagrams\" placeholder=\"Filter diagrams or paths\" type=\"search\">")
+    }
+    for dir in p.dirs {
+        let current = false
+        for file in dir.files { if file.current { current = true } }
+        let default_open = !p.recursive || dir.path.is_empty() || current
+        let expanded = p.searching || dir.expansion == "open" || (dir.expansion.is_empty() && default_open)
+        let name = if dir.path.is_empty() {"Project root"} else {esc(dir.path)}
+        h.push("<details data-folder=\"${esc(dir.path)}\"")
+        if expanded { h.push(" open") }
+        h.push("><summary")
+        if current { h.push(" class=\"current\"") }
+        h.push(" title=\"$name\"><span>$name</span><span>${dir.files.len()}</span></summary>")
+        workspace_files(mut h,dir.files,"disk",p.scope)
+        h.push("</details>")
+    }
+    if p.dirs.is_empty() {
+        h.push(if p.count == 0 {"<small>No diagrams found. Use + to create one.</small>"}
+               else {"<small>No matching diagrams</small>"})
+    }
+}
+
+fn workspace_picker(all:bool) -> str {
+    let h = "<label class=\"search\">"
+    h.push(icon("search",18))
+    h.push("<input type=\"search\"")
+    if all {
+        h.push(" id=\"filter\" placeholder=\"Find a block…\" aria-label=\"Find a block\"></label><div id=\"all\"></div>")
+    } else {
+        h.push(" id=\"search\" placeholder=\"Search blocks\" aria-label=\"Search blocks\"><kbd>/</kbd></label><div id=\"blocks\"></div>")
+    }
+    h
+}
+
+fn workspace_results(p:WorkspaceView) -> str {
+    let draggable = if p.all {"false"} else {"true"}
+    let h = ""
+    for block in p.results {
+        let label = esc(block.label)
+        h.push("<button type=\"button\" title=\"Add $label\" draggable=\"$draggable\" data-kind=\"${esc(block.kind)}\"><span>$label</span></button>")
+    }
+    if p.results.is_empty() { h.push("<small role=\"status\">No matching blocks</small>") }
+    if !p.all && !p.searching {
+        h.push("<button type=\"button\" class=\"moreBlocks\">${icon("plus",18)}<span>More blocks</span></button>")
+    }
+    h
+}
+
+fn workspace_render(payload:str) -> str {
+    let p = std.json.decode<WorkspaceView>(payload) ?? WorkspaceView {view:""}
+    if p.view == "shell" { return workspace_shell() }
+    if p.view == "picker" { return workspace_picker(p.all) }
+    if p.view == "results" { return workspace_results(p) }
+    if p.view == "cli" {
+        let h = icon("terminal",19)
+        if p.connected {
+            let status = if p.online {"Connected"} else {"Offline"}
+            h.push("<span>${esc(p.folder)}</span><small>$status</small>")
+        } else { h.push("<span>Connect CLI</span>${icon("right",15)}") }
+        return h
+    }
+    let h = ""
+    if p.connected {
+        if p.discover { workspace_project(mut h,p) }
+        else {
+            h.push("<small>CLI · ${esc(p.folder)}</small>")
+            workspace_files(mut h,p.disk,"disk",p.scope)
+        }
+        h.push("<small>Browser</small>")
+    }
+    workspace_files(mut h,p.local,"local",p.scope)
+    h
+}

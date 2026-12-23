@@ -1,0 +1,12 @@
+namespace braki_web
+
+fn esc(text:str)->str {
+    text.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;")
+}
+
+fn icon(key:str, size:u64)->str {
+    let path=icon_path(key)
+    let fill=if key=="pointer" || key=="play" {"currentColor"} else {"none"}
+    let weight=if key=="more" {"3"} else {"1.75"}
+    "<svg width='$size' height='$size' viewBox='0 0 24 24' aria-hidden='true' fill='$fill' stroke='currentColor' stroke-width='$weight' stroke-linecap='round' stroke-linejoin='round'><path d='$path'/></svg>"
+}

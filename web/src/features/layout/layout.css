@@ -1,0 +1,31 @@
+
+  #layout-options {
+    position: fixed;
+    inset: var(--y) auto auto clamp(8px, var(--x), 100vw - 258px);
+    margin: 0;
+    width: min(250px, 100vw - 16px);
+    max-height: calc(100dvh - var(--y) - 8px);
+    overflow: auto;
+    padding: 8px;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    box-shadow: 0 8px 26px #0002, var(--lift);
+  }
+  #layout .apply { width: auto; padding: 0 7px; gap: 7px; font-size: 13px }
+  #layout .options { width: 25px; color: var(--sub) }
+  #layout .options::before { content: ''; height: 15px; border-left: 1px solid var(--edge) }
+  #layout h2, #layout p { font-size: 12px; color: var(--sub); margin: 7px 8px }
+  #layout h2 { font-weight: 600 }
+  #layout p { line-height: 1.4; margin-bottom: 3px }
+  #layout .method { width: 100%; height: 45px; padding: 0 10px; gap: 11px; font-size: 13px; text-align: left }
+  #layout .method span { flex: 1 }
+  #layout small { display: block; margin-top: 2px; color: var(--sub); font-size: 11.5px; font-weight: 400 }
+  #layout .directions { display: flex; background: var(--soft); border-radius: 7px; padding: 3px }
+  #layout .directions button { flex: 1; padding: 0 7px; height: 28px; font-size: 12px; border-radius: 5px }
+  #layout .directions span { display: flex }
+  #layout button[aria-pressed=true] { background: var(--chosen); color: var(--highlight) }
+  @media (max-width: 1050px) {
+    #layout .apply span { display: none }
+  }

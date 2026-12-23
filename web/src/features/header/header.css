@@ -1,0 +1,94 @@
+:where(#brand) .wordmark .glow { display: none }
+:where(#brand) .wordmark .glow, :where(#brand) .wordmark .glow use { --glass-at: inherit }
+:where(#brand) svg.wordmark { overflow: visible }
+:where(#brand) svg.wordmark.glassLit .glow {
+  display: inline;
+  --mark-opacity: .04;
+  --mark-width: 1.65;
+  --mark-accent: color-mix(in srgb, var(--highlight), var(--ink) 50%);
+  opacity: var(--glass-power);
+  filter: drop-shadow(0 0 1.5px rgb(var(--shine))) drop-shadow(0 0 4px rgb(var(--shine)))
+    drop-shadow(0 0 10px rgb(var(--shine) / .85)) brightness(max(1, var(--glass-power)));
+}
+:where(#brand) .wordmark .glow use {
+  mask-image: radial-gradient(ellipse 106px 136px at var(--glass-at), black 16%, #0008 46%, transparent);
+  mask-origin: view-box;
+  mask-clip: view-box;
+  mask-repeat: no-repeat;
+}
+
+#appearance[popover] {
+  --anchor-y: calc(var(--header) + 5px);
+  position: fixed;
+  inset: var(--anchor-y) auto auto clamp(8px, var(--anchor-x), 100vw - 252px);
+  margin: 0;
+  width: min(244px, 100vw - 16px);
+  max-height: calc(100dvh - var(--anchor-y) - 8px);
+  padding: 9px;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 8px 26px #0002, var(--lift);
+}
+/* Keep hover targets still when CRT swaps the heading font. */
+:where(#appearance)[popover] > h2 { margin: 12px 8px 5px; color: var(--sub); font-size: 12px; line-height: 1.25; font-weight: 600 }
+:where(#appearance)[popover] a {
+  display: flex; align-items: center; gap: 8px; padding: 0 9px; min-height: 31px;
+  color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 500;
+}
+:where(#appearance)[popover] a svg:last-child { margin-left: auto; color: var(--sub) }
+:where(#appearance)[popover] a:hover { background: var(--soft); color: var(--highlight) }
+:where(#appearance)[popover] a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+#appearance[popover] button:where(:not(.effects *)) { height: 31px; width: 100%; gap: 8px; padding: 0 9px; font-size: 13px; border-radius: 6px }
+#appearance[popover] button:where(:not(.effects *)):focus-visible { outline-offset: -2px }
+:where(#appearance)[popover] .pair { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 8px; background: var(--soft) }
+#appearance[popover] .pair button { height: 28px; gap: 5px; padding: 0 3px; color: var(--sub); font-size: 12px }
+#appearance[popover] .pair button:is(:hover, [aria-pressed=true]) { color: var(--ink) }
+#appearance[popover] .pair button[aria-pressed=true] { background: var(--bg); border-color: var(--border); box-shadow: var(--lift) }
+:where(#appearance)[popover] .theme, :where(#appearance)[popover] .toggle { justify-content: flex-start }
+:where(#appearance)[popover] #effects-open svg:last-child { margin-left: auto }
+:where(#appearance)[popover] .theme[aria-pressed=true] { background: var(--chosen); color: var(--highlight) }
+#appearance[popover] .theme svg:first-child { width: 26px; height: 18px }
+:where(#appearance)[popover] .theme svg + svg { margin-left: auto }
+:where(#appearance)[popover] .lighting { display: grid; grid-template-columns: 1fr auto auto; gap: 0 8px; align-items: center; margin: 8px 8px 0; font-size: 12px }
+:where(#appearance)[popover] .lighting output { font-variant-numeric: tabular-nums; color: var(--sub) }
+:where(#appearance)[popover] .lighting label { margin: 0; font-size: 12px }
+#appearance[popover] .lighting button { height: 24px; padding: 0 4px; font-size: 12px; color: var(--highlight) }
+#appearance[popover] .lighting input[type=range] { grid-column: 1 / -1; width: 100%; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent) }
+:where(#appearance)[popover] .colors { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 4px 0 }
+#appearance[popover] .colors .swatch { width: 22px; height: 22px; padding: 0; color: var(--board); border-radius: 4px }
+#appearance[popover] #glass-color { width: 26px; height: 24px; margin: 0; padding: 1px; cursor: pointer }
+:where(#appearance)[popover] .pair + .toggle { margin-top: 6px }
+:where(#appearance)[popover] .toggle::after {
+  content: '';
+  margin-left: auto;
+  width: 28px;
+  height: 16px;
+  border-radius: 9px;
+  background: radial-gradient(circle at 8px, var(--bg) 5px, transparent 5.75px) var(--sub);
+}
+:where(#appearance)[popover] .toggle[aria-checked=true]::after {
+  background: radial-gradient(circle at 20px, var(--bg) 5px, transparent 5.75px) var(--highlight);
+}
+
+:where(#appearance)[popover] .effects { padding: 0 5px 4px; font-size: 12px }
+:where(#appearance)[popover] :where(.effects) .heading { display: flex; align-items: center; margin: 0 0 6px; gap: 2px; padding: 0; border: none }
+:where(#appearance)[popover] :where(.effects) .heading h2 { font-size: 13px; font-weight: 600 }
+:where(#appearance)[popover] .effects button { height: 28px; font-size: 12px; padding: 0 5px; gap: 6px }
+:where(#appearance)[popover] :where(.effects) #effects-back svg { transform: rotate(180deg) }
+:where(#appearance)[popover] :where(.effects) .reset { margin-left: auto; color: var(--highlight) }
+:where(#appearance)[popover] .effects > svg { width: 100%; display: block; background: var(--board); border: 1px solid var(--border) }
+:where(#appearance)[popover] :where(.effects) .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 8px 0 11px }
+:where(#appearance)[popover] :where(.effects) .toggles button { background-color: var(--soft); color: var(--sub) }
+:where(#appearance)[popover] :where(.effects) .toggles button[aria-checked=true] { background-color: var(--chosen); color: var(--highlight) }
+:where(#appearance)[popover] :where(.effects) .toggles i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid; background: transparent; margin: 0 }
+:where(#appearance)[popover] :where(.effects) [aria-checked=true] i { background: currentColor; box-shadow: inset 0 0 0 2px var(--chosen) }
+:where(#appearance)[popover] :where(.effects) .setting { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 5px }
+:where(#appearance)[popover] :where(.effects) .setting label { margin: 0; font-size: 12px; font-weight: 500 }
+:where(#appearance)[popover] :where(.effects) .option { margin: 4px 0 10px }
+:where(#appearance)[popover] :where(.effects) .option select, :where(#appearance)[popover] :where(.effects) .option input { margin: 0; height: 25px; padding: 1px 4px; font-size: 12px }
+:where(#appearance)[popover] :where(.effects) .option input { width: 42px; padding: 0 2px; cursor: pointer }
+:where(#appearance)[popover] :where(.effects) output { color: var(--sub); font-variant-numeric: tabular-nums }
+:where(#appearance)[popover] .effects input[type=range] { grid-column: 1 / -1; height: 20px; margin: 0; padding: 0; width: 100%; cursor: pointer; accent-color: var(--accent) }
