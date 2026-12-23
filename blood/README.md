@@ -17,14 +17,14 @@ Commit the generated `package.lock` alongside your manifest. Use `blood pkg fetc
 namespace demo
 
 pub fn main() {
-    provide { std.sys.Stdio } {
+    provide { std.sys.Host } {
         let files=Map.new<str,str>()
         let graph=braki.compile("[Order] > [Invoice]","order.braki",files,true)
         for issue in graph.diagnostics {
             std.sys.Stdio.eprintln(issue.message)
             if !issue.warning {return}
         }
-        std.sys.Stdio.println(braki.render(graph,false,false,false,true))
+        std.sys.Stdio.write_out(braki.render(graph,false,false,false,true)) ?? return
     }
 }
 ```
