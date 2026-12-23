@@ -30,7 +30,7 @@ pub fn investigate(arg:str,a:Arguments)->u8 needs {std.sys.Host,std.tasks.Tasks}
     if a.output=="" {
         if site_url()=="" {return cli_error("invalid BRAKI_EDITOR_ORIGIN")}
     } else if a.output!="-" {
-        let dir=std.path.parent(a.output) ?? "."
+        let dir=std.path.parent_in(std.path.host_flavor(),a.output) ?? "."
         if !cli_dir(if dir=="" {"."} else {dir}) {return cli_error("choose a report filename in an existing folder")}
         if std.sys.Fs.exists(a.output) ?? true {return cli_error("${a.output} already exists, choose a new report file")}
     }
@@ -51,7 +51,7 @@ pub fn investigate(arg:str,a:Arguments)->u8 needs {std.sys.Host,std.tasks.Tasks}
         if answer!="yes" && answer!="y" {return 1}
     }
     let base=std.sys.Env.var("BRAKI_HOME") ?? ""
-    let home=if std.path.is_abs(base) {base} else {std.path.join(std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? return cli_error("missing home")),".braki")}
+    let home=if std.path.is_abs_in(std.path.host_flavor(),base) {base} else {std.path.join_in(std.path.host_flavor(),std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? return cli_error("missing home")),".braki")}
     run_dir(home) ?? return cli_error("cannot create $home")
     run_dir("$home/runs") ?? return cli_error("cannot create run folder")
     let key=std.enc.hex_str(std.sys.Random.bytes(12) ?? return 2)

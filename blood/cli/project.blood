@@ -10,7 +10,7 @@ priv fn trusted_dir(root:str,rel:str)->bool needs {std.sys.Fs} {
     if rel=="" {return cli_dir(root)}
     for part in rel.split("/") {
         if part=="" || part=="." || part==".." || part.contains("\\") {return false}
-        dir=std.path.join(dir,part)
+        dir=std.path.join_in(std.path.host_flavor(),dir,part)
         if !cli_dir(dir) {return false}
     }
     true
@@ -60,7 +60,7 @@ pub fn scan_project(mut p:Project) needs {std.sys.Fs} {
         let rel=p.dirs[i].clone()
         i+=1
         if !trusted_dir(p.root,rel) {continue}
-        let entries=std.sys.Fs.list(std.path.join(p.root,rel)) ?? continue
+        let entries=std.sys.Fs.list(std.path.join_in(std.path.host_flavor(),p.root,rel)) ?? continue
         for e in entries {
             if !(e.kind is .Dir) || skip_dir(e.name) {continue}
             if rel=="" && (e.name==p.dirs[2] || e.name==p.save_folder) {continue}
@@ -89,15 +89,15 @@ pub fn diagram_name(name:str)->bool {
 }
 
 pub fn project_file(p:Project,name:str,create:bool)->str needs {std.sys.Fs} {
-    let file=std.path.file_name(name) ?? return ""
+    let file=std.path.file_name_in(std.path.host_flavor(),name) ?? return ""
     if !diagram_name(file) {return ""}
     for dir in p.dirs {
         if (if dir=="" {file} else {"$dir/$file"})!=name {continue}
         if create && dir==p.save_folder && !trusted_dir(p.root,dir) {
-            std.sys.Fs.create_dir_mode(std.path.join(p.root,dir),448) ?? return ""
+            std.sys.Fs.create_dir_mode(std.path.join_in(std.path.host_flavor(),p.root,dir),448) ?? return ""
         }
         if !trusted_dir(p.root,dir) {return ""}
-        return std.path.join(p.root,name)
+        return std.path.join_in(std.path.host_flavor(),p.root,name)
     }
     ""
 }
@@ -148,16 +148,16 @@ priv fn known_version(body:str,name:str)->str fails {std.json.Bad} {
 }
 
 pub fn project_files(p:Project,body:str,running:bool,result:str)->str needs {std.sys.Fs} {
-    let folder=std.path.file_name(p.root) ?? p.root.clone()
+    let folder=std.path.file_name_in(std.path.host_flavor(),p.root) ?? p.root.clone()
     let files:Vec<str> = []
     for dir in p.dirs {
         if !trusted_dir(p.root,dir) {continue}
-        let path=std.path.join(p.root,dir)
+        let path=std.path.join_in(std.path.host_flavor(),p.root,dir)
         let entries=std.sys.Fs.list(path) ?? continue
         for entry in entries {
             if !diagram_name(entry.name) || !(entry.kind is .File) {continue}
             let name=if dir=="" {entry.name.clone()} else {"$dir/${entry.name}"}
-            let source=project_read(std.path.join(p.root,name)) ?? continue
+            let source=project_read(std.path.join_in(std.path.host_flavor(),p.root,name)) ?? continue
             let hash=file_version(source)
             let known=known_version(body,name) ?? ""
             let text=if known==hash {"null"} else {std.json.encode(source)}

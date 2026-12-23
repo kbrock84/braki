@@ -1,7 +1,7 @@
 namespace braki_cli
 
 priv fn import_text(file:str)->Option<str> needs {std.sys.Fs} {
-    let ext=std.path.extension(file) ?? return .None
+    let ext=std.path.extension_in(std.path.host_flavor(),file) ?? return .None
     let mime=match ext.lower() {
         "braki" | "svg" | "html" => return .Some(std.sys.Fs.read_text(file) ?? return .None),
         "png" => "png", "jpg" | "jpeg" => "jpeg", "gif" => "gif", "webp" => "webp",
@@ -15,13 +15,13 @@ priv fn import_text(file:str)->Option<str> needs {std.sys.Fs} {
 priv fn cli_compile(source:str,file:str,a:Arguments)->braki.Diagram needs {std.sys.Host} {
     let files:Map<str,str> = Map.new()
     if a.safe {return braki.compile(source,file,files,true)}
-    let base=std.path.parent(file) ?? "."
+    let base=std.path.parent_in(std.path.host_flavor(),file) ?? "."
     if base=="" {base="."}
     let root=std.path.resolve(if a.root=="" {base} else {a.root}) ?? return braki.Diagram {
         diagnostics:[braki.Diagnostic {message:"cannot resolve diagram root"}]
     }
-    let abs=std.path.resolve(file) ?? std.path.join(root,file)
-    let name=std.path.relative(root,abs)
+    let abs=std.path.resolve(file) ?? std.path.join_in(std.path.host_flavor(),root,file)
+    let name=std.path.relative_in(std.path.host_flavor(),root,abs).replace("\\","/")
     let queue:Vec<str> = [name.clone()]
     let i:u64=0
     let entry=braki.Diagram {}
@@ -36,9 +36,9 @@ priv fn cli_compile(source:str,file:str,a:Arguments)->braki.Diagram needs {std.s
         for diag in d.diagnostics {
             let key=diag.missing
             if key=="" || files.contains(key) || queue.len()>1024 {continue}
-            let path=std.path.resolve(std.path.join(root,key)) ?? continue
-            let rel=std.path.relative(root,path)
-            if rel==".." || rel.starts_with("../") || rel.starts_with("..\\") || std.path.is_abs(rel) {
+            let path=std.path.resolve(std.path.join_in(std.path.host_flavor(),root,key)) ?? continue
+            let rel=std.path.relative_in(std.path.host_flavor(),root,path)
+            if rel==".." || rel.starts_with("../") || rel.starts_with("..\\") || std.path.is_abs_in(std.path.host_flavor(),rel) {
                 return braki.Diagram {diagnostics:[braki.Diagnostic {message:"$key is outside $root; pass --root to allow a wider folder"}]}
             }
             let code=key.ends_with(".tsx") || key.ends_with(".jsx")

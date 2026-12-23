@@ -108,7 +108,7 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 n
     run_preflight(plan,settings,cwd)?
     let base=std.sys.Env.var("BRAKI_HOME") ?? ""
     let usual=std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? "")
-    let home=if std.path.is_abs(base) {base} else if std.path.is_abs(usual) {"$usual/.braki"} else {fail braki.RunError {message:"can't find your home folder"}}
+    let home=if std.path.is_abs_in(std.path.host_flavor(),base) {base} else if std.path.is_abs_in(std.path.host_flavor(),usual) {"$usual/.braki"} else {fail braki.RunError {message:"can't find your home folder"}}
     if settings.here && plan.editing && std.path.is_under_in(std.path.host_flavor(),home,cwd) {
         fail braki.RunError {message:"agents could change what you agreed to from here; run it in a folder of its own"}
     }
@@ -128,7 +128,7 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, options:Settings)->u8 n
     }
     run_dir(home)?
     run_dir("$home/runs")?
-    let filename=std.path.file_name(file) ?? "run"
+    let filename=std.path.file_name_in(std.path.host_flavor(),file) ?? "run"
     let stem=run_slug(filename.split(".")[0])
     let nonce=std.sys.Random.bytes(8) ?? fail braki.RunError {message:"cannot allocate a run directory"}
     let name="$stem-${std.enc.hex_str(nonce)}"
