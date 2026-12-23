@@ -79,7 +79,7 @@ pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
             tui_put(mut g,1,bottom+1,cols-2,summary,5)
         }
         tui_inspector(mut g,s,mut f,card,tones[index],width,top,bottom)
-        if v.details || v.panel_help {f.detail_max=tui_details(mut g,card,v,s)}
+        if v.details || v.panel_help {tui_details(mut g,card,v,s,mut f)}
     } else {
         tui_put(mut g,2,top+1,cols-4,"Empty diagram",5)
     }

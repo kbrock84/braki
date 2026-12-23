@@ -107,3 +107,15 @@ test "run split tracks parallel completions, shows output on demand and strips e
     let expanded=tui_run_frame(mut r,"Demo",38,6,1)
     assert expanded.contains("bad") && !expanded.contains("\x1b[2J")
 }
+
+test "page through details in a short split without skipping rows" {
+    let src="ask(\"Review\", \"First\\nSecond\\nThird\\nFourth\\nFifth\\nSixth\\nSeventh\")"
+    let d=braki.compile(src,"review.braki",Map.new(),false)
+    let v=TuiView {details:true}
+    let finding=false
+    let f=tui_frame(d,v,42,8)
+    tui_navigate(d,mut v,f,TuiKey {key:"page-down"},mut finding)
+    assert v.scroll==2
+    let next=tui_frame(d,v,42,8)
+    assert next.text.contains("Second")
+}
