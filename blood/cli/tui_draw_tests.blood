@@ -1,5 +1,19 @@
 namespace braki_cli
 
+test "plain terminal respects reverse directions and retains clipped labels" {
+    for dir in ["left","up"] {
+        let d=braki.compile("diagram[Flow]($dir)\n[First] > [Last]","flow.braki",Map.new(),false)
+        let drawing=tui_snapshot(d,0,0)
+        assert drawing.contains(if dir=="left" {"◀"} else {"▲"})
+        assert (drawing.find("Last") ?? 9999)<(drawing.find("First") ?? 0)
+    }
+    let source="[Long source node having id ABC1234] > [Long source node having id XYZ9876]"
+    let diagram=braki.compile(source,"flow.braki",Map.new(),false)
+    assert tui_snapshot(diagram,0,0).contains("Long source node having id ABC1234 → Long source node having id XYZ9876")
+    let solo=braki.compile("[One long name that cannot fit inside the card]","solo.braki",Map.new(),false)
+    assert tui_snapshot(solo,0,0).contains("One long name that cannot fit inside the card")
+}
+
 test "terminal snapshots fit a split console and keep retry context" {
     let source="diagram[Shop](down)\ns=[Shopper]\nw=[Web app]\nv=if[Cart valid?]\np=err[Show what's wrong]\nb=group[Backend] { a=[API] }\n{s} > {w} > {v}\n{v:yes} -place order> {a} > [Mail]\n{v:no} > {p} -try again> {w}\nnote[Retries 3 times] ~ {a}"
     let d=braki.compile(source,"shop.braki",Map.new(),false)

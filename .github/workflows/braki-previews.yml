@@ -1,0 +1,55 @@
+name: Braki previews
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited]
+  issue_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  preview:
+    if: >-
+      (github.event_name == 'pull_request_target' || github.event.issue.pull_request) &&
+      (github.event.issue.state || github.event.pull_request.state) == 'open' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+        github.event.comment.author_association || github.event.pull_request.author_association) &&
+      contains(github.event.comment.body || github.event.pull_request.body, 'braki') &&
+      (contains(github.event.comment.body || github.event.pull_request.body, '```') ||
+       contains(github.event.comment.body || github.event.pull_request.body, '~~~') ||
+       contains(github.event.comment.body || github.event.pull_request.body, 'braki-preview'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: braki-preview-${{ github.event.comment.id || github.event.pull_request.number }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Only trusted renderer code. Never check out the pull request head.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: kbrock84/braki
+          ref: main
+          persist-credentials: false
+      - name: Install Blood 0.0.19 for the preview renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-linux-x86_64.tar.gz
+          echo '1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8  blood.tar.gz' | sha256sum -c -
+          mkdir blood-toolchain
+          tar -xzf blood.tar.gz -C blood-toolchain
+          echo "$RUNNER_TEMP/blood-toolchain" >> "$GITHUB_PATH"
+      - name: Build the Blood CLI for the Linux runner
+        run: |
+          node blood/assets.mjs
+          mkdir -p target/blood
+          (cd blood && blood check && blood build braki_cli.main -o ../target/blood/braki)
+      - name: Update diagrams in the original post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRAKI_BIN: ${{ github.workspace }}/target/blood/braki
+        run: node .github/pr-previews.mjs

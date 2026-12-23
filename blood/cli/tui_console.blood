@@ -98,6 +98,7 @@ priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host
     let last_h=0u64
     let dirty=true
     doc.v.indexed=tui_indexed()
+    doc.v.mono=(std.sys.Env.var("NO_COLOR") ?? "")!=""
     let chosen=if theme=="" {tui_theme_saved()} else {theme.clone()}
     doc.v.theme=if chosen.starts_with("{") {chosen.clone()}else{tui_theme_load(chosen)}
     if tui_palette(doc.v.theme).is_none() {doc.v.theme="crt"}

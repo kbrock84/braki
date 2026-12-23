@@ -60,10 +60,12 @@ priv fn tui_slots(mut p:braki.DrawingPlan,d:braki.Diagram,vertical:bool,w:i64,h:
         let major=if vertical {height} else {width}
         let minor=if vertical {width} else {height}
         let start= -(count*(minor+gap)-gap)/2
+        let reverse=d.placing.direction=="up" || d.placing.direction=="left"
+        let axis=if reverse {-depth-major} else {depth}
         for i in order {
             if ranks[i]!=level {continue}
-            let x=if vertical {start} else {depth}
-            let y=if vertical {depth} else {start}
+            let x=if vertical {start} else {axis}
+            let y=if vertical {axis} else {start}
             p.boxes[i]=braki.box_at(x.to_f64()*10.0,y.to_f64()*16.0,width.to_f64()*10.0,height.to_f64()*16.0-1.0)
             start+=minor+gap
         }
@@ -78,7 +80,10 @@ priv fn tui_slots(mut p:braki.DrawingPlan,d:braki.Diagram,vertical:bool,w:i64,h:
 }
 priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool)->braki.DrawingPlan {
     let d=scene.graph.clone()
-    d.placing.direction=if vertical {"down"} else {"right"}
+    let auto=v.direction=="" || v.direction=="auto"
+    let requested=d.placing.direction.clone()
+    d.placing.direction=if vertical {if auto && requested=="up" {"up"} else {"down"}}
+        else if auto && requested=="left" {"left"} else {"right"}
     let cards:Vec<braki.SvgNode> = []
     let width=tui_slot_limit(w/3-2,14,26)
     let sequence=d.layout=="sequence"
@@ -96,7 +101,21 @@ priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool)->braki.Draw
         let size=tui_width(d.edges[i].label)
         if size>0 {p.captions[i]=braki.SvgBox{w:std.num.min<u64>(size,32).to_f64()*10.0,h:16.0}}
     }
-    if d.layout=="sequence" {braki.sequence_layout(d,mut p);return p}
+    if sequence {
+        braki.sequence_layout(d,mut p)
+        // Reserve a whole terminal row above each message. Rounding both
+        // SVG positions independently can put a caption on the previous wire.
+        for i in 0..p.routes.len() {
+            if p.captions[i].w==0.0 || p.routes[i].len()!=2 {continue}
+            let a=p.src[i]
+            let b=p.dst[i]
+            if d.nodes[a].kind=="note" || d.nodes[b].kind=="note" {
+                let note=if d.nodes[a].kind=="note" {a} else {b}
+                p.captions[i].x=p.boxes[note].x-p.captions[i].w-10.0
+            } else {p.captions[i].y=p.routes[i][0].y-16.0}
+        }
+        return p
+    }
     if d.groups.is_empty() {tui_slots(mut p,d,vertical,w,h)}
     else {braki.flow_layout(d,mut p)}
     if v.direction=="" || v.direction=="auto" {
@@ -126,9 +145,10 @@ priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool)->braki.Draw
 priv fn tui_arrange(scene:TuiScene,v:TuiView,w:i64,h:i64)->(braki.DrawingPlan,bool) {
     let dir=v.direction
     let auto=dir=="" || dir=="auto"
-    let vertical=dir=="down" || dir=="vertical" || auto && scene.graph.placing.direction=="down"
+    let requested=scene.graph.placing.direction
+    let vertical=dir=="down" || dir=="vertical" || auto && (requested=="down" || requested=="up")
     let p=tui_plan(scene,v,w,h,vertical)
-    if auto && scene.graph.layout!="sequence" && tui_x(braki.svg_bounds(p).w)>w-2 {
+    if auto && requested!="up" && requested!="left" && scene.graph.layout!="sequence" && tui_x(braki.svg_bounds(p).w)>w-2 {
         let other=tui_plan(scene,v,w,h,!vertical)
         if tui_x(braki.svg_bounds(other).w)<tui_x(braki.svg_bounds(p).w) {return (other,!vertical)}
     }

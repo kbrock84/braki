@@ -22,6 +22,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,7 +36,9 @@ jobs:
           cat licenses.txt
           if grep -vE '\b(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Zlib)\b' licenses.txt; then exit 1; fi
           if grep -E 'AND .*(GPL|MPL|EPL|CDDL)|(GPL|MPL|EPL|CDDL)[^ ]* AND' licenses.txt; then exit 1; fi
-      - run: cargo test --locked -- --include-ignored
+      - name: Build the Rust CLI for the Windows and macOS runners
+        if: runner.os != 'Linux'
+        run: cargo build --locked
       - name: Install Blood 0.0.19 for the CLI and editor
         if: runner.os == 'Linux'
         run: |
@@ -46,21 +50,14 @@ jobs:
           mkdir blood-toolchain
           tar -xzf blood.tar.gz -C blood-toolchain
           echo "$RUNNER_TEMP/blood-toolchain" >> "$GITHUB_PATH"
-      - name: Check the Blood CLI against the same integration tests
+      - name: Build the Blood CLI for the Linux runner
         if: runner.os == 'Linux'
         run: |
           node blood/assets.mjs
           mkdir -p target/blood
-          (cd blood && blood check && blood --frozen test && blood --frozen build braki_cli.main -o ../target/blood/braki)
-          BRAKI_TEST_BIN="$PWD/target/blood/braki" cargo test --locked --test preview --test run -- --include-ignored --test-threads=1
-          BRAKI_TEST_BIN="$PWD/target/blood/braki" rustc --edition 2024 --test tests/terminal/view.rs -o target/blood/view-tests
-          target/blood/view-tests
-      - name: Build and test the diagram editor
-        if: runner.os == 'Linux'
-        run: |
-          npm --prefix web ci
-          npm --prefix web test
-      - run: cargo bench --locked
+          (cd blood && blood check && blood build braki_cli.main -o ../target/blood/braki)
+      - name: Run the Braki CI workflow
+        run: node .github/ci.mjs
 
   build:
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'

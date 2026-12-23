@@ -63,10 +63,13 @@ priv fn tui_wrap(raw:str,width:u64)->Vec<str> {
 }
 
 priv struct TuiCell { text:str=" ", fg:u64=6, bg:u64=0, line:u64=0 }
-priv struct TuiGrid { w:i64,h:i64,cells:Vec<TuiCell>,colors:Vec<str> }
+priv struct TuiGrid {
+    w:i64,h:i64,cells:Vec<TuiCell>,colors:Vec<str>
+    mono:bool=false, clipped_titles:Set<str> = Set.new()
+}
 
 priv fn tui_grid(w:i64,h:i64,palette:TuiTheme)->TuiGrid {
-    TuiGrid{w,h,colors:palette.colors.clone(),cells:Vec.filled<TuiCell>((w*h).to_u64(),TuiCell{})}
+    TuiGrid{w,h,colors:palette.colors.clone(),mono:palette.mono,cells:Vec.filled<TuiCell>((w*h).to_u64(),TuiCell{})}
 }
 priv fn tui_color(mut grid:TuiGrid,color:str)->u64 {
     for i in 0..grid.colors.len() {if grid.colors[i]==color {return i}}
@@ -110,10 +113,13 @@ priv fn tui_put(mut grid:TuiGrid,x:i64,y:i64,room:i64,text:str,color:u64) {
     }
 }
 
-priv fn tui_lines(grid:TuiGrid,ansi:bool,indexed:bool)->str {
+// Interactive frames require full-width rows and CRLF even without color.
+priv fn tui_lines(grid:TuiGrid,interactive:bool,indexed:bool)->str {
+    let ansi=interactive && !grid.mono
     let out=""
     let ink:Vec<str> = []
     for color in grid.colors {
+        if !ansi {break}
         let rgb=std.text.from_hex(color.strip_prefix("#") ?? "") ?? return ""
         if rgb.len()!=3 {return ""}
         if indexed {
@@ -124,7 +130,7 @@ priv fn tui_lines(grid:TuiGrid,ansi:bool,indexed:bool)->str {
         ink.push("2;${rgb[0].to_u64()};${rgb[1].to_u64()};${rgb[2].to_u64()}")
     }
     for y in 0..grid.h {
-        if y!=0 {out.push(if ansi {"\r\n"} else {"\n"})}
+        if y!=0 {out.push(if interactive {"\r\n"} else {"\n"})}
         let fg=ink.len()
         let bg=ink.len()
         let row=""
@@ -145,7 +151,7 @@ priv fn tui_lines(grid:TuiGrid,ansi:bool,indexed:bool)->str {
             row.push(c.text)
         }
         if ansi {row.push("\x1b[0m")}
-        else {row=row.trim_end()}
+        else if !interactive {row=row.trim_end()}
         out.push(row)
     }
     out
