@@ -103,6 +103,7 @@ priv fn agent_reply(agent:str, bytes:str, choices:Vec<str>, other:bool)->braki.R
 }
 
 priv struct AgentTask {
+    stream:bool=false
     agent:str, folder:str, prefix:str, minutes:f64
     env:Option<Vec<str>> = .None, edit:bool=false, model:str="", choices:Vec<str> = [], other:bool=false
 }
@@ -119,6 +120,11 @@ priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>,events:st
         schema="{\"type\":\"object\",\"properties\":{\"answer\":{\"type\":\"string\",\"enum\":${std.json.encode(options)}},\"result\":{\"type\":\"string\"}},\"required\":[\"answer\",\"result\"],\"additionalProperties\":false}"
     }
     run_note("${task.prefix}.prompt.txt",prompt)?
+    if task.stream {
+        let result=codex_stream(task,prompt,stop,events,feed)?
+        run_note("${task.prefix}.result.txt",result.result)?
+        return result
+    }
     let args=agent_command(task.agent,task.edit,task.model,schema,task.prefix)?
     if feed.kind=="claude" && task.choices.is_empty() {args.push("--include-partial-messages")}
     let grok=task.agent=="grok"

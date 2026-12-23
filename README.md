@@ -285,6 +285,17 @@ Dim previews show new script stdout and assistant text as it arrives. Some
 providers deliver a whole message at once. In that case the spinner runs
 until the first message arrives. Tool events and reasoning stay hidden.
 
+For incremental GPT text, run `braki run FILE --stream`. It opens the terminal
+viewer and uses a local Codex app-server over stdio for read-only GPT text
+steps. This mode loads local Codex settings. Braki requests an ephemeral
+read-only thread with approvals set to never and disables configured MCP
+servers for that thread. Editing and structured decisions keep using
+`codex exec`. A failed stream stops the step to avoid a duplicate request.
+
+Use `BRAKI_CODEX_STREAM=1` with `--tui` or the terminal editor for the same
+behavior. Plain `--tui` uses `codex exec --json`, which can deliver only a
+completed message.
+
 - **Enter** opens the active step's output. Click a step to inspect it directly.
   **←** and **→** switch steps. **Esc** returns to the graph.
 - **i** toggles inline output for every step. The viewer shows up to 64 KiB

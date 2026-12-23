@@ -51,6 +51,7 @@ priv fn run_plan_text(plan:braki.RunPlan,settings:Settings,values:Map<str,braki.
             text=run_display(step.args)
         } else {
             if step.node.model!="" { what.push(" (${step.node.model})") }
+            if stream_sol(settings,step) {what.push(", Codex app-server with local settings")}
             what.push(if !step.node.can_edit {", can read files"} else if settings.here {", CAN CHANGE FILES in this folder"} else {", CAN CHANGE FILES, in a copy of the repository"})
         }
         out.push("  ${step.label}: $what\n")

@@ -31,11 +31,11 @@ priv fn run_leave(bus:LiveBus,desk:RunDesk, plan:braki.RunPlan, i:u64, answer:Op
 
 priv struct RunJob {
     step:braki.RunStep, i:u64, round:u64, folder:str, minutes:f64
-    approval:str="", env:Option<Vec<str>> = .None, prefix:str, argv:Vec<str> = [], input:str=""
+    stream:bool=false, approval:str="", env:Option<Vec<str>> = .None, prefix:str, argv:Vec<str> = [], input:str=""
 }
 
 priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u64)->RunJob needs { std.sys.Host } fails {braki.RunError} {
-    let job=RunJob {step:step.clone(),i,round,folder:desk.folder.clone(),minutes:desk.settings.minutes,
+    let job=RunJob {step:step.clone(),i,round,stream:stream_sol(desk.settings,step),folder:desk.folder.clone(),minutes:desk.settings.minutes,
         prefix:"${desk.notes}/${i+1}-${run_slug(step.node.id)}-$round"}
     if step.kind=="run" {
         job.argv=run_argv(step.args,desk.results)?
@@ -54,7 +54,7 @@ priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u
 priv fn run_task(job:RunJob,stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,feed:RunFeed)->braki.RunValue needs { std.sys.Process,std.sys.Fs } fails {braki.RunError} {
     let s=job.step
     if s.kind=="run" { return run_script(job.folder,job.minutes,job.prefix,s,job.argv,job.input,stop,events,feed)? }
-    agent_work(AgentTask {env:job.env.clone(),agent:s.kind.clone(),folder:job.folder.clone(),minutes:job.minutes,prefix:job.prefix.clone(),
+    agent_work(AgentTask {stream:job.stream,env:job.env.clone(),agent:s.kind.clone(),folder:job.folder.clone(),minutes:job.minutes,prefix:job.prefix.clone(),
         edit:s.node.can_edit,model:s.node.model.clone(),choices:s.answers.clone(),other:s.otherwise || s.answers.len()==1},job.input,stop,events,feed)?
 }
 

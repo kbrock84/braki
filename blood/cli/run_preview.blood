@@ -50,7 +50,11 @@ priv fn run_preview(mut feed:RunFeed,events:std.sync.Channel<str>,bytes:[u8],now
             feed.scanned=bytes.len()
         }
     }
-    if !feed.changed {return}
+    run_send_preview(mut feed,events,now)
+}
+
+priv fn run_send_preview(mut feed:RunFeed,events:std.sync.Channel<str>,now:u64) {
+    if !feed.changed || (feed.last!=0 && now-feed.last<100000000) {return}
     feed.last=now
     let text=run_display_output(feed.text)
     let event="{\"event\":\"preview\",\"index\":${feed.index},\"result\":${std.json.encode(text)}}"

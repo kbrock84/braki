@@ -33,3 +33,15 @@ test "inspect a live step until its final answer replaces the preview" {
     r.tick+=8
     assert tui_run_frame(mut r,"Demo",46,9,3).contains("✓ done Review")
 }
+
+test "Codex streaming only previews text from the current assistant message" {
+    let turn=CodexTurn {thread:"demo"}
+    let feed=RunFeed {kind:"gpt"}
+    let prefix="{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"demo\",\"itemId\":"
+    assert (try codex_update(mut turn,mut feed,"{\"method\":\"item/started\",\"params\":{\"threadId\":\"demo\",\"item\":{\"type\":\"agentMessage\",\"id\":\"a\"}}}")) is .Ok(_)
+    assert (try codex_update(mut turn,mut feed,"$prefix\"b\",\"delta\":\"wrong\"}}")) is .Ok(_)
+    assert (try codex_update(mut turn,mut feed,"$prefix\"a\",\"delta\":\"test\"}}")) is .Ok(_)
+    assert feed.text=="test" && turn.result.result=="" && !turn.done
+    assert (try codex_update(mut turn,mut feed,"{\"method\":\"item/completed\",\"params\":{\"threadId\":\"demo\",\"item\":{\"type\":\"agentMessage\",\"id\":\"a\",\"text\":\"final\"}}}")) is .Ok(_)
+    assert turn.result.result=="final"
+}

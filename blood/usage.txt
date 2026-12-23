@@ -32,6 +32,7 @@ Use - as the file to read from stdin, and -o - to write to stdout.
 When running:
       --live            show it on a page in your browser, and answer there
       --tui             review once, follow the workflow and answer decision steps
+      --stream          open --tui with Codex app-server for read-only GPT text steps
       --no-open         print the address instead of opening it (also for edit --browser, review and architecture)
       --plan            only show what would run
       --set name=value  answer an input or a question, instead of being asked
