@@ -81,7 +81,7 @@ export async function openDrafts(samples) {
 
 export function bridge(link) {
   const match = /^(?:https?:\/\/[^#]+#connect=)?(\d{1,5})\.([a-f0-9]{64})$/.exec(link.trim())
-  if (!match || Number(match[1])>65535) throw Error('Paste the complete link printed by braki edit.')
+  if (!match || Number(match[1])>65535) throw Error('Paste the complete link printed by braki edit --browser.')
   async function post(path,body) {
     let result
     try {

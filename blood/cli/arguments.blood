@@ -7,7 +7,7 @@ pub struct Arguments {
     pub dark:bool=false
     pub root:str=""
     pub context:str=""
-    pub discover:bool=false, pub plain:bool=false
+    pub discover:bool=false, pub plain:bool=false, pub browser:bool=false
     pub allow_code:bool=false
     pub safe:bool=false
     pub settings:Settings=Settings {}
@@ -61,6 +61,7 @@ priv fn flag(mut a:Arguments, option:str)->bool {
         "--allow-code" => a.allow_code=true,
         "--safe" => a.safe=true,
         "--plain" => a.plain=true,
+        "--browser" => a.browser=true,
         "--tui" => a.settings.tui=true,
         "--live" => a.settings.live=true,
         "--from-editor" => { a.settings.live=true; a.settings.from_editor=true },
@@ -109,6 +110,7 @@ pub fn arguments(args:Vec<str>)->Arguments fails { Usage } {
 
 pub fn validate_cli(a:Arguments)->str {
     let cmd=if a.words.is_empty() {""} else {a.words[0]}
+    if a.browser && cmd!="edit" {return "--browser is only for braki edit"}
     if a.plain && cmd!="view" {return "--plain is only for braki view"}
     if cmd=="view" && (a.allow_code || a.output!="" || a.format!="") {return "view draws in the terminal without code templates or output files"}
     if a.settings.tui {

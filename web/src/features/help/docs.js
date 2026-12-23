@@ -219,19 +219,19 @@ Braki saves edits to IndexedDB in this browser profile. No sign-in or cloud uplo
 Open a terminal in your project folder. ${previewOrigin ? 'For this local preview, set ¦BRAKI_EDITOR_ORIGIN¦ to ¦' + previewOrigin + '¦ in that terminal first. ' : ''}Run this command to open a connected tab.
 
 ~~~sh
-braki edit
+braki edit --browser
 ~~~
 
 Leave the terminal open. It keeps the folder connected until you press **Ctrl+C**. Use another terminal for other commands. Allow local network access if the browser asks. A connected tab can read and save .braki files in the connected folders and request runs. Workflows start in the folder you connected.
 
 ## Choose your folders
-¦braki edit¦ lists diagrams directly in the project root, ¦.braki/¦ and ¦diagrams/¦. Expand a folder in the sidebar to see its files. **New diagram** defaults to ¦.braki/¦, created on first save. Use **Save in** to choose a different location. Existing files stay where they are.
+¦braki edit --browser¦ lists diagrams directly in the project root, ¦.braki/¦ and ¦diagrams/¦. Expand a folder in the sidebar to see its files. **New diagram** defaults to ¦.braki/¦, created on first save. Use **Save in** to choose a different location. Existing files stay where they are.
 
-Use ¦braki edit .¦ for just the current folder or ¦braki edit diagrams¦ for just that folder.
+Use ¦braki edit --browser .¦ for just the current folder or ¦braki edit --browser diagrams¦ for just that folder.
 
-Use ¦braki edit --discover¦ to scan subfolders too. This skips linked folders, hidden folders except ¦.braki/¦ and common dependency and build folders. It includes diagrams ignored by Git. Known folders update automatically. Choose **Rescan** to find new folders. Scans cover up to 4,096 subfolders and 16 levels. If the scan is partial, connect a smaller folder with ¦braki edit docs --discover¦. Relative links can embed drawings in the same folder or a subfolder.
+Use ¦braki edit --browser --discover¦ to scan subfolders too. This skips linked folders, hidden folders except ¦.braki/¦ and common dependency and build folders. It includes diagrams ignored by Git. Known folders update automatically. Choose **Rescan** to find new folders. Scans cover up to 4,096 subfolders and 16 levels. If the scan is partial, connect a smaller folder with ¦braki edit --browser docs --discover¦. Relative links can embed drawings in the same folder or a subfolder.
 
-To stay in this tab, run ¦braki edit --no-open¦ and paste the private link into **Connect CLI**. Keep the link secret. The terminal prints a separate link for each live run with this option.
+To stay in this tab, run ¦braki edit --browser --no-open¦ and paste the private link into **Connect CLI**. Keep the link secret. The terminal prints a separate link for each live run with this option.
 
 ## Check your CLI
 Run ¦braki --help¦ and look for ¦edit¦. If you see “can't read edit”, an older CLI may be treating the command as a filename. In PowerShell, use ¦Get-Command braki -All¦ to see installed copies. To run an executable in the current folder, use ¦.\\braki.exe edit¦.
@@ -252,7 +252,7 @@ braki check release-pipeline.braki and fix any errors.
 
 External edits appear automatically. If a block or connection panel is open, **Changed on disk** lets you finish reading or editing. Close the panel to load the latest version, or use **Apply to copy** to keep your edits in a separate browser draft. If an unsaved change already conflicts with a disk edit, saving pauses. Save your version as a new draft before reloading. The session link stays in this tab's session storage until you disconnect or close the tab.`,
   'Running workflows': `## Run Software factory
-This example uses Node.js and Claude Haiku through a signed-in Claude CLI. Agent calls use your account and can read files in the working folder. Start ¦braki edit¦ in an empty folder. Open **Software factory**, choose **Run**, then **Save copy to CLI**. Review the commands and prompts on the live page.
+This example uses Node.js and Claude Haiku through a signed-in Claude CLI. Agent calls use your account and can read files in the working folder. Start ¦braki edit --browser¦ in an empty folder. Open **Software factory**, choose **Run**, then **Save copy to CLI**. Review the commands and prompts on the live page.
 
 Keep the default cap of **30** seconds and approve the canary. The six delays add up to 90 seconds, inside the 100-second delivery budget. Try **60** to exceed the budget and follow the rollback to the incident note. Decline approval to put the change on hold. All deliveries and releases are simulated. Nothing is published.
 

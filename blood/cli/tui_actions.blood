@@ -1,0 +1,227 @@
+namespace braki_cli
+
+pub struct TuiEditResult {pub action:str="quit",pub source:str="",pub message:str=""}
+priv struct TuiPrompt {
+    stage:str="",title:str="",options:Vec<str> = [],pos:u64=0,text:str="",multi:bool=false
+}
+priv struct TuiDoc {
+    d:braki.Diagram,source:str,file:str,before:str,new_file:bool,editing:bool
+    v:TuiView=TuiView {},finding:bool=false,action:str=""
+    undo:Vec<str> = [],redo:Vec<str> = []
+    prompt:TuiPrompt=TuiPrompt {},idx:braki.TuiIndex=braki.TuiIndex {}
+    kind:str="",label:str="",branch:bool=false,work:str="",outcome:str="",dest:str=""
+    ids:Vec<str> = [],span:braki.TuiSpan=braki.TuiSpan {a:0,b:0}
+    drag:str="",origin:TuiBox=TuiBox {},start:TuiKey=TuiKey {}
+}
+priv fn tui_dirty(doc:TuiDoc)->bool {doc.new_file || doc.source!=doc.before}
+priv fn tui_error(d:braki.Diagram)->str {
+    for diag in d.diagnostics {if !diag.warning {return "Line ${diag.line}  ${diag.message}"}}
+    ""
+}
+
+priv fn tui_apply(mut doc:TuiDoc,src:str,focus:str,mode:str) needs {std.sys.Host} {
+    if doc.source==src {return}
+    let d=cli_compile(src,doc.file,Arguments {})
+    let error=tui_error(d)
+    if mode=="canvas" && error!="" {doc.v.message="Unchanged   $error";return}
+    if mode=="undo" {doc.redo.push(doc.source.clone())}
+    else {
+        if mode!="redo" {doc.redo.clear()}
+        if doc.undo.len()>=64 {doc.undo=doc.undo.slice(1,doc.undo.len())}
+        doc.undo.push(doc.source.clone())
+    }
+    doc.source=src.clone()
+    doc.d=move d
+    doc.v.pins=tui_pins(src)
+    doc.v.message=error
+    if doc.v.scope!="" && tui_target(doc.d,doc.v.scope).kind!="group" {doc.v.scope="";doc.v.expanded=Set.new()}
+    if focus!="" && tui_target(doc.d,focus).id!="" {tui_select(doc.d,mut doc.v,focus)}
+}
+priv fn tui_pick(mut doc:TuiDoc,stage:str,title:str,options:Vec<str>) {
+    doc.prompt=TuiPrompt {stage:stage.clone(),title:title.clone(),options:options.clone()}
+}
+priv fn tui_field(mut doc:TuiDoc,stage:str,title:str) {
+    doc.prompt=TuiPrompt {stage:stage.clone(),title:title.clone()}
+}
+priv fn tui_edit_field(mut doc:TuiDoc,stage:str,title:str,span:braki.TuiSpan) {
+    doc.span=span.clone()
+    let value=doc.source[span.a..span.b].clone()
+    doc.prompt=TuiPrompt {stage:stage.clone(),title:title.clone(),pos:value.len(),text:value,multi:true}
+}
+priv fn tui_add(mut doc:TuiDoc) needs {std.sys.Host} {
+    let name=std.json.encode(doc.label.trim())
+    let id=braki.tui_identifier(doc.label,doc.source)
+    let kind=doc.kind
+    let block=if kind=="group" {"group[$name] {\n  ${id}_start = start[Start]\n}"} else if tui_runnable(kind) {
+        "${kind}($name, ${std.json.encode(doc.work)})"
+    } else {"${kind}[$name]"}
+    let t=tui_target(doc.d,doc.v.selected)
+    let statement="$id = $block"
+    if doc.branch {statement.push("\n{${t.id}${doc.outcome}} > {$id}")}
+    let parent=if t.id=="" {doc.v.scope} else {t.parent}
+    let next=braki.tui_append(doc.source,doc.idx,parent,statement)
+    tui_apply(mut doc,next,id,"canvas")
+}
+priv fn tui_runnable(kind:str)->bool {kind!="" && " run ask input claude gpt grok prompt ".contains(" $kind ")}
+priv fn tui_after_outcome(mut doc:TuiDoc) needs {std.sys.Host} {
+    if doc.dest!="" {tui_field(mut doc,"edge","Connection label   ·   Enter for none")}
+    else {tui_add(mut doc)}
+}
+priv fn tui_choose_outcome(mut doc:TuiDoc) needs {std.sys.Host} {
+    let kind=tui_target(doc.d,doc.v.selected).kind
+    if kind=="ask" || kind=="if" {tui_pick(mut doc,"outcome","Follow which outcome?",["Always","yes","no","Custom"])}
+    else if tui_runnable(kind) && kind!="input" {tui_pick(mut doc,"outcome","Follow which outcome?",["Always","ok","failed","Custom"])}
+    else {tui_after_outcome(mut doc)}
+}
+priv fn tui_new_block(mut doc:TuiDoc) needs {std.sys.Host} {
+    if doc.branch {tui_choose_outcome(mut doc)} else {tui_add(mut doc)}
+}
+priv fn tui_actions()->Vec<str> {
+    ["a  Add a block","b  Add a connected block","g  Create a group","r  Rename","v  Change color",
+     "c  Connect","w  Edit or remove a connection","f  Edit step instructions","R  Run saved workflow",
+     "d  Delete","L  Save layout direction","x  Expand or collapse","X  Toggle all groups",
+     "e  Edit source",":  Insert Braki statement","u  Undo","U  Redo","t  Theme"]
+}
+priv fn tui_command(mut doc:TuiDoc,key:str) needs {std.sys.Host} {
+    doc.v.message=""
+    let err=tui_error(doc.d)
+    let id=doc.v.selected.clone()
+    if key=="save" {
+        if err!="" {doc.v.message=err} else {doc.action="save"}
+        return
+    }
+    if key=="R" || key=="run" {
+        if tui_dirty(doc) {doc.v.message="Save with Ctrl+S before running"}
+        else if err!="" {doc.v.message=err} else {doc.action="run"}
+        return
+    }
+    if key=="u" || key=="undo" {let src=doc.undo.pop() ?? return;tui_apply(mut doc,src,id,"undo");return}
+    if key=="U" || key=="redo" {let src=doc.redo.pop() ?? return;tui_apply(mut doc,src,id,"redo");return}
+    if key==" " || key=="actions" || key=="?" {tui_pick(mut doc,"actions","Graph actions",tui_actions());return}
+    if key==":" {tui_field(mut doc,"statement","Add a Braki statement   ·   start = [Start]");return}
+    doc.idx=braki.tui_index(doc.source,doc.d.files,id)
+    if key=="e" {
+        let i=doc.idx.items.get(id) ?? braki.Item {node:braki.Node {}}
+        doc.prompt=TuiPrompt {stage:"source",title:"[braki]   ${doc.file}   /   Source",text:doc.source.clone(),pos:i.node.start,multi:true}
+        return
+    }
+    if err!="" {doc.v.message="Fix the source with e before editing the canvas";return}
+    if key=="L" {
+        if doc.d.layout=="sequence" {doc.v.message="Sequence diagrams follow source order";return}
+        tui_pick(mut doc,"layout","Save auto-layout direction",["Down","Right"])
+        return
+    }
+    doc.outcome="";doc.dest="";doc.branch=key=="b";doc.work=""
+    if (key=="b" || key=="c") && (id=="" || id.starts_with("#")) {doc.v.message="Name this block in Source before connecting it";return}
+    if key=="g" {doc.kind="group";tui_field(mut doc,"label","braki.Group name");return}
+    if key=="a" || key=="b" {
+        tui_pick(mut doc,"kind","Add a block",["Step","Decision","Note","Service","Database","Queue","Person","Cloud","End","Input","Script","Human approval","Claude","GPT","Grok","Agent"])
+        return
+    }
+    let it=doc.idx.items.get(id) ?? return
+    match key {
+        "r"=>tui_field(mut doc,"rename","Rename   ·   ${it.node.label}"),
+        "v"=>tui_pick(mut doc,"color","braki.Node color",["teal","blue","purple","pink","red","orange","yellow","green","gray","Custom hex"]),
+        "d"|"delete"=>{
+            if !it.alone {doc.v.message="Edit this chain in Source to keep its other steps";return}
+            tui_pick(mut doc,"delete","Delete block, contents and links?",["Cancel","Delete"])
+        },
+        "f"=>{
+            let .Some(span)=braki.tui_work(doc.source,it) else {doc.v.message="Use Source to add instructions to this block";return}
+            tui_edit_field(mut doc,"replace","Step instructions   ·   Braki string contents",span)
+        },
+        "w"=>{
+            let options:Vec<str> = []
+            for s in doc.idx.links {options.push(doc.source[s.a..s.b].clone())}
+            if options.is_empty() {doc.v.message="Use Source for chained arrows";return}
+            tui_pick(mut doc,"link","Choose connection",options)
+        },
+        "c"=>{
+            doc.ids.clear()
+            let labels:Vec<str> = []
+            for t in tui_targets(doc.d) {
+                if t.id!=id && !t.id.starts_with("#") {doc.ids.push(t.id.clone());labels.push("${t.label}   ${t.id}")}
+            }
+            if labels.is_empty() {doc.v.message="Use b to add a connected node";return}
+            tui_pick(mut doc,"destination","Connect to",labels)
+        },
+        _=>{}
+    }
+}
+
+priv fn tui_submit(mut doc:TuiDoc,p:TuiPrompt) needs {std.sys.Host} {
+    let key=p.stage
+    let text=if p.options.is_empty() {p.text} else {p.options[p.pos]}
+    let src=doc.source.clone()
+    let id=doc.v.selected.clone()
+    let next=""
+    let it=doc.idx.items.get(id) ?? braki.Item {node:braki.Node {}}
+    match key {
+        "discard"=>{if text=="discard" {doc.action="quit"};return},
+        "kind"=>{
+            let kinds=["","if","note","api","db","queue","user","cloud","end","input","run","ask","claude","gpt","grok","prompt"]
+            doc.kind=kinds[p.pos].clone()
+            tui_field(mut doc,"label","Block name")
+            return
+        },
+        "label"=>{
+            if text.trim()=="" {return}
+            doc.label=text.clone()
+            if tui_runnable(doc.kind) {
+                let title=match doc.kind {"run"=>"Command to run","input"=>"Default value","ask"=>"Question",_=>"Agent instructions"}
+                tui_field(mut doc,"work",title)
+            } else {tui_new_block(mut doc)}
+            return
+        },
+        "work"=>{
+            if text.trim()=="" && doc.kind!="input" {doc.v.message="Enter instructions for a runnable step";return}
+            doc.work=text.clone()
+            tui_new_block(mut doc)
+            return
+        },
+        "destination"=>{doc.dest=doc.ids[p.pos].clone();tui_choose_outcome(mut doc);return},
+        "outcome"=>{
+            if p.pos==3 {tui_field(mut doc,"custom","Outcome");return}
+            if p.pos!=0 {doc.outcome=":$text"}
+            tui_after_outcome(mut doc)
+            return
+        },
+        "custom"=>{
+            if text.trim()=="" || text.contains("}") {return}
+            doc.outcome=":${text.trim()}"
+            tui_after_outcome(mut doc)
+            return
+        },
+        "edge"=>{
+            let arrow=if text=="" {">"}else{"-${std.json.encode(text)}>"}
+            next=braki.tui_append(src,doc.idx,"","{$id${doc.outcome}} $arrow {${doc.dest}}")
+        },
+        "link"=>{doc.span=doc.idx.links[p.pos].clone();tui_pick(mut doc,"link-action","Connection",["Edit endpoints, outcome or style","Remove connection"]);return},
+        "link-action"=>{
+            let span=doc.span.clone()
+            if p.pos==0 {tui_edit_field(mut doc,"replace","Connection   ·   {from:outcome} -label> {to}",span);return}
+            next=braki.tui_replace(src,span.a,span.b,"")
+        },
+        "replace"=>next=braki.tui_replace(src,doc.span.a,doc.span.b,text),
+        "layout"=>{
+            let ids:Vec<str> = []
+            for t in tui_targets(doc.d) {if t.parent==doc.v.scope && t.kind!="note" {ids.push(t.id.clone())}}
+            next=tui_repin(braki.tui_direction(src,text.lower()),ids,.None)
+            doc.v.direction=""
+        },
+        "rename"=>{if text.trim()=="" {return};next=braki.tui_rename(src,it,text)},
+        "color"|"hex"=>{
+            if text=="Custom hex" {tui_field(mut doc,"hex","Color   #RRGGBB");return}
+            if key=="hex" && (text.len()!=7 || !text.starts_with("#") || braki.hex_color(text)=="") {doc.v.message="Use a color such as #3db8ff";return}
+            next=braki.tui_color_source(src,it,text)
+        },
+        "delete"=>{
+            if p.pos==0 {return}
+            next=tui_repin(braki.tui_remove_source(src,it,doc.idx.links),[id.clone()],.None)
+        },
+        "source"=>{tui_apply(mut doc,text,id,"source");return},
+        "statement"=>{if text.trim()=="" {return};next=braki.tui_append(src,doc.idx,"",text)},
+        _=>return
+    }
+    tui_apply(mut doc,next,id,"canvas")
+}

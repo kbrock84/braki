@@ -26,3 +26,15 @@ priv fn tui_pins(src:str)->Map<str,TuiBox> {
     for hint in tui_hints(src) {if !result.contains(hint.id) {result.insert(hint.id.clone(),hint.point)}}
     result
 }
+priv fn tui_repin(src:str,ids:Vec<str>,point:Option<TuiBox>)->str {
+    let next=src.clone()
+    for hint in tui_hints(src) {
+        if ids.contains(hint.id) {next=braki.tui_replace(next,hint.span.a,hint.span.b,"")}
+    }
+    if point is .Some(p) && !ids.is_empty() {
+        let eol=braki.tui_eol(src)
+        if !next.ends_with("\n") {next.push(eol)}
+        next.push("// @position ${ids[0]} ${p.x*10} ${p.y*26}$eol")
+    }
+    next
+}

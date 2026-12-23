@@ -1,15 +1,15 @@
 namespace braki
 
 priv struct ParsedCell { id:str, listed:bool, at:u64 }
-priv struct Item {
-    node:Node
+pub struct Item {
+    pub node:Node
     words:Vec<str> = []
     path:str=""
     label_start:u64=0
     label_end:u64=0
     first:u64=0
     last:u64=0
-    alone:bool=false
+    pub alone:bool=false
     body:Vec<Vec<ParsedCell>> = []
 }
 priv struct Endpoint { id:str, outcome:str="", ref_only:bool=false, start:u64=0 }

@@ -1,5 +1,29 @@
 namespace braki_cli
 
+test "terminal edits preserve instructions, comments and neighbouring styles" {
+    let src="diagram[Example](down)\r\na = run(\"Build\", \"echo red\")(blue dashed) // keep\r\nb = [Tests]\r\n{a:ok} > {b}\r\n"
+    let idx=braki.tui_index(src,Map.new(),"a")
+    let it=idx.items.get("a")?
+    assert braki.tui_rename(src,it,"Compile")==src.replace("Build","Compile")
+    assert braki.tui_color_source(src,it,"pink")==src.replace("blue","pink")
+    assert braki.tui_direction(src,"right")==src.replace("down","right")
+    assert idx.links.len()==1
+    let work=braki.tui_work(src,it)
+    assert work.is_some()
+    if work is .Some(span) {assert src[span.a..span.b]=="echo red"}
+    let next=braki.tui_remove_source(src,it,idx.links)
+    assert !next.contains("run(") && next.contains("b = [Tests]") && !next.contains("{a:ok}")
+}
+
+test "moving a block leaves notes and embedded prompt examples alone" {
+    let src="a = ask(\"Go?\", \"Read this\n// @position a 40 78\n\")\n// @position memo 10 26\n// @studio {}\n"
+    let moved=tui_repin(src,["a"],.Some(TuiBox {x: -8,y:2}))
+    let pins=tui_pins(moved)
+    assert pins.get("a")?.x== -8 && pins.get("a")?.y==2
+    assert pins.get("memo")?.y==1
+    assert tui_repin(moved,["a"],.None)==src
+}
+
 test "keyboard navigation enters groups and expand all stops after one level" {
     let d=braki.Diagram {groups:[braki.Group {id:"service"},braki.Group {id:"queue",group:"service"}],
         nodes:[braki.Node {id:"job",group:"queue",label:"Background job"}]}

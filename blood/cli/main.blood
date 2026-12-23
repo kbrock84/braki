@@ -93,7 +93,13 @@ priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.os.Libc, TuiWin, std
                 if n==1 {return cli_error("which file should be viewed?")}
                 return process_file(a,arg,false,false)
             },
-            "edit" => return serve_editor(arg,a.discover,a.settings.open),
+            "edit" => {
+                if a.browser {return serve_editor(arg,a.discover,a.settings.open)}
+                if !a.settings.open || !std.sys.Stdio.is_tty(0) || !std.sys.Stdio.is_tty(1) {
+                    return cli_error("braki edit needs an interactive terminal. Use braki edit --browser to connect braki.dev")
+                }
+                return tui_project(arg,a.discover)
+            },
             "architecture" => return investigate(arg,a),
             "review" => {
                 if n==1 {return cli_error("supply a patch file or pipe a diff with git diff | braki review -")}

@@ -1,52 +1,139 @@
 namespace braki_cli
 
-pub fn tui_view(d:braki.Diagram,source:str,theme:str)->u8 needs {std.sys.Host,std.os.Libc, TuiWin} {
-    if tui_targets(d).is_empty() {return cli_error("this diagram is empty")}
-    let v=TuiView {}
-    let finding=false
-    if !std.sys.Stdio.is_tty(0) || !std.sys.Stdio.is_tty(1) {return cli_error("needs an interactive terminal")}
+priv fn tui_move(mut doc:TuiDoc,f:TuiFrame,k:TuiKey)->bool needs {std.sys.Host} {
+    if doc.d.layout=="sequence" {return false}
+    let id=doc.v.selected.clone()
+    let p=TuiBox {}
+    if k.key=="click" {
+        doc.drag=""
+        if !doc.v.expanded.is_empty() {return false}
+        let hit=tui_hit(doc.v,f,k)
+        if hit=="" {return false}
+        let pos=f.boxes.get(hit) ?? return false
+        if tui_target(doc.d,hit).kind=="group" && k.x>=pos.x+pos.w-3 {return false}
+        doc.drag=hit.clone()
+        doc.origin=TuiBox {x:pos.x-f.off_x,y:pos.y-f.off_y}
+        doc.start=k.clone()
+        return true
+    }
+    if (k.key=="drag" || k.key=="release") && doc.drag!="" {
+        id=doc.drag.clone()
+        if k.key=="release" {doc.drag=""}
+        if k.x==doc.start.x && k.y==doc.start.y && k.key=="release" {
+            doc.v.pins=tui_pins(doc.source)
+            if id==doc.v.selected {tui_open(doc.d,mut doc.v)} else {tui_select(doc.d,mut doc.v,id)}
+            return true
+        }
+        p.x=doc.origin.x+k.x-doc.start.x
+        p.y=doc.origin.y+k.y-doc.start.y
+    } else {
+        if doc.drag!="" {doc.drag="";doc.v.pins=tui_pins(doc.source)}
+        if !k.key.starts_with("shift-") {return false}
+        if !doc.v.expanded.is_empty() {doc.v.message="Collapse frames or open the group before moving a block";return true}
+        let pos=f.boxes.get(id) ?? return true
+        p.x=pos.x-f.off_x
+        p.y=pos.y-f.off_y
+        match k.key {"shift-left"=>p.x-=1,"shift-right"=>p.x+=1,"shift-up"=>p.y-=1,"shift-down"=>p.y+=1,_=>return false}
+    }
+    if id.starts_with("#") && tui_target(doc.d,id).kind!="note" {doc.v.message="Give this block a name in Source before moving it";return true}
+    if k.key=="drag" {doc.v.pins.insert(id.clone(),p);return true}
+    let next=tui_repin(doc.source,[id.clone()],.Some(p))
+    tui_apply(mut doc,next,id,"canvas")
+    doc.v.message="Moved   ·   Shift+L to auto-layout"
+    true
+}
+priv fn tui_handle(mut doc:TuiDoc,f:TuiFrame,mut preview:TuiPreview,event:TuiKey,w:i64,h:i64) needs {std.sys.Host} {
+    let k=event.clone()
+    if doc.prompt.stage!="" {
+        let action=if !doc.prompt.options.is_empty() {tui_choose(mut doc.prompt,k,w,h)}
+        else if k.key=="esc" || k.key=="interrupt" {"cancel"}
+        else if k.key=="apply" || (k.key=="enter" && !doc.prompt.multi) {"apply"}
+        else {
+            let multi=doc.prompt.multi
+            tui_type(mut doc.prompt.text,mut doc.prompt.pos,k,multi)
+            return
+        }
+        if action=="" {return}
+        let prompt=doc.prompt.clone()
+        doc.prompt=TuiPrompt {}
+        if action=="cancel" {return}
+        if prompt.stage!="actions" {tui_submit(mut doc,prompt);return}
+        k=TuiKey {key:prompt.options[prompt.pos][0..1].clone()}
+    }
+    let navigating=!doc.v.details && !doc.finding && !doc.v.panel_help
+    if doc.editing && navigating && k.key=="click" && k.y==h-1 && !preview.active {
+        k=TuiKey {key:tui_button(w,k.x)}
+    }
+    if preview.active || (!doc.finding && k.key=="t") {tui_preview(mut doc.v,mut preview,k.key);return}
+    if k.key=="interrupt" || (!doc.finding && k.key=="q") {
+        if doc.editing && tui_dirty(doc) {tui_field(mut doc,"discard","Unsaved changes. Type discard to close.")}
+        else {doc.action="quit"}
+        return
+    }
+    if navigating && tui_inspector_click(doc.d,mut doc.v,f,k,w,h) {return}
+    if doc.editing && navigating {
+        if tui_move(mut doc,f,k) {return}
+        let cmds:Vec<str> = ["save","delete","undo","redo","run","actions"," ","?",":","e","g","b","a","c","w","r","R","v","f","u","U","L","d"]
+        if cmds.contains(k.key) {
+            tui_command(mut doc,k.key)
+            return
+        }
+    }
+    if !doc.finding {doc.v.message=""}
+    tui_navigate(doc.d,mut doc.v,f,k,mut doc.finding)
+}
+priv fn tui_fail(message:str)->TuiEditResult {TuiEditResult {action:"error",message:message.clone()}}
+priv fn tui_console(mut doc:TuiDoc,theme:str)->TuiEditResult needs {std.sys.Host,std.os.Libc, TuiWin} {
+    if !std.sys.Stdio.is_tty(0) || !std.sys.Stdio.is_tty(1) {return tui_fail("needs an interactive terminal")}
     let fd=std.os.from_raw(0i32)
     defer {let _=std.os.into_raw(move fd)}
-    let saved=std.sys.Tty.raw_mode(fd) ?? return cli_error("cannot enter raw mode")
+    let saved=std.sys.Tty.raw_mode(fd) ?? return tui_fail("cannot enter raw mode")
     defer {std.sys.Tty.restore(fd,saved) ?? ()}
     defer {tui_end()}
-    if !tui_begin() {return cli_error("cannot start terminal")}
+    if !tui_begin() {return tui_fail("cannot start terminal")}
     let preview=TuiPreview {}
     let decoder=TuiDecoder {}
     let frame=TuiFrame {}
     let last_w=0u64
     let last_h=0u64
     let dirty=true
-    v.indexed=tui_indexed()
+    doc.v.indexed=tui_indexed()
     let chosen=if theme=="" {tui_theme_saved()} else {theme.clone()}
-    v.theme=if chosen.starts_with("{") {chosen.clone()}else{tui_theme_load(chosen)}
-    if tui_palette(v.theme).is_none() {v.theme="crt"}
-    v.pins=tui_pins(source)
-    while true {
-        let size=tui_size(0i32) ?? return cli_error("cannot read terminal dimensions")
+    doc.v.theme=if chosen.starts_with("{") {chosen.clone()}else{tui_theme_load(chosen)}
+    if tui_palette(doc.v.theme).is_none() {doc.v.theme="crt"}
+    doc.v.pins=tui_pins(doc.source)
+    while doc.action=="" {
+        let size=tui_size(0i32) ?? return tui_fail("cannot read terminal dimensions")
         let w=std.num.min<u64>(size.cols.to_u64(),400)
         let h=std.num.min<u64>(size.rows.to_u64(),150)
         let small=w<12 || h<6
         if dirty || w!=last_w || h!=last_h {
             if small {frame=TuiFrame {text:"\x1b[2JResize"}}
             else {
-                if preview.active {v.message="← → preview   Enter save   Esc cancel"}
-                frame=tui_frame(d,v,w,h)
-                v.selected=frame.selected.clone()
+                doc.v.mode=if doc.editing {if tui_dirty(doc) {"EDIT *"} else {"EDIT"}} else {"VIEW"}
+                frame=tui_frame(doc.d,doc.v,w,h)
+                doc.v.selected=frame.selected.clone()
+                tui_paint(doc,preview,mut frame,w.to_i64(),h.to_i64())
             }
-            if !tui_present(frame.text,v.mouse) {return cli_error("cannot draw terminal")}
+            if !tui_present(frame.text,doc.v.mouse) {return tui_fail("cannot draw terminal")}
             dirty=false
             last_w=w;last_h=h
         }
         for k in tui_read_keys(mut decoder,180) {
-            if k.key=="eof" {return cli_error("terminal closed")}
+            if k.key=="eof" {return tui_fail("terminal closed")}
             if small && k.key!="interrupt" && k.key!="q" && k.key!="esc" {continue}
-            if k.key=="interrupt" || (!finding && k.key=="q") {return 0}
-            if !finding && tui_inspector_click(d,mut v,frame,k,w.to_i64(),h.to_i64()) {dirty=true;continue}
-            if preview.active || (!finding && k.key=="t") {tui_preview(mut v,mut preview,k.key)}
-            else {tui_navigate(d,mut v,frame,k,mut finding)}
+            tui_handle(mut doc,frame,mut preview,k,w.to_i64(),h.to_i64())
+            if doc.action!="" {break}
             dirty=true
         }
     }
+    TuiEditResult {action:doc.action.clone(),source:doc.source.clone()}
+}
+
+pub fn tui_view(d:braki.Diagram,source:str,theme:str)->u8 needs {std.sys.Host,std.os.Libc, TuiWin} {
+    if tui_targets(d).is_empty() {return cli_error("this diagram is empty")}
+    let doc=TuiDoc {d:d.clone(),source:source.clone(),before:"",new_file:false,file:"",editing:false}
+    let result=tui_console(mut doc,theme)
+    if result.action=="error" {return cli_error(result.message)}
     0
 }
