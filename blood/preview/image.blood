@@ -1,0 +1,24 @@
+namespace braki_preview
+
+// No file map, editor metadata requests, script execution or host capabilities.
+// A negative count denotes a plain text diagnostic, positive counts denote SVG.
+@export("preview_source")
+pub fn preview_source(input:[u8],mut out:[u8],dark:u32)->i32 {
+    let source=std.text.from_utf8_slice(input) ?? return 0
+    let diagram=braki.compile(source,"diagram",Map.new(),true)
+    let result=""
+    for issue in diagram.diagnostics {
+        if !issue.warning {
+            result.push("diagram:${issue.line}:${issue.column}: ${issue.message}\n")
+            if !issue.hint.is_empty() {result.push("${issue.hint}\n")}
+        }
+    }
+    let valid=result.is_empty()
+    if valid { result=braki.render(diagram,dark!=0,false,false,true) }
+    let bytes:[u8]=result
+    if bytes.len()<=out.len() {
+        for i in 0..bytes.len() {out[i]=bytes[i]}
+    }
+    let size=bytes.len().to_i32()
+    if valid {size} else {-size}
+}

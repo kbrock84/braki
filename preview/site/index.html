@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Braki · Image URLs</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header><div><b><span>[</span>braki<span>]</span></b><span class="where">Image URLs</span></div>
+    <a href="/llms.txt" target="_blank" rel="noopener">Agent guide ↗</a>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>Render a diagram</h1>
+      <span class="local">Local preview</span>
+    </div>
+    <p>Each URL contains the full diagram. Use public examples only.</p>
+    <section class="studio">
+      <div class="pane">
+        <div class="bar"><label for="source">Braki source</label>
+          <select id="example" aria-label="Try an example"></select>
+        </div>
+        <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      </div>
+      <div class="pane">
+        <div class="bar">Preview
+          <div class="switch" role="group" aria-label="Image background">
+            <button id="light" aria-pressed="false">Light</button>
+            <button id="dark" aria-pressed="true">Dark</button>
+          </div>
+        </div>
+        <div id="canvas">
+          <img id="diagram" alt="Rendered Braki diagram" hidden>
+          <pre id="error" role="alert"></pre>
+        </div>
+      </div>
+    </section>
+    <section class="output">
+      <div class="bar"><label for="url">Image URL</label><span id="count"></span></div>
+      <textarea readonly id="url" rows="3" spellcheck="false"></textarea>
+      <div class="tools">
+        <a id="open" target="_blank" rel="noopener">Open SVG ↗</a>
+        <span role="status" id="status"></span>
+        <button id="instructions" disabled>Copy agent guide</button>
+        <button id="copy" disabled>Copy URL</button>
+      </div>
+    </section>
+    <footer>Links work on this machine only. GitHub can fetch images once the renderer has a public address.</footer>
+  </main>
+</body>
+</html>
