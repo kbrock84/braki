@@ -7,7 +7,18 @@ priv fn run_display(words:Vec<braki.RunWord>)->str {
 }
 
 pub fn workflow_plan(d:braki.Diagram, settings:Settings)->str {
-    let plan=braki.run_build(d,settings.agent)
+    run_plan_text(braki.run_build(d,settings.agent),settings,Map.new())
+}
+
+priv fn run_input_summary(step:braki.RunStep,value:str)->str {
+    let hint="${step.node.id} ${step.label}".lower()
+    for key in ["password","passphrase","token","secret","credential","api key","api_key","apikey","private key"] {
+        if hint.contains(key) {return "[provided, hidden]"}
+    }
+    std.json.encode(value)
+}
+
+priv fn run_plan_text(plan:braki.RunPlan,settings:Settings,values:Map<str,braki.RunValue>)->str {
     let out=""
     let order=plan.inputs.clone()
     let scripts=false
@@ -22,10 +33,18 @@ pub fn workflow_plan(d:braki.Diagram, settings:Settings)->str {
         let text=step.text.clone()
         if what=="" { continue }
         if what=="input" {
-            what="asks you for a value"
-            if step.node.has_text { text="usually: $text" }
+            if values.get_view(step.node.id) is .Some(value) {
+                what="input ${step.node.id} = ${run_input_summary(step,value.result)}"
+                text=""
+            } else {
+                what="asks you for a value"
+                if step.node.has_text {text="usually: $text"}
+            }
         } else if what=="ask" {
             what="asks you"
+            if settings.tui && settings.set.lookup(step.node.id) is .Some(answer) {
+                what="preset answer ${run_input_summary(step,answer)}"
+            }
         } else if what=="run" {
             scripts=true
             what="runs a command"
@@ -47,6 +66,10 @@ pub fn workflow_plan(d:braki.Diagram, settings:Settings)->str {
     if minutes.ends_with(".0") { minutes=minutes[0..minutes.len()-2].clone() }
     out.push("\n  Limits: $minutes minutes a step, ${settings.tokens} tokens")
     if rounds>0 { out.push(", $rounds rounds") }
-    if scripts { out.push("\n  Commands can do anything you can. You'll be asked about each one first.") }
+    if scripts {
+        out.push("\n  Commands can do anything you can.")
+        if settings.tui {out.push(" Approval covers all branches, retries and substituted arguments for this run.")}
+        else {out.push(" You'll be asked about each one first.")}
+    }
     braki.run_clean(out)
 }

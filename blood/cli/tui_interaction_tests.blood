@@ -132,18 +132,17 @@ test "terminal paste is never interpreted as keyboard shortcuts" {
 
 test "live approval needs a deliberate answer for every new prompt" {
     let r=TuiRun {accept_at:400000000}
-    let d=braki.Diagram {}
     let q="{\"kind\":\"permission\",\"question\":\"Start?\"}"
     let yes=TuiKey {key:"y"}
     let enter=TuiKey {key:"enter"}
-    tui_receive(d,mut r,q)
+    tui_receive(mut r,q)
     assert tui_answer(mut r,yes,1).is_none()
     assert tui_answer(mut r,enter,100000000).is_none()
     assert tui_answer(mut r,TuiKey {key:"esc"},200000000).is_none()
     assert tui_answer(mut r,enter,600000000).is_none()
     assert tui_answer(mut r,yes,600000000).is_none()
     assert (tui_answer(mut r,enter,700000000) ?? "")=="yes"
-    tui_receive(d,mut r,q)
+    tui_receive(mut r,q)
     assert tui_answer(mut r,enter,900000000).is_none()
     assert (tui_answer(mut r,TuiKey {key:"n"},1000000000) ?? "")=="no"
 }
@@ -172,16 +171,43 @@ test "scroll a graph without changing selection, then recenter" {
 
 test "run split tracks parallel completions, shows output on demand and strips escapes" {
     let d=braki.compile("[Build] > [Test]","flow.braki",Map.new(),false)
-    let r=TuiRun {}
-    tui_receive(d,mut r,"{\"event\":\"started\",\"index\":0}")
-    tui_receive(d,mut r,"{\"event\":\"started\",\"index\":1}")
-    tui_receive(d,mut r,"{\"event\":\"finished\",\"index\":1,\"seconds\":1,\"code\":1,\"errors\":\"bad\\u001b[2J\"}")
-    tui_receive(d,mut r,"{\"event\":\"left\",\"index\":1}")
+    let r=tui_run_init(braki.run_build(d,""),false)
+    tui_receive(mut r,"{\"event\":\"started\",\"index\":0}")
+    tui_receive(mut r,"{\"event\":\"started\",\"index\":1}")
+    tui_receive(mut r,"{\"event\":\"finished\",\"index\":1,\"seconds\":1,\"code\":1,\"errors\":\"bad\\u001b[2J\"}")
+    tui_receive(mut r,"{\"event\":\"left\",\"index\":1}")
     let text=tui_run_frame(mut r,"Demo",38,6,1)
-    assert text.contains("[run] Build") && text.contains("[fail] Test") && !text.contains("bad")
+    assert text.contains("▶ run  Build") && text.contains("× fail Test") && !text.contains("bad")
     r.output=true
     let expanded=tui_run_frame(mut r,"Demo",38,6,1)
     assert expanded.contains("bad") && !expanded.contains("\x1b[2J")
+}
+
+test "status view orders a fork and join and preserves the decision" {
+    let src="a = run(\"Build\", \"echo hi\")\nb = run(\"Fast\", \"echo a\")\nc = run(\"Slow\", \"echo b\")\nd = ask(\"Ship?\")\n{a} > {b} > {d}\n{a} > {c} > {d}\n"
+    let d=braki.compile(src,"flow.braki",Map.new(),false)
+    let plan=braki.run_build(d,"")
+    assert plan.errors.is_empty()
+    let r=tui_run_init(plan,true)
+    assert r.rows.len()==4 && r.rows[3].parents=="02, 03"
+    assert r.rows[1].lane!=r.rows[2].lane
+    r.color=false
+    let graph=tui_run_frame(mut r,"Demo",44,12,0)
+    assert graph.contains("├─╮") && graph.contains("├─╯")
+    assert graph.contains("○ │") && graph.contains("│ ○")
+    r.color=true
+    tui_receive(mut r,"{\"event\":\"started\",\"index\":1}")
+    tui_receive(mut r,"{\"event\":\"started\",\"index\":2}")
+    tui_receive(mut r,"{\"event\":\"finished\",\"index\":1,\"seconds\":1,\"code\":0}")
+    let frame=tui_run_frame(mut r,"Demo",44,8,2)
+    assert frame.contains("1;36m")
+    r.output=true
+    assert tui_run_frame(mut r,"Demo",44,8,2).contains("← 02, 03")
+    assert r.rows[1].state=="ok" && r.rows[2].state=="run"
+    tui_receive(mut r,"{\"kind\":\"choice\",\"step\":3,\"question\":\"Ship?\"}")
+    assert r.rows[3].state=="ask"
+    tui_receive(mut r,"{\"event\":\"ended\",\"worked\":false}")
+    assert r.rows[3].state=="stop"
 }
 
 test "page through details in a short split without skipping rows" {
@@ -194,4 +220,45 @@ test "page through details in a short split without skipping rows" {
     assert v.scroll==2
     let next=tui_frame(d,v,42,8)
     assert next.text.contains("Second")
+}
+
+test "terminal review reflects entered values and keeps inputs in dependency order" {
+    let src="a=run(\"Prepare\", \"echo ok\")\nenv=input(\"Environment\", \"staging\")\nb=run(\"Apply\", \"echo $${env}\")\n{a} > {env} > {b}"
+    let plan=braki.run_build(braki.compile(src,"deploy.braki",Map.new(),false),"")
+    assert plan.errors.is_empty()
+    let values=Map.new<str,braki.RunValue>()
+    values.insert("env",braki.RunValue {result:"production"})
+    let text=run_plan_text(plan,Settings {tui:true},values)
+    assert text.contains("production") && !text.contains("staging")
+    let r=tui_run_init(plan,false)
+    assert r.rows[1].label=="Environment" && r.rows[2].parents=="02"
+}
+
+test "follow the remaining worker and reset a repeated decision" {
+    let r=TuiRun {}
+    for i in 0..4 {
+        r.rows.push(RunRow {label:"Task $i",state:"run"})
+        r.current.insert(i,i)
+    }
+    tui_receive(mut r,"{\"event\":\"finished\",\"index\":3,\"seconds\":1,\"code\":0}")
+    assert r.focus==0
+    let ask="{\"kind\":\"choice\",\"step\":2,\"question\":\"Continue?\"}"
+    tui_receive(mut r,ask)
+    tui_receive(mut r,"{\"event\":\"left\",\"index\":2,\"answer\":\"yes\"}")
+    tui_receive(mut r,ask)
+    assert r.rows[2].attempt==2 && r.rows[2].info==""
+    tui_receive(mut r,"{\"event\":\"failed\",\"index\":3}")
+    assert r.rows[3].state=="blocked" && !r.rows[3].info.contains("1.00s")
+}
+
+test "a compact decision joins parallel work before branching on the answer" {
+    let src="a = run(\"Build\", \"echo hi\")\nb = run(\"Fast\", \"echo a\")\nc = run(\"Slow\", \"echo b\")\nd = ask(\"Ship?\")\n{a} > {b} > {d}\n{a} > {c} > {d}\n{d:yes} > ok[Ship]\n{d:no} > end[Hold]"
+    let plan=braki.run_build(braki.compile(src,"flow.braki",Map.new(),false),"")
+    assert plan.errors.is_empty()
+    let r=tui_run_init(plan,false)
+    let small=tui_run_frame(mut r,"Demo",40,10,0)
+    assert small.contains("├─╯") && small.contains("◆─╮")
+    assert small.contains("yes › Ship") && small.contains("no › Hold")
+    let tall=tui_run_frame(mut r,"Demo",40,20,0)
+    assert tall.contains("├─╮") && !tall.contains("◆─╮")
 }

@@ -108,8 +108,11 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 
     let plan=braki.run_build(d,settings.agent)
     if !plan.errors.is_empty() { fail braki.RunError {message:plan.errors[0].message.clone()} }
     let title=if d.title=="" {"This diagram"} else {d.title}
-    let shown=braki.run_clean("$title would run in $cwd\n\n${workflow_plan(d,settings)}\n")
-    if !settings.tui {std.sys.Stdio.eprintln(shown)}
+    let shown=""
+    if !settings.tui {
+        shown=braki.run_clean("$title would run in $cwd\n\n${run_plan_text(plan,settings,Map.new())}\n")
+        std.sys.Stdio.eprintln(shown)
+    }
     if settings.show_only { return 0 }
     run_preflight(plan,settings,cwd)?
     let base=std.sys.Env.var("BRAKI_HOME") ?? ""
@@ -120,7 +123,7 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 
     }
     let desk=RunDesk {settings:settings.clone(),folder:cwd.clone(),original:cwd.clone(),home:home.clone()}
     if settings.live {live_emit(bus,"ready")}
-    if settings.from_editor || !settings.yes {
+    if !settings.tui && (settings.from_editor || !settings.yes) {
         let key=run_description_key(desk,plan)
         let req=RunQuestion {written:shown.clone(),key,always:"this exact plan, in this folder",
             missing:"nobody is here to agree to this plan; run it in a terminal, or pass --yes if you have read it"}
@@ -131,6 +134,10 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 
         let value=run_input(bus,desk,s,i)?
         if settings.live { live_emit(bus,"{\"event\":\"input\",\"index\":$i,\"value\":${std.json.encode(value)}}") }
         desk.results.insert(s.node.id.clone(),braki.RunValue {result:value.clone()})
+    }
+    if settings.tui {
+        let review=braki.run_clean("$title would run in $cwd\n\n${run_plan_text(plan,settings,desk.results)}")
+        run_review(bus,mut desk,plan,review)?
     }
     run_dir(home)?
     run_dir("$home/runs")?

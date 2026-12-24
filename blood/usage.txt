@@ -31,7 +31,7 @@ Use - as the file to read from stdin, and -o - to write to stdout.
 
 When running:
       --live            show it on a page in your browser, and answer there
-      --tui             follow steps, inspect output and answer prompts in a terminal
+      --tui             review once, follow the workflow and answer decision steps
       --no-open         print the address instead of opening it (also for edit --browser, review and architecture)
       --plan            only show what would run
       --set name=value  answer an input or a question, instead of being asked
@@ -39,7 +39,7 @@ When running:
       --here            let agents that can edit change this folder, not a copy of the repository
       --minutes <n>     the most time for one step (default: 30)
       --tokens <n>      start no more agents after this many (default: 5000000)
-      --yes             start without asking; commands are still asked about
+      --yes             skip plan consent only. Commands still need permission
       --allow <command> don't ask about this command, written as in the diagram
       --json            print what happens as JSON, one event on each line
 

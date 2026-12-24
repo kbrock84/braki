@@ -32,7 +32,7 @@ priv fn run_accessible(settings:Settings)->bool needs {std.sys.Stdio} {
 priv struct RunDesk {
     settings:Settings, folder:str, original:str, home:str
     notes:str="", results:Map<str,braki.RunValue> = Map.new()
-    tokens:u64=0
+    tokens:u64=0, reviewed:Map<u64,str> = Map.new()
 }
 
 priv struct RunQuestion {
@@ -52,8 +52,14 @@ priv fn run_key(desk:RunDesk, signature:str)->str {
 // An edited script invalidates both remembered approvals and pending questions.
 priv fn run_signature(desk:RunDesk, step:braki.RunStep)->str needs {std.sys.Fs} fails {braki.RunError} {
     let parts:Vec<str> = ["command"]
-    for arg in step.args {
+    // Only exempt data operands for literal, non-interpreting readers. Keep
+    // hashing the executable and all files named by any other command.
+    let readers:Vec<str> = ["wc","cat","head","tail","cut","uniq","tr","cksum","sha256sum","sha512sum"]
+    let data_only=desk.settings.tui && readers.contains(step.args[0].source)
+    for i in 0..step.args.len() {
+        let arg=step.args[i]
         parts.push(arg.source.clone())
+        if data_only && i>0 {continue}
         let file=if std.path.is_abs_in(std.path.host_flavor(),arg.source) {arg.source} else {std.path.join_in(std.path.host_flavor(),desk.folder,arg.source)}
         if (std.sys.Fs.stat(file) ?? continue).kind is .File {
             let bytes=std.sys.Fs.read(file) ?? fail braki.RunError {message:"cannot verify $file"}
@@ -94,16 +100,47 @@ priv fn run_permission(bus:LiveBus,desk:RunDesk, req:RunQuestion, step:braki.Run
     }
 }
 
-priv fn run_allow(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, argv:Vec<str>)->str needs {std.sys.Host} fails {braki.RunError} {
-    for source in desk.settings.allow {
+priv fn run_allowed(settings:Settings,step:braki.RunStep)->bool {
+    for source in settings.allow {
         let allowed=braki.run_parse(source) ?? continue
         if allowed.len()!=step.args.len() { continue }
         let same=true
         for k in 0..allowed.len() {
             if allowed[k].source!=step.args[k].source || allowed[k].dynamic!=step.args[k].dynamic { same=false }
         }
-        if same { return "" }
+        if same { return true }
     }
+    false
+}
+
+// This permission belongs to one in-memory plan. A remembered Start or --yes
+// alone never grants permission to run commands.
+priv fn run_review(bus:LiveBus,mut desk:RunDesk,plan:braki.RunPlan,shown:str) needs {std.sys.Host} fails {braki.RunError} {
+    let ask=!desk.settings.yes
+    for i in plan.used {
+        let step=plan.steps[i]
+        if step.kind!="run" {continue}
+        desk.reviewed.insert(i,run_signature(desk,step)?)
+        if !run_allowed(desk.settings,step) {ask=true}
+    }
+    if ask {
+        let choice=live_ask(bus,"{\"kind\":\"permission\",\"question\":\"Approve this run and all listed steps?\",\"details\":${std.json.encode(shown)}}")
+        if choice!="yes" {fail braki.RunError {message:"not started"}}
+    }
+}
+
+// Recheck the batch after any sibling review question and before dispatch.
+priv fn run_verify(desk:RunDesk,job:RunJob) needs {std.sys.Fs} fails {braki.RunError} {
+    if job.step.kind!="run" {return}
+    let approved=if desk.settings.tui {desk.reviewed.get(job.i) ?? ""} else {job.approval.clone()}
+    if !desk.settings.tui && approved=="" {return}
+    if approved=="" || approved!=run_signature(desk,job.step)? {
+        fail braki.RunError {message:"command files changed since review. Restart to review the updated run"}
+    }
+}
+
+priv fn run_allow(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, argv:Vec<str>)->str needs {std.sys.Host} fails {braki.RunError} {
+    if run_allowed(desk.settings,step) {return ""}
     let written=run_display(step.args)
     let key=run_signature(desk,step)?
     let req=RunQuestion {i:.Some(i),label:step.label.clone(),display:braki.run_quoted(argv),written:written.clone(),
@@ -111,13 +148,6 @@ priv fn run_allow(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, argv:Vec<
         always:"$written in this folder, whatever the values are"}
     run_permission(bus,desk,req,step)?
     key
-}
-
-// A later sibling can pause for input after this job was approved.
-priv fn run_verify(desk:RunDesk,job:RunJob) needs {std.sys.Fs} fails {braki.RunError} {
-    if job.approval!="" && job.approval!=run_signature(desk,job.step)? {
-        fail braki.RunError {message:"command files changed since review. Restart to review the updated run"}
-    }
 }
 
 priv fn run_input(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64)->str needs {std.sys.Host} fails {braki.RunError} {

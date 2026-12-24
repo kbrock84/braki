@@ -39,7 +39,7 @@ priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u
         prefix:"${desk.notes}/${i+1}-${run_slug(step.node.id)}-$round"}
     if step.kind=="run" {
         job.argv=run_argv(step.args,desk.results)?
-        job.approval=run_allow(bus,desk,step,i,job.argv)?
+        if !desk.settings.tui {job.approval=run_allow(bus,desk,step,i,job.argv)?}
         job.input=run_input_json(desk.results)
     } else {
         if desk.tokens>=desk.settings.tokens {
@@ -68,14 +68,19 @@ priv fn run_single(job:RunJob,stop:std.sync.Atomic<u64>)->RunOutcome needs {std.
     RunOutcome {value,seconds:(std.sys.Clock.now()-start).to_f64()/1000000000.0}
 }
 
+priv fn run_outcome_data(job:RunJob,outcome:RunOutcome)->str {
+    let v=outcome.value
+    "\"time\":${job.round},\"seconds\":${outcome.seconds},\"result\":${std.json.encode(v.result)},\"errors\":${std.json.encode(v.errors)},\"code\":${std.json.encode(v.code)},\"answer\":${std.json.encode(v.answer)},\"tokens\":${v.tokens}"
+}
+
 priv fn run_finish(bus:LiveBus,mut desk:RunDesk, job:RunJob, outcome:RunOutcome) needs {std.sys.Host} fails {braki.RunError} {
     let i=job.i
     let step=job.step
     if outcome.problem!="" { run_failed(bus,desk,i,step,outcome.problem)? }
     let v=outcome.value
-    let data="\"time\":${job.round},\"seconds\":${outcome.seconds},\"result\":${std.json.encode(v.result)},\"errors\":${std.json.encode(v.errors)},\"code\":${std.json.encode(v.code)},\"answer\":${std.json.encode(v.answer)},\"tokens\":${v.tokens}"
-    run_event(bus,desk,i,step,"finished",data)
+    // TUI workers report completion directly. Commit results in plan order.
     if !desk.settings.tui {
+    run_event(bus,desk,i,step,"finished",run_outcome_data(job,outcome))
     let choice=if v.answer is .Some(answer) {": $answer"} else {""}
     let tokens=if v.tokens>0 {", ${v.tokens} tokens"} else {""}
     let duration=std.text.fmt_f64_fixed(outcome.seconds,1)
@@ -145,7 +150,7 @@ priv fn run_loop(bus:LiveBus,mut desk:RunDesk, plan:braki.RunPlan) needs {std.sy
             let again=if job.round>1 {" (round ${job.round})"} else {""}
             if !desk.settings.tui {std.sys.Stdio.eprintln(braki.run_clean("\n> ${job.step.label}$again"))}
         }
-        let outcomes=watched_batch(jobs,bus.stop)?
+        let outcomes=watched_batch(jobs,bus.stop,bus.events,desk.settings.tui)?
         if bus.stop.load(.Acquire)!=0 {fail braki.RunError {message:"stopped"}}
         for k in 0..jobs.len() {
             if outcomes[k].problem=="cancelled" { continue }
@@ -156,16 +161,25 @@ priv fn run_loop(bus:LiveBus,mut desk:RunDesk, plan:braki.RunPlan) needs {std.sy
 }
 priv fn run_batch(jobs:Vec<RunJob>)->Vec<RunOutcome> needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
     let flag=std.sync.Atomic.new<u64>(0)
-    watched_batch(jobs,flag)?
+    let events=std.sync.Channel.new<str>(1)
+    let result=try watched_batch(jobs,flag,events,false)
+    std.sync.Channel.release(move events)
+    result?
 }
-priv fn watched_batch(jobs:Vec<RunJob>, external:std.sync.Atomic<u64>)->Vec<RunOutcome> needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
+priv fn watched_batch(jobs:Vec<RunJob>, external:std.sync.Atomic<u64>, events:std.sync.Channel<str>,notify:bool)->Vec<RunOutcome> needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
     let watcher=std.sys.Signals.open([.Int,.Term]) ?? fail braki.RunError {message:"can't listen for Ctrl+C"}
     let stop=std.sync.Atomic.new<u64>(0)
     let finished=std.sync.Atomic.new<u64>(0)
     let interrupted=false
     let outcomes=scope {
         let work=fork {
-            let values=std.tasks.par_map<RunJob,RunOutcome>(jobs, |job| run_single(job,stop))
+            let values=std.tasks.par_map<RunJob,RunOutcome>(jobs, |job| {
+                let outcome=run_single(job,stop)
+                if notify && outcome.problem=="" {
+                    let _=events.send("{\"event\":\"finished\",\"index\":${job.i},${run_outcome_data(job,outcome)}}")
+                }
+                outcome
+            })
             finished.store(1,.Release)
             values
         }
