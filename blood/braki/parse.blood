@@ -1,20 +1,20 @@
 namespace braki
 
 priv struct ParsedCell { id:str, listed:bool, at:u64 }
-priv struct Item {
-    node:Node
+pub struct Item {
+    pub node:Node
     words:Vec<str> = []
     path:str=""
     label_start:u64=0
     label_end:u64=0
     first:u64=0
     last:u64=0
-    alone:bool=false
+    pub alone:bool=false
     body:Vec<Vec<ParsedCell>> = []
 }
 priv struct Endpoint { id:str, outcome:str="", ref_only:bool=false, start:u64=0 }
 priv struct Reference { id:str, start:u64, group:str="", words:Vec<str> = [] }
-priv struct PendingLink { line:LineLink, left:Vec<Endpoint>, right:Vec<Endpoint>, group:str, source:str }
+priv struct PendingLink { line:LineLink, left:Vec<Endpoint>, right:Vec<Endpoint>, group:str, source:str, chained:bool }
 priv struct Definition { path:str="", words:Vec<str> = [], at:u64=0 }
 priv struct Parsed {
     colors:Map<str,str>

@@ -10,6 +10,118 @@ priv fn tui_strip(mut text:str,palette:TuiTheme,indexed:bool,w:i64,y:i64,body:st
     tui_put(mut g,1,0,w-2,body,7)
     tui_overlay(mut text,g,0,y,indexed)
 }
+priv fn tui_toolbar()->Vec<str> {["Space Actions","a Add","^S Save","R Run","q Close","b Branch","x Expand","L Layout","e Code","t Theme"]}
+priv fn tui_bar(mut text:str,palette:TuiTheme,indexed:bool,w:i64,h:i64) {
+    let g=tui_grid(w,1,palette)
+    tui_fill(mut g,TuiBox {w,h:1},1)
+    let x=1i64
+    for name in tui_toolbar() {
+        let len=name.len().to_i64()
+        if x+len+1>w {break}
+        let parts=name.split(" ")
+        let width=parts[0].len().to_i64()+2
+        tui_fill(mut g,TuiBox {x,w:width,h:1},3)
+        tui_put(mut g,x+1,0,width,parts[0],if name=="R Run" {13} else {7})
+        tui_put(mut g,x+width+1,0,len,parts[1],6)
+        x+=len+4
+    }
+    tui_overlay(mut text,g,0,h-1,indexed)
+}
+priv fn tui_button(w:i64,x:i64)->str {
+    let i=0u64
+    let a=1i64
+    let keys=[" ","a","save","R","q","b","x","L","e","t"]
+    for name in tui_toolbar() {
+        let b=a+name.len().to_i64()+2
+        if b-1>w {break}
+        if x>=a && x<b {return keys[i].clone()}
+        i+=1;a=b+2
+    }
+    ""
+}
+priv fn tui_window(p:TuiPrompt,w:i64,h:i64)->TuiBox {
+    let width=std.num.min<i64>(48,w)
+    let count=p.options.len().to_i64()
+    let visible=std.num.max<i64>(1,std.num.min<i64>(h-5,count))
+    let first=std.num.max<i64>(0,std.num.min<i64>(p.pos.to_i64()-visible/2,count-visible))
+    TuiBox {x:(w-width)/2,y:(h-visible-4)/2,w:width,h:first}
+}
+priv fn tui_menu(mut text:str,palette:TuiTheme,indexed:bool,p:TuiPrompt,w:i64,h:i64) {
+    let b=tui_window(p,w,h)
+    let rows=std.num.min<i64>(h-5,p.options.len().to_i64())
+    let g=tui_grid(b.w,rows+4,palette)
+    tui_fill(mut g,TuiBox {w:b.w,h:rows+4},1)
+    tui_put(mut g,2,0,b.w-4,p.title,7)
+    for row in 0..rows {
+        let i=(b.h+row).to_u64()
+        if i==p.pos {
+            tui_fill(mut g,TuiBox {y:row+2,w:b.w,h:1},3)
+            tui_put(mut g,1,row+2,1,"▸",7)
+        }
+        tui_put(mut g,3,row+2,b.w-4,p.options[i],if i==p.pos {7} else {6})
+    }
+    tui_put(mut g,2,rows+3,b.w-4,"↑↓ Select   Enter Apply   Esc Cancel",5)
+    tui_overlay(mut text,g,b.x,b.y,indexed)
+}
+priv fn tui_choose(mut p:TuiPrompt,k:TuiKey,w:i64,h:i64)->str {
+    let n=p.options.len()
+    match k.key {
+        "q"|"esc"|"interrupt"|"back"=>return "cancel",
+        "enter"=>return "apply",
+        "up"|"k"|"wheel-up"=>p.pos=(p.pos+n-1)%n,
+        "down"|"j"|"wheel-down"|"tab"=>p.pos=(p.pos+1)%n,
+        "home"=>p.pos=0,
+        "end"=>p.pos=n-1,
+        "click"=>{
+            let b=tui_window(p,w,h)
+            let row=k.y-b.y-2
+            if row<0 || row>=h-5 || b.h+row>=n.to_i64() || k.x<b.x || k.x>=b.x+b.w {return "cancel"}
+            p.pos=(b.h+row).to_u64()
+            return "apply"
+        },
+        _=>{
+            if p.stage=="actions" && k.text!="" {
+                for i in 0..n {if p.options[i].starts_with("${k.text}  ") {p.pos=i;return "apply"}}
+            }
+        }
+    }
+    ""
+}
+priv fn tui_buffer(mut text:str,palette:TuiTheme,indexed:bool,p:TuiPrompt,w:i64,h:i64) {
+    let height=if p.multi {h} else {3i64}
+    let g=tui_grid(w,height,palette)
+    tui_fill(mut g,TuiBox {w,h:1},1)
+    tui_put(mut g,1,0,w-2,p.title,7)
+    let active=braki.tui_start(p.text,p.pos)
+    let first=active
+    if p.multi {for _ in 0..(height-2)/2 {if first==0 {break};first=braki.tui_start(p.text,first-1)}}
+    for y in 1..height-1 {
+        let last=braki.tui_end_line(p.text,first)
+        if first==active {
+            let left=tui_clean(p.text[first..p.pos])
+            let x=tui_width(left).to_i64()
+            let start=0u64
+            while x>=w-5 && start<left.len() {
+                let next=braki.tui_next(left,start)
+                x-=tui_width(left[start..next]).to_i64()
+                start=next
+            }
+            tui_fill(mut g,TuiBox {y,w,h:1},3)
+            tui_put(mut g,2,y,w-4,left[start..left.len()],6)
+            tui_put(mut g,2+x,y,1,"▏",7)
+            if p.pos<last {tui_put(mut g,3+x,y,w-4-x,p.text[p.pos..last],6)}
+        } else {
+            let line=p.text[first..last]
+            tui_put(mut g,2,y,w-3,line,if line.trim_start().starts_with("//") {5} else {6})
+        }
+        if last==p.text.len() {break}
+        first=braki.tui_next(p.text,last)
+    }
+    let tip=if p.multi {"Ctrl+G Apply   Esc Cancel   Arrows Move   Home / End"} else {"Enter Apply   Esc Cancel"}
+    tui_fill(mut g,TuiBox {y:height-1,w,h:1},1)
+    tui_put(mut g,1,height-1,w-2,tip,7)
+    tui_overlay(mut text,g,0,h-height,indexed)
+}
 priv struct TuiPreview {active:bool=false,initial:str="",names:Vec<str> = [],index:u64=0}
 priv fn tui_preview(mut v:TuiView,mut preview:TuiPreview,key:str) needs {std.sys.Host} {
     if !preview.active {
@@ -37,4 +149,23 @@ priv fn tui_preview(mut v:TuiView,mut preview:TuiPreview,key:str) needs {std.sys
     }
     let value=tui_theme_load(preview.names[preview.index])
     if value!="" {v.theme=value}
+}
+priv fn tui_paint(doc:TuiDoc,preview:TuiPreview,mut f:TuiFrame,w:i64,h:i64) {
+    let .Some(palette)=tui_palette(doc.v.theme) else {return}
+    palette.mono=doc.v.mono
+    if f.cards.is_empty() {
+        let grid=tui_grid(w,h,palette)
+        tui_put(mut grid,1,0,w-2,"[braki]   ${doc.file}",7)
+        let err=tui_error(doc.d)
+        let hint=if err!="" {err}else{"Add a node or edit the source to start."}
+        tui_put(mut grid,2,3,w-4,hint,6)
+        f.text=tui_lines(grid,true,doc.v.indexed)
+    }
+    if doc.editing && !doc.v.details && !doc.finding && !doc.v.panel_help {tui_bar(mut f.text,palette,doc.v.indexed,w,h)}
+    if doc.editing && !doc.finding && doc.v.message!="" {tui_strip(mut f.text,palette,doc.v.indexed,w,h-2,doc.v.message)}
+    if preview.active && !preview.names.is_empty() {
+        tui_strip(mut f.text,palette,doc.v.indexed,w,h-2,"◀  ${preview.names[preview.index]}  ▶")
+        tui_strip(mut f.text,palette,doc.v.indexed,w,h-1,"← → preview   Enter save   Esc cancel   r reload")
+    } else if !doc.prompt.options.is_empty() {tui_menu(mut f.text,palette,doc.v.indexed,doc.prompt,w,h)}
+    else if doc.prompt.stage!="" {tui_buffer(mut f.text,palette,doc.v.indexed,doc.prompt,w,h)}
 }

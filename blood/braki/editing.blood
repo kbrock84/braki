@@ -1,0 +1,224 @@
+namespace braki
+
+pub struct TuiSpan {pub a:u64,pub b:u64}
+pub struct TuiIndex {
+    pub items:Map<str,Item> = Map.new()
+    pub links:Vec<TuiSpan> = []
+}
+// Reuse the parser's byte boundaries. Never rewrite imported definitions,
+// multi-arrow chains, or inline statements as if they were ordinary links.
+pub fn tui_index(src:str,files:Map<str,str>,selected:str)->TuiIndex {
+    let data=Parsed {colors:Map.new(),file:"diagram.braki",source:src.clone(),files:files.clone(),safe:false}
+    let p=Scanner {src:src.clone()}
+    let idx=TuiIndex {}
+    let _=read_block(mut p,mut data,"","",0) ?? return idx
+    for it in data.items {idx.items.insert(it.node.id.clone(),it.clone())}
+    for link in data.links {
+        if link.chained || link.left.len()!=1 || link.right.len()!=1 {continue}
+        let l=link.left[0]
+        let r=link.right[0]
+        if !(l.ref_only && r.ref_only) || (l.id!=selected && r.id!=selected) {continue}
+        let a=l.start
+        let b=(src.find_from("}",r.start) ?? continue)+1
+        if src[tui_start(src,a)..a].trim()!="" {continue}
+        let after=src[b..tui_end_line(src,b)].trim()
+        if after!="" && !after.starts_with("//") {continue}
+        idx.links.push(TuiSpan {a,b})
+    }
+    idx
+}
+pub fn tui_identifier(label:str,src:str)->str {
+    let stem=""
+    let space=false
+    let words=0u64
+    for i in 0..label.len() {
+        let c=label.byte(i)
+        if (letter(c) && c!=95) || digit(c) {
+            if space {if words>=4 {break};stem.push("_");words+=1}
+            stem.push(label[i..i+1])
+            space=false
+        } else if stem!="" {space=true}
+    }
+    stem=stem.lower()
+    if stem=="" {stem="step"}
+    if digit(stem.byte(0)) {stem="step_$stem"}
+    if " diagram use open group grid column row ".contains(" $stem ") {stem.push("_step")}
+    let names=Set.new<str>()
+    let i=0u64
+    while i<src.len() {
+        let j=ident_end(src,i)
+        if j==i {i+=1;continue}
+        names.insert(src[i..j].clone())
+        i=j
+    }
+    let name=stem.clone()
+    let n=1u64
+    while names.contains(name) || names.contains("${name}_start") {n+=1;name="${stem}_$n"}
+    name
+}
+pub fn tui_append(src:str,idx:TuiIndex,parent:str,stmt:str)->str {
+    let eol=tui_eol(src)
+    let at=src.len()
+    let prefix=""
+    if parent!="" {
+        let item=idx.items.get(parent) ?? return src.clone()
+        if item.node.end==0 || src.byte(item.node.end-1)!=125 {return src.clone()}
+        at=item.node.end-1
+        let start=tui_start(src,item.first)
+        prefix=src[start..gap(src,start)].clone()
+    } else {
+        while at>0 {
+            let start=tui_start(src,tui_prev(src,at))
+            let line=src[start..at]
+            if line.trim()!="" && !line.starts_with("// @studio ") && !line.starts_with("// @position ") {break}
+            at=start
+        }
+    }
+    let indent=if parent!="" {"$prefix  "}else{""}
+    let next=src[0..at].trim_end()
+    if next!="" {next.push(eol)}
+    for line in stmt.lines() {next.push("$indent$line$eol")}
+    next.push(prefix)
+    next.push(src[at..src.len()])
+    next
+}
+pub fn tui_rename(src:str,it:Item,name:str)->str {
+    let text=std.json.encode(name)
+    // A one-argument command or agent uses the original string as its work.
+    // Insert the new label before it to preserve escapes and interpolation.
+    if it.node.step && !it.node.has_text && it.node.kind!="ask" && it.node.kind!="input" {
+        return tui_replace(src,it.label_start-1,it.label_start-1,"$text, ")
+    }
+    if it.label_start>0 && byte_at(src,it.label_start-1)==34 && byte_at(src,it.label_end)==34 {
+        return tui_replace(src,it.label_start,it.label_end,text[1..text.len()-1])
+    }
+    tui_replace(src,it.label_start,it.label_end,text)
+}
+pub fn tui_work(src:str,it:Item)->Option<TuiSpan> {
+    if !it.node.has_text {return .None}
+    let p=Scanner {src:src.clone(),pos:it.label_end+1}
+    blank(mut p)
+    if !eat(mut p,44) {return .None}
+    blank(mut p)
+    let a=p.pos+1
+    let _=quoted(mut p) ?? return .None
+    .Some(TuiSpan {a,b:p.pos-1})
+}
+priv fn tui_source_style(src:str,at:u64,value:str,direction:bool,step:bool)->str {
+    let p=Scanner {src:src.clone(),pos:at}
+    let words=looks(mut p) ?? return src.clone()
+    if p.pos==at {return tui_replace(src,at,at,"($value)")}
+    let cursor=at
+    let model=false
+    for word in words {
+        let i=src.find_from(word,cursor) ?? return src.clone()
+        cursor=i+word.len()
+        if model {model=false;continue}
+        if step && word=="model" {model=true;continue}
+        let match_word=if direction {word=="down" || word=="right" || word=="up" || word=="left"} else {
+            palette_color(word)!="" || (word.starts_with("#") && hex_color(word)!="")
+        }
+        if match_word {return tui_replace(src,i,cursor,value)}
+    }
+    tui_replace(src,p.pos-1,p.pos-1," $value")
+}
+pub fn tui_color_source(src:str,it:Item,color:str)->str {
+    let p=Scanner {src:src.clone(),pos:ident_end(src,it.node.start)}
+    if it.node.step {
+        space(mut p)
+        if !eat(mut p,40) {return src.clone()}
+        blank(mut p)
+        let _=quoted(mut p) ?? return src.clone()
+        blank(mut p)
+        if eat(mut p,44) {
+            blank(mut p)
+            if peek(p)!=41 {
+                let _=quoted(mut p) ?? return src.clone()
+                blank(mut p)
+                let _=eat(mut p,44)
+                blank(mut p)
+            }
+        }
+        if !eat(mut p,41) {return src.clone()}
+    } else {
+        if peek(p)!=91 {return src.clone()}
+        let _=bracket(mut p) ?? return src.clone()
+    }
+    tui_source_style(src,p.pos,color,false,it.node.step)
+}
+pub fn tui_direction(src:str,direction:str)->str {
+    let p=Scanner {src:src.clone()}
+    blank(mut p)
+    if ident(mut p)!="diagram" {return "diagram($direction)${tui_eol(src)}$src"}
+    space(mut p)
+    if peek(p)==91 {let _=bracket(mut p) ?? return src.clone()}
+    tui_source_style(src,p.pos,direction,true,false)
+}
+pub fn tui_remove_source(src:str,it:Item,links:Vec<TuiSpan>)->str {
+    if !it.alone {return src.clone()}
+    let next=""
+    let cursor=0u64
+    let removed=false
+    for span in links {
+        if span.a>=it.first && span.a<it.last {continue}
+        if !removed && span.a>=it.last {
+            next.push(src[cursor..it.first]);cursor=it.last;removed=true
+        }
+        if span.a<cursor {continue}
+        next.push(src[cursor..span.a]);cursor=span.b
+    }
+    if !removed {next.push(src[cursor..it.first]);cursor=it.last}
+    next.push(src[cursor..src.len()])
+    next
+}
+
+
+
+pub fn tui_prev(text:str,at:u64)->u64 {
+    if at==0 {return 0}
+    let p=at-1
+    while p>0 && !text.is_char_boundary(p) {p-=1}
+    if p>0 && text.byte(p)==10 && text.byte(p-1)==13 {p-=1}
+    p
+}
+pub fn tui_next(text:str,at:u64)->u64 {
+    if at>=text.len() {return text.len()}
+    let p=at+1
+    while p<text.len() && !text.is_char_boundary(p) {p+=1}
+    if p<text.len() && text.byte(p)==10 && text.byte(at)==13 {p+=1}
+    p
+}
+pub fn tui_replace(source:str,a:u64,b:u64,text:str)->str {
+    if b<a || b>source.len() || !source.is_char_boundary(a) || !source.is_char_boundary(b) {return source.clone()}
+    let result=source[0..a].clone()
+    result.push(text)
+    result.push(source[b..source.len()])
+    result
+}
+pub fn tui_start(text:str,at:u64)->u64 {
+    if (try text[0..at].rfind("\n")) is .Ok(i) {return i+1}
+    0
+}
+pub fn tui_end_line(text:str,at:u64)->u64 {
+    let e=text.find_from("\n",at) ?? text.len()
+    if e>at && text.byte(e-1)==13 {return e-1}
+    e
+}
+pub fn tui_vertical(text:str,at:u64,down:bool)->u64 {
+    let a=tui_start(text,at)
+    let start=if down {(text.find_from("\n",at) ?? return at)+1} else {
+        if a==0 {return at}
+        tui_start(text,a-1)
+    }
+    let last=tui_end_line(text,start)
+    let pos=start
+    let old=a
+    while old<at && pos<last {old=tui_next(text,old);pos=tui_next(text,pos)}
+    pos
+}
+pub fn tui_eol(text:str)->str {if text.contains("\r\n") {"\r\n"} else {"\n"}}
+
+test "changing direction replaces reversed directions" {
+    assert tui_direction("diagram(up)","right")=="diagram(right)"
+    assert tui_direction("diagram(left)","down")=="diagram(down)"
+}

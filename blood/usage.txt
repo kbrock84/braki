@@ -7,8 +7,10 @@ braki - diagrams from brackets
       --plain                  print the graph once (automatic when redirected)
   braki theme [name]           list terminal themes or select one
   braki theme new <name>       copy the current palette into an editable JSON file
-  braki edit                   open braki.dev for this folder, .braki/ and diagrams/
-  braki edit <folder>          connect just that folder (use . for this folder only)
+  braki edit                   build diagrams in the terminal
+  braki edit <file.braki>      open or create a diagram on disk
+  braki edit <folder>          choose a diagram in that folder
+      --browser                connect the folder to braki.dev instead
       --discover               include diagrams recursively under the chosen folder
   braki review <patch>         open a change graph from a patch, e.g. git diff | braki review -
   braki architecture [folder]  investigate the architecture with a read-only agent

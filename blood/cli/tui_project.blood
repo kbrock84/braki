@@ -1,0 +1,154 @@
+namespace braki_cli
+
+priv fn project_names(p:Project)->Vec<str> needs {std.sys.Fs} {
+    let files:Vec<str> = []
+    for dir in p.dirs {
+        if !trusted_dir(p.root,dir) {continue}
+        let entries=std.sys.Fs.list(std.path.join_in(std.path.host_flavor(),p.root,dir)) ?? continue
+        for e in entries {
+            if e.kind is .File && diagram_name(e.name) {
+                files.push(if dir=="" {e.name.clone()} else {"$dir/${e.name}"})
+            }
+        }
+    }
+    files.sort()
+    files
+}
+
+priv fn project_matches(files:Vec<str>,filter:str)->Vec<str> {
+    let rows:Vec<str> = []
+    let q=filter.lower()
+    for s in files {if q=="" || s.lower().contains(q) {rows.push(s.clone())}}
+    rows
+}
+
+// The picker uses the same source directory allowlist as the browser bridge.
+priv fn project_pick(p:Project)->str needs {std.sys.Host,std.os.Libc, TuiWin} {
+    let files=project_names(p)
+    let fd=std.os.from_raw(0i32)
+    defer {let _=std.os.into_raw(move fd)}
+    let saved=std.sys.Tty.raw_mode(fd) ?? return ""
+    defer {std.sys.Tty.restore(fd,saved) ?? ()}
+    if !tui_begin() {return ""}
+    defer {tui_end()}
+    let decoder=TuiDecoder {}
+    let sel=0u64
+    let filter=""
+    let pos=0u64
+    let message=""
+    let create=false
+    let rows=project_matches(files,filter)
+    while true {
+        let size=tui_size(0i32) ?? return ""
+        let page=if size.rows>6 {size.rows.to_u64()-6} else {1}
+        sel=std.num.min<u64>(rows.len(),sel)
+        let line=if create {"New diagram"} else {"Find"}
+        let out="\x1b[2J\x1b[1;36m  [braki]   Diagrams\x1b[0m\r\n  $line   ${braki.run_clean(filter[0..pos])}▏${braki.run_clean(filter[pos..filter.len()])}\r\n\r\n"
+        if create {
+            let folder=if p.discover {p.save_folder.clone()} else {"."}
+            out.push("  Save in $folder   ·   Enter create   Esc cancel   $message")
+        } else {
+            let start=sel/page*page
+            for i in start..std.num.min<u64>(start+page,rows.len()+1) {
+                let name=if i==rows.len() {"+ New diagram"} else {braki.run_clean(rows[i])}
+                let mark=if i==sel {"\x1b[36;1m›"} else {" "}
+                out.push(" $mark $name\x1b[0m\r\n")
+            }
+            out.push("\r\n  ↑↓ move   Enter select   Ctrl-N new   Esc back   $message\x1b[J")
+        }
+        if !tui_present(out,false) {return ""}
+        for k in tui_read_keys(mut decoder,250) {
+            if k.key=="eof" || k.key=="interrupt" {return ""}
+            if k.key=="esc" {
+                if !create {return ""}
+                create=false
+                filter=""
+                pos=0
+                message=""
+                rows=project_matches(files,filter)
+                continue
+            }
+            if !create && filter=="" && k.key=="new" {create=true;continue}
+            if !create && k.key=="up" {if sel>0 {sel-=1};continue}
+            if !create && k.key=="down" {if sel<rows.len() {sel+=1};continue}
+            if k.key=="enter" {
+                if !create && sel<rows.len() {return rows[sel].clone()}
+                if !create {create=true;continue}
+                let base=filter.trim()
+                let name=if base.ends_with(".braki") {base.clone()} else {"$base.braki"}
+                if !diagram_name(name) {message="Choose a simple name";continue}
+                let path=if p.discover {"${p.save_folder}/$name"} else {name.clone()}
+                if files.contains(path) {message="Already exists";continue}
+                return path
+            }
+            tui_type(mut filter,mut pos,k,false)
+            sel=0
+            message=""
+            // A single terminal read can contain the whole query and Enter.
+            if !create {rows=project_matches(files,filter)}
+        }
+    }
+    ""
+}
+
+priv fn project_edit(p:Project,name:str)->u8 needs {std.sys.Host,std.os.Libc, TuiWin,std.tasks.Tasks} {
+    let file=project_file(p,name,false)
+    let exists=file!="" && (std.sys.Fs.exists(file) ?? return cli_error("cannot read diagram"))
+    let path=std.path.join_in(std.path.host_flavor(),p.root,name)
+    let title=std.path.file_name_in(std.path.host_flavor(),name) ?? name.clone()
+    let source=if exists {project_read(file) ?? return cli_error("choose a regular diagram up to 512 KiB")} else {"diagram[${title[0..title.len()-6]}](down)\n\n"}
+    let d=cli_compile(source,path,Arguments {})
+    let doc=TuiDoc {d,source:source.clone(),before:source.clone(),new_file:!exists,file:path.clone(),editing:true}
+    while true {
+        doc.action=""
+        let result=tui_console(mut doc,"")
+        match result.action {
+            "error"=>return cli_error(result.message),
+            "quit"=>return 0,
+            "save"=>{
+                let dest=project_file(p,name,true)
+                let version=if doc.new_file {""} else {file_version(doc.before)}
+                if !project_save(dest,doc.source,version) {
+                    doc.v.message="Cannot save. Check permissions or changes on disk."
+                    continue
+                }
+                doc.before=doc.source.clone()
+                doc.new_file=false
+                doc.v.message="Saved $name"
+            },
+            "run"=>{
+                if doc.new_file || doc.before!=doc.source || (project_read(project_file(p,name,false)) ?? "")!=doc.before {
+                    doc.v.message="Save changes and check the file on disk before running"
+                    continue
+                }
+                let code=run_workflow(doc.d,path,Settings {tui:true})
+                doc.v.message=if code==0 {"Run completed"} else {"Run stopped"}
+            },
+            _=>return 1
+        }
+    }
+    0
+}
+
+priv fn tui_project(arg:str,recursive:bool)->u8 needs {std.sys.Host,std.os.Libc, TuiWin,std.tasks.Tasks} {
+    let explicit=arg.ends_with(".braki") && !cli_dir(arg)
+    if explicit && recursive {return cli_error("use --discover with a folder")}
+    let folder=if explicit {std.path.parent_in(std.path.host_flavor(),arg) ?? "."} else {arg.clone()}
+    let root=std.sys.Fs.resolve(if folder=="" {"."} else {folder}) ?? return cli_error("choose a folder or a .braki file")
+    if !cli_dir(root) {return cli_error("choose a folder or a .braki file")}
+    let p=Project {root,discover:recursive || arg=="",recursive}
+    if explicit {
+        let name=std.path.file_name_in(std.path.host_flavor(),arg) ?? return cli_error("invalid diagram name")
+        if !diagram_name(name) {return cli_error("invalid diagram name")}
+        scan_project(mut p)
+        return project_edit(p,name)
+    }
+    while true {
+        scan_project(mut p)
+        let name=project_pick(p)
+        if name=="" {return 0}
+        let code=project_edit(p,name)
+        if code!=0 {return code}
+    }
+    0
+}

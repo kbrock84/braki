@@ -444,7 +444,9 @@ fn editor_saves_and_requests_a_separately_authorized_run() {
     let path = env::var_os("PATH").unwrap();
     let path = env::join_paths(std::iter::once(place.0.join("bin")).chain(env::split_paths(&path))).unwrap();
     let mut child = Command::new(common::binary())
-        .args(["edit", "--no-open"])
+        .arg("edit")
+        .args(std::env::var_os("BRAKI_TEST_BIN").map(|_| "--browser"))
+        .arg("--no-open")
         .current_dir(place.work())
         .env("PATH", &path)
         .env_remove("BRAKI_EDITOR_ORIGIN")
