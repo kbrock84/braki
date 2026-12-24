@@ -95,11 +95,16 @@ priv fn lsp_notify(mut server:Lsp,method:str,body:str)->bool needs {std.sys.Stdi
         let prior=server.docs.get(uri) ?? return true
         if version<=prior.version {return true}
         let changes=params.field("contentChanges") ?? return true
-        let change=changes.index(0) ?? return true
-        let multiple=try {let _=changes.index(1)?;true} catch {std.json.Bad {..}=>false}
-        if multiple {return true}
-        if (change.get_field("range") ?? return true) is .Some(_) {return true}
-        let source=(change.field("text") ?? return true).as_str() ?? return true
+        // Full replacements arrive in order. Compile only the final buffer.
+        let source=""
+        let i=0u64
+        loop {
+            let change=changes.index(i) ?? break
+            if (change.get_field("range") ?? return true) is .Some(_) {return true}
+            source=(change.field("text") ?? return true).as_str() ?? return true
+            i+=1
+        }
+        if i==0 {return true}
         return lsp_update(mut server,uri,version,source)
     }
     true
