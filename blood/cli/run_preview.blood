@@ -1,0 +1,69 @@
+namespace braki_cli
+
+// The final result is always parsed from the original process output.
+// Previews are replaceable snapshots. A slow terminal must never block a worker.
+priv struct RunFeed {
+    index:u64=0, kind:str="", offset:u64=0, scanned:u64=0, last:u64=0
+    text:str="", changed:bool=false
+}
+
+priv fn run_message(mut feed:RunFeed,line:str) {
+    let event=std.json.Cursor.new(line)
+    let kind=event.str_or("type","") ?? return
+    if feed.kind=="claude" && kind=="stream_event" {
+        let part=event.field("event") ?? return
+        let delta=part.field("delta") ?? return
+        if (delta.str_or("type","") ?? "")!="text_delta" {return}
+        feed.text.push(delta.str_or("text","") ?? return)
+    } else if feed.kind=="gpt" && (kind=="item.completed" || kind=="item.updated") {
+        let item=event.field("item") ?? return
+        if (item.str_or("type","") ?? "")!="agent_message" {return}
+        feed.text=item.str_or("text","") ?? return
+    } else {return}
+    feed.changed=true
+}
+
+priv fn run_preview(mut feed:RunFeed,events:std.sync.Channel<str>,bytes:[u8],now:u64) {
+    if feed.last!=0 && now-feed.last<100000000 {return}
+    if feed.offset<bytes.len() && feed.text.len()<65536 {
+        if feed.kind=="run" {
+            // A pipe read may stop partway through a UTF-8 scalar.
+            let end=std.num.min<u64>(bytes.len(),65536)
+            for _ in 0..4 {
+                if end<=feed.offset {break}
+                if (try std.text.from_utf8_slice(bytes[feed.offset..end])) is .Ok(chunk) {
+                    feed.text.push(chunk)
+                    feed.changed=true
+                    feed.offset=end
+                    break
+                }
+                end-=1
+            }
+        } else {
+            for i in feed.scanned..bytes.len() {
+                if bytes[i]!=10 {continue}
+                let start=feed.offset
+                feed.offset=i+1
+                run_message(mut feed,std.text.from_utf8_slice(bytes[start..i]) ?? continue)
+                if feed.text.len()>=65536 {break}
+            }
+            feed.scanned=bytes.len()
+        }
+    }
+    run_send_preview(mut feed,events,now)
+}
+
+priv fn run_send_preview(mut feed:RunFeed,events:std.sync.Channel<str>,now:u64) {
+    if !feed.changed || (feed.last!=0 && now-feed.last<100000000) {return}
+    feed.last=now
+    let text=run_display_output(feed.text)
+    let event="{\"event\":\"preview\",\"index\":${feed.index},\"result\":${std.json.encode(text)}}"
+    if events.try_send(move event) is .Ok(_) {feed.changed=false}
+}
+
+priv fn run_display_output(text:str)->str {
+    if text.len()<=65536 {return text.clone()}
+    let end=65536u64
+    while !text.is_char_boundary(end) {end-=1}
+    "${text[0..end]}\n…"
+}

@@ -89,6 +89,8 @@ priv fn run_description_key(desk:RunDesk, plan:braki.RunPlan)->str {
 priv fn run_settings(d:braki.Diagram,options:Settings)->Settings needs {std.sys.Host} {
     let cwd=run_cwd()
     let settings=options.clone()
+    settings.codex_stream=settings.tui && (options.codex_stream || (std.sys.Env.var("BRAKI_CODEX_STREAM") ?? "")=="1")
+    if settings.codex_stream {std.sys.Process.ignore_sigpipe()}
     if settings.agent=="" {
         for step in d.nodes {
             if step.step && step.kind=="prompt" {

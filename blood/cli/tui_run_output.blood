@@ -1,0 +1,83 @@
+namespace braki_cli
+
+// Only alter the status glyph. Keep text, wrapping and the DAG fixed between events.
+priv fn run_animate(r:TuiRun,line:u64,text:str)->str {
+    for n in 0..r.starts.len() {
+        if r.starts[n]==line {return run_spark(r,n,text)}
+    }
+    text.clone()
+}
+
+priv fn run_spark(r:TuiRun,n:u64,text:str)->str {
+    let row=r.rows[n]
+    if row.state!="run" && row.pulse<=r.tick {return text.clone()}
+    let mark=run_mark(row.state).0
+    let start=text.find(mark) ?? return text.clone()
+    let glyph=if row.state=="run" {
+        let frames=["⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"]
+        frames[(r.tick+n)%frames.len()].clone()
+    } else if row.pulse-r.tick>4 {"✦"} else if row.pulse-r.tick>2 {"✧"} else {return text.clone()}
+    let end=start+braki.tui_next(mark,0)
+    "${text[0..start]}$glyph${text[end..text.len()]}"
+}
+
+priv fn run_ghost(row:RunRow,w:u64)->str {
+    if row.output=="" {return if row.agent && row.state=="run" {"Waiting for text…"} else {""}}
+    let value=tui_clean(row.output).trim()
+    if row.state!="run" {return tui_clip(value,w)}
+    let pos=value.len()
+    let used=0u64
+    while pos>0 {
+        let prev=braki.tui_prev(value,pos)
+        used+=tui_width(value[prev..pos])
+        if used+2>w {break}
+        pos=prev
+    }
+    let head=if pos>0 {"…"} else {""}
+    "$head${value[pos..value.len()]}▏"
+}
+
+priv fn run_inspect(mut r:TuiRun,n:u64) {
+    r.inspect=.Some(n)
+    r.scroll=0
+    r.follow=r.rows[n].state=="run"
+    r.width=0
+}
+
+priv fn run_open_output(mut r:TuiRun,key:TuiKey) {
+    if r.rows.is_empty() {return}
+    let n=r.focus
+    if key.key=="click" {
+        if key.y<1 || key.y+1>=r.height.to_i64() {return}
+        let line=r.scroll+key.y.to_u64()-1
+        if line>=r.lines.len() {return}
+        for i in 0..r.starts.len() {
+            if r.starts[i]>line {break}
+            n=i
+        }
+    } else {
+        // At a decision, open the report immediately above it.
+        while n>0 && r.rows[n].output=="" && r.rows[n].state!="run" {n-=1}
+    }
+    r.saved_scroll=r.scroll
+    r.saved_follow=r.follow
+    run_inspect(mut r,n)
+}
+
+priv fn run_close_output(mut r:TuiRun) {
+    if r.inspect.is_none() {return}
+    r.inspect=.None
+    r.follow=r.saved_follow
+    r.scroll=r.saved_scroll
+    r.width=0
+}
+
+priv fn run_output_key(mut r:TuiRun,k:TuiKey) {
+    let n=r.inspect ?? return
+    match k.key {
+        "esc"|"enter"|"back"|"tab"=>run_close_output(mut r),
+        "left"=>{if n>0 {run_inspect(mut r,n-1)}},
+        "right"=>{if n+1<r.rows.len() {run_inspect(mut r,n+1)}},
+        _=>{if tui_scroll(mut r.scroll,k.key,r.page,r.limit) {r.follow=k.key=="end"}}
+    }
+}

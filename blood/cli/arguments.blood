@@ -63,6 +63,7 @@ priv fn flag(mut a:Arguments, option:str)->bool {
         "--plain" => a.plain=true,
         "--browser" => a.browser=true,
         "--tui" => a.settings.tui=true,
+        "--stream" => {a.settings.tui=true; a.settings.codex_stream=true},
         "--live" => a.settings.live=true,
         "--from-editor" => { a.settings.live=true; a.settings.from_editor=true },
         "--discover" => a.discover=true,

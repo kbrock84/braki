@@ -23,7 +23,7 @@ priv fn run_step_lines(mut lines:Vec<str>,r:TuiRun,n:u64,w:u64,mode:str) {
     let number=tui_ordinal(n)
     let graph=mode!="numbers"
     let rail=if graph {run_rail(r,n,mode)} else {""}
-    let under=if graph {run_rail(r,n,"below")} else {""}
+    let under=if graph {run_rail(r,n,if mode=="point" && row.forks {"stem"} else {"below"})} else {""}
     let prefix=run_ink(color,"2",number)
     let lead="$prefix $rail${run_ink(color,tone,mark)} "
     let indent=tui_width(number)+8+if graph {r.lanes*2} else {0}
@@ -53,6 +53,10 @@ priv fn run_step_lines(mut lines:Vec<str>,r:TuiRun,n:u64,w:u64,mode:str) {
         } else {
             for part in tui_wrap(detail,width) {lines.push("$pad${run_ink(color,"36",part)}")}
         }
+    }
+    if !r.output && (row.agent || row.state=="run") {
+        let ghost=run_ghost(row,width+3)
+        if ghost!="" {lines.push("$next  ${run_ink(color,"2","› $ghost")}")}
     }
     if r.output && row.output!="" {
         for line in row.output.lines() {

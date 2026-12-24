@@ -1,0 +1,144 @@
+namespace braki_cli
+
+// exec --json commonly emits complete messages. The optional stdio transport
+// uses local Codex settings, so enable it only for opted-in read-only text.
+priv fn stream_sol(settings:Settings,step:braki.RunStep)->bool {
+    settings.codex_stream && step.kind=="gpt" && !step.node.can_edit && step.answers.is_empty()
+}
+
+priv struct CodexTurn {
+    thread:str="", item:str="", done:bool=false, result:braki.RunValue=braki.RunValue {}
+}
+
+priv fn stream_error(message:str)->braki.RunError {
+    braki.RunError {message:"Codex stream: $message"}
+}
+
+priv fn codex_request(mut child:std.sys.PipeChild,id:u64,method:str,params:str) needs {std.sys.Process} fails {braki.RunError} {
+    let seq=if id==0 {""} else {"\"id\":$id,"}
+    child.write_all("{${seq}\"method\":\"$method\",\"params\":$params}\n") ?? fail stream_error("could not write to app-server")
+}
+
+priv fn codex_reply(mut child:std.sys.PipeChild,mut turn:CodexTurn,line:str,task:AgentTask,prompt:str) needs {std.sys.Process} fails {braki.RunError} {
+    let msg=std.json.Cursor.new(line)
+    let bad=stream_error("unexpected app-server response")
+    let id=msg.u64_or("id",0) ?? fail bad
+    // Do not grant permission requests or invoke tools on the server's behalf.
+    if cli_field(line,"method")!="" {fail stream_error("unexpected server request")}
+    if (msg.get_field("error") ?? .None) is .Some(err) {
+        fail stream_error(err.str_or("message","request failed") ?? "request failed")
+    }
+    let result=msg.field("result") ?? fail bad
+    if id==1 {
+        codex_request(mut child,0,"initialized","{}")?
+        codex_request(mut child,2,"config/read","{\"includeLayers\":false}")?
+    } else if id==2 {
+        let config=result.field("config") ?? fail bad
+        let disabled:Vec<str> = []
+        if (config.get_field("mcp_servers") ?? fail bad) is .Some(servers) {
+            let entries=servers
+            while true {
+                let .Some(field)=entries.next_field() ?? fail bad else {break}
+                let name=field.key_str() ?? fail bad
+                disabled.push("${std.json.encode(name)}:{\"enabled\":false}")
+            }
+        }
+        let model=if task.model=="" {""} else {"\"model\":${std.json.encode(task.model)},"}
+        let opts="{\"web_search\":\"disabled\",\"mcp_servers\":{${std.text.join(disabled,",")}}}"
+        codex_request(mut child,3,"thread/start","{${model}\"ephemeral\":true,\"approvalPolicy\":\"never\",\"sandbox\":\"read-only\",\"config\":$opts}")?
+    } else if id==3 {
+        let sandbox=result.field("sandbox") ?? fail bad
+        if (sandbox.str_or("type","") ?? "")!="readOnly" || (result.str_or("approvalPolicy","") ?? "")!="never" {
+            fail stream_error("read-only policy unavailable")
+        }
+        turn.thread=(result.field("thread") ?? fail bad).str_or("id","") ?? fail bad
+        if turn.thread=="" {fail bad}
+        let input="[{\"type\":\"text\",\"text\":${std.json.encode(prompt)}}]"
+        codex_request(mut child,4,"turn/start","{\"threadId\":${std.json.encode(turn.thread)},\"input\":$input}")?
+    }
+}
+
+priv fn codex_update(mut turn:CodexTurn,mut feed:RunFeed,line:str) fails {braki.RunError} {
+    let msg=std.json.Cursor.new(line)
+    let method=msg.str_or("method","") ?? return
+    let p=msg.field("params") ?? return
+    if turn.thread=="" || (p.str_or("threadId","") ?? "")!=turn.thread {return}
+    if method=="item/started" || method=="item/completed" {
+        let item=p.field("item") ?? return
+        if (item.str_or("type","") ?? "")!="agentMessage" {return}
+        if (item.str_or("phase","") ?? "")=="commentary" {return}
+        if method=="item/started" {
+            turn.item=item.str_or("id","") ?? ""
+            feed.text=""
+        } else {
+            turn.result.result=item.str_or("text","") ?? ""
+        }
+    } else if method=="item/agentMessage/delta" {
+        if turn.item!="" && (p.str_or("itemId","") ?? "")==turn.item && feed.text.len()<65536 {
+            feed.text.push(p.str_or("delta","") ?? return)
+            feed.changed=true
+        }
+    } else if method=="thread/tokenUsage/updated" {
+        let usage=p.field("tokenUsage") ?? return
+        turn.result.tokens=(usage.field("total") ?? return).u64_or("totalTokens",0) ?? 0
+    } else if method=="turn/completed" {
+        let end=p.field("turn") ?? fail stream_error("invalid completion")
+        if (end.str_or("status","") ?? "")!="completed" || turn.result.result.trim()=="" {
+            fail stream_error("turn stopped without a completed answer")
+        }
+        turn.done=true
+    }
+}
+
+priv fn codex_read(mut child:std.sys.PipeChild,task:AgentTask,prompt:str,stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,mut feed:RunFeed,timeout:u64)->braki.RunValue needs {std.sys.Process} fails {braki.RunError} {
+    let start=std.perf.now_ns()
+    codex_request(mut child,1,"initialize","{\"clientInfo\":{\"name\":\"braki\",\"version\":\"0.1.0\"}}")?
+    let turn=CodexTurn {}
+    let bytes=std.bytes.Bytes.new()
+    let line=std.bytes.Bytes.new()
+    while !turn.done {
+        if stop.load(.Acquire)!=0 {fail braki.RunError {message:"cancelled"}}
+        let now=std.perf.now_ns()
+        if now-start>=timeout {fail stream_error("time limit reached")}
+        run_send_preview(mut feed,events,now)
+        bytes.clear()
+        let n=child.read_within(mut bytes,25000000) catch {
+            std.sys.IoError {kind,..}=>{
+                if kind is .TimedOut {continue}
+                fail stream_error("read failed")
+            }
+        }
+        if n==0 {fail stream_error("app-server closed before completion")}
+        for i in 0..bytes.len() {
+            let b=bytes.byte(i)
+            if b!=10 {
+                if line.len()>=8388608 {fail stream_error("event too large")}
+                line.push_byte(b)
+                continue
+            }
+            let raw=line.to_str() ?? fail stream_error("invalid UTF-8")
+            line.clear()
+            if cli_field(raw,"method")=="" || (std.json.Cursor.new(raw).get_field("id") ?? .None).is_some() {
+                codex_reply(mut child,mut turn,raw,task,prompt)?
+            } else {codex_update(mut turn,mut feed,raw)?}
+            if turn.done {break}
+        }
+    }
+    turn.result.result=turn.result.result.trim()
+    turn.result
+}
+
+priv fn codex_stream(task:AgentTask,prompt:str,stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,feed:RunFeed)->braki.RunValue needs {std.sys.Process} fails {braki.RunError} {
+    let cmd=std.sys.command("codex")
+    for arg in ["app-server","--stdio","--disable","apps","--disable","plugins","--disable","multi_agent","--disable","hooks","-c","web_search=\"disabled\""] {
+        std.sys.arg(mut cmd,arg)
+    }
+    let timeout=(task.minutes*60000000000.0).to_u64()
+    std.sys.timeout(mut cmd,timeout)
+    std.sys.in_dir(mut cmd,task.folder)
+    let child=std.sys.spawn_stdin(cmd) ?? fail stream_error("could not start app-server")
+    let preview=feed.clone()
+    let result=try codex_read(mut child,task,prompt,stop,events,mut preview,timeout)
+    std.sys.PipeChild.abort(move child)
+    result?
+}

@@ -6,11 +6,12 @@ priv fn terminal_run(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.C
     let saved=std.sys.Tty.raw_mode(fd) ?? return cli_error("cannot enter raw terminal mode")
     defer {std.sys.Tty.restore(fd,saved) ?? ()}
     let color=(std.sys.Env.var("NO_COLOR") ?? "")==""
+    let motion=(std.sys.Env.var("BRAKI_REDUCED_MOTION") ?? "")!="1"
     let opts=settings.clone()
     opts.live=true
     scope {
         let task=fork {
-            let code=tui_live(d,events,answers,stop,settings.agent,color)
+            let code=tui_live(d,events,answers,stop,settings.agent,color,motion)
             events.close()
             answers.close()
             code
