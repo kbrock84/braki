@@ -137,7 +137,7 @@ Open [braki.dev](https://braki.dev/) and choose a sample or start a blank diagra
 Browser drafts save in IndexedDB. Export the `.braki` source to keep a portable copy.
 
 With the released Rust CLI, run `braki edit` to connect this folder to [braki.dev](https://braki.dev/).
-With the [Blood CLI](blood/README.md), `braki edit` opens the terminal builder. Choose a file, press `n` to create one,
+With the [Blood CLI](blood/README.md), `braki edit` opens the terminal builder. Choose a file, press `Ctrl-N` to create one,
 or go straight to `braki edit diagrams/checkout.braki`. Space opens graph actions.
 
 | Key | Action |

@@ -54,7 +54,7 @@ priv fn project_pick(p:Project)->str needs {std.sys.Host,std.os.Libc, TuiWin} {
                 let mark=if i==sel {"\x1b[36;1m›"} else {" "}
                 out.push(" $mark $name\x1b[0m\r\n")
             }
-            out.push("\r\n  ↑↓ move   Enter select   n new   Esc back   $message\x1b[J")
+            out.push("\r\n  ↑↓ move   Enter select   Ctrl-N new   Esc back   $message\x1b[J")
         }
         if !tui_present(out,false) {return ""}
         for k in tui_read_keys(mut decoder,250) {
@@ -68,7 +68,7 @@ priv fn project_pick(p:Project)->str needs {std.sys.Host,std.os.Libc, TuiWin} {
                 rows=project_matches(files,filter)
                 continue
             }
-            if !create && filter=="" && k.key=="n" {create=true;continue}
+            if !create && filter=="" && k.key=="new" {create=true;continue}
             if !create && k.key=="up" {if sel>0 {sel-=1};continue}
             if !create && k.key=="down" {if sel<rows.len() {sel+=1};continue}
             if k.key=="enter" {

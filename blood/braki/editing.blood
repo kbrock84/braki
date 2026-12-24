@@ -115,7 +115,7 @@ priv fn tui_source_style(src:str,at:u64,value:str,direction:bool,step:bool)->str
         cursor=i+word.len()
         if model {model=false;continue}
         if step && word=="model" {model=true;continue}
-        let match_word=if direction {word=="down" || word=="right"} else {
+        let match_word=if direction {word=="down" || word=="right" || word=="up" || word=="left"} else {
             palette_color(word)!="" || (word.starts_with("#") && hex_color(word)!="")
         }
         if match_word {return tui_replace(src,i,cursor,value)}
@@ -217,3 +217,8 @@ pub fn tui_vertical(text:str,at:u64,down:bool)->u64 {
     pos
 }
 pub fn tui_eol(text:str)->str {if text.contains("\r\n") {"\r\n"} else {"\n"}}
+
+test "changing direction replaces reversed directions" {
+    assert tui_direction("diagram(up)","right")=="diagram(right)"
+    assert tui_direction("diagram(left)","down")=="diagram(down)"
+}
