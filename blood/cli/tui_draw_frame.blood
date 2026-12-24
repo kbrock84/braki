@@ -37,8 +37,8 @@ pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
     let palette=tui_palette(v.theme) ?? (tui_palette("crt") ?? return f)
     palette.mono=v.mono
     let g=tui_grid(cols,rows,palette)
-    let tones=tui_tones(mut g,s,v)
-    tui_canvas(mut g,s,p,v,f,tones,palette.pattern)
+    let tones=tui_tones(mut g,s)
+    tui_canvas(mut g,s,p,f,tones,palette.pattern)
     tui_fill(mut g,tui_box(0,0,cols,1),1)
     tui_fill(mut g,tui_box(0,0,9,1),3)
     tui_put(mut g,1,0,7,"[braki]",7)
@@ -60,15 +60,17 @@ pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
         tui_put(mut g,cols-mode+2,0,mode-3,v.mode,7)
     }
     if top==2 {tui_put(mut g,0,1,cols,"─".repeat(w),4)}
+    if top==2 && (f.limit.x>0 || f.limit.y>0) {
+        tui_put(mut g,1,1,cols-2," PgUp/Dn scroll   Ctrl+arrows pan   Home center ",5)
+    }
     tui_fill(mut g,tui_box(0,bottom,cols,rows-bottom),1)
     if f.selected!="" {
         let index=p.ids.get(f.selected) ?? 0
         let card=tui_card(s.graph,index)
-        let state=v.status.get(card.id) ?? ""
         let role=tui_role(card.kind)
         let ordinal=0
         for i in 0..f.cards.len() {if f.cards[i]==card.id {ordinal=i+1}}
-        tui_put(mut g,1,bottom,cols-10,"${card.label}   /   $role    $state",tones[index])
+        tui_put(mut g,1,bottom,cols-10,"${card.label}   /   $role",tones[index])
         if cols>18 {tui_put(mut g,cols-9,bottom,9,"$ordinal / ${f.cards.len()}",5)}
         if bottom+2<rows {
             let lines:Vec<str> = []
@@ -79,12 +81,10 @@ pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
                 }
             }
             let summary=if card.details.is_empty() {std.text.join(lines,"   ·   ")} else {card.details[0].clone()}
-            let output=v.output.get(card.id) ?? ""
-            for line in output.lines() {summary=line.clone()}
             tui_put(mut g,1,bottom+1,cols-2,summary,5)
         }
-        tui_inspector(mut g,s,v,mut f,card,tones[index],width,top,bottom)
-        if v.details || v.panel_help {tui_details(mut g,card,v,s)}
+        tui_inspector(mut g,s,mut f,card,tones[index],width,top,bottom)
+        if v.details || v.panel_help {tui_details(mut g,card,v,s,mut f)}
     } else {
         tui_put(mut g,2,top+1,cols-4,"Empty diagram",5)
     }

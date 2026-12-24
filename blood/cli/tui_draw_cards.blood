@@ -15,13 +15,7 @@ priv fn tui_style(kind:str)->(str,u64) {
         "cloud"=>("⇅",8), "err"=>("×",14), "ok" | "end"=>("✓",13), _=>("▣",8)
     }
 }
-priv fn tui_state(n:braki.Node,v:TuiView)->(str,u64) {
-    match v.status.get(n.id) ?? "" {
-        "running"=>("●",12), "done" | "success"=>("✓",13), "failed" | "error"=>("×",14),
-        _=>tui_style(n.kind)
-    }
-}
-priv fn tui_tones(mut g:TuiGrid,s:TuiScene,v:TuiView)->Vec<u64> {
+priv fn tui_tones(mut g:TuiGrid,s:TuiScene)->Vec<u64> {
     let tones:Vec<u64> = []
     let defaults=Map.new<str,str>()
     for line in braki.BUILTIN_TYPES.lines() {
@@ -36,9 +30,9 @@ priv fn tui_tones(mut g:TuiGrid,s:TuiScene,v:TuiView)->Vec<u64> {
     }
     for i in 0..s.graph.nodes.len()+s.graph.groups.len() {
         let n=tui_card(s.graph,i)
-        let (_,role)=tui_state(n,v)
+        let (_,role)=tui_style(n.kind)
         let color=n.look.color
-        if color!="" && braki.hex_color(color)!="" && color!=(defaults.get(n.kind) ?? "") && !v.status.contains(n.id) {
+        if color!="" && braki.hex_color(color)!="" && color!=(defaults.get(n.kind) ?? "") {
             let shade=braki.svg_mix(color,g.colors[6],0.32)
             role=tui_color(mut g,shade)
         }
@@ -58,7 +52,7 @@ priv fn tui_border(mut g:TuiGrid,b:TuiBox,color:u64,focus:bool) {
         tui_put(mut g,b.x+b.w-1,y,1,side,color)
     }
 }
-priv fn tui_card_draw(mut g:TuiGrid,b:TuiBox,n:braki.Node,view:TuiView,s:TuiScene,tone:u64,focus:bool) {
+priv fn tui_card_draw(mut g:TuiGrid,b:TuiBox,n:braki.Node,s:TuiScene,tone:u64,focus:bool) {
     if b.x>=g.w || b.y>=g.h || b.x+b.w<=0 || b.y+b.h<=0 {return}
     let base=if focus {3} else {2}
     let fill=tui_tint(mut g,base,tone,if focus {0.14} else {0.05})
@@ -72,7 +66,7 @@ priv fn tui_card_draw(mut g:TuiGrid,b:TuiBox,n:braki.Node,view:TuiView,s:TuiScen
     }
     let mark=if n.kind=="group" {2} else {0}
     let badge=b.w>=16 && (tui_width(n.label).to_i64()+mark<=b.w-6 || n.kind=="group")
-    let (icon,_)=tui_state(n,view)
+    let (icon,_)=tui_style(n.kind)
     let mut_left=if badge {5} else {1}
     if badge {
         let glow=tui_tint(mut g,base,tone,if focus {0.36} else {0.19})
@@ -86,8 +80,8 @@ priv fn tui_card_draw(mut g:TuiGrid,b:TuiBox,n:braki.Node,view:TuiView,s:TuiScen
     tui_put(mut g,b.x+mut_left,row,room,n.label,6)
     if mark>0 {tui_put(mut g,b.x+b.w-3,row,2," ▸",tone)}
     if b.h>3 {
-        let detail=view.status.get(n.id) ?? ""
-        if detail=="" && n.kind=="group" {
+        let detail=""
+        if n.kind=="group" {
             let count:u64=0
             for child in s.all {if child.group==n.id {count+=1}}
             detail="$count items"

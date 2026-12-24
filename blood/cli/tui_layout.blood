@@ -4,16 +4,21 @@ namespace braki_cli
 pub struct TuiBox {
     pub x:i64=0, pub y:i64=0, pub w:i64=0, pub h:i64=0
 }
+@derive(Copy)
+pub struct TuiPan {pub x:i64=0, pub y:i64=0}
+
 pub struct TuiView {
+    pub pan:Option<TuiPan> = .None
     pub selected:str="", pub scope:str="", pub expanded:Set<str> = Set.new()
-    pub direction:str="", pub status:Map<str,str> = Map.new(), pub active:Set<u64> = Set.new()
+    pub direction:str=""
     pub theme:str="crt", pub indexed:bool=false, pub mode:str="VIEW", pub mouse:bool=true, pub hide_panel:bool=false
     pub mono:bool=false
     pub details:bool=false, pub panel_help:bool=false, pub scroll:u64=0
-    pub query:str="", pub message:str="", pub output:Map<str,str> = Map.new()
+    pub query:str="", pub message:str=""
     pub pins:Map<str,TuiBox> = Map.new()
 }
 pub struct TuiFrame {
+    pub pan:TuiPan=TuiPan{}, pub limit:TuiPan=TuiPan{}, pub page:i64=1, pub detail_max:u64=0
     pub text:str="", pub boxes:Map<str,TuiBox> = Map.new(), pub cards:Vec<str> = []
     pub jumps:Vec<str> = [], pub jump_rows:Map<i64,str> = Map.new()
     pub selected:str="", pub off_x:i64=0, pub off_y:i64=0

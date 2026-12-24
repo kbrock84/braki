@@ -69,6 +69,11 @@ Use the arrows or Tab to move, Enter to open a group, Esc to return, and
 and `q` to quit. Viewing never starts a workflow. Use `--plain` for a static
 snapshot. Redirected output and piped input already use that mode.
 
+In both `view` and `edit`, scroll with the wheel or Page Up/Down. On a graph
+that only overflows sideways, those controls move horizontally. Ctrl+arrows
+pan in either direction. Home centers the selection again. Scrolling keeps
+the selected block and the diagram layout intact.
+
 Wide terminals also show an inspector with connected nodes and the contents of
 the selected group. Click a numbered row or press its number to jump there.
 Use `p` to hide or show the inspector and `i` for the full details.
@@ -81,10 +86,9 @@ downward while open. These controls leave the source file untouched.
 
 #### Terminal themes
 
-Press `t` while exploring a diagram or following a run. Use ← and → to
+Press `t` while viewing or editing a diagram. Use ← and → to
 preview **CRT** (default), **Glass**, **Draft**, **Amber** and your local themes
 on the current graph. Enter saves your choice across sessions. Esc cancels.
-While a workflow is asking a question, Tab switches to graph navigation.
 Set `NO_COLOR=1` for a monochrome view.
 
 ```sh
@@ -158,7 +162,7 @@ or go straight to `braki edit diagrams/checkout.braki`. Space opens graph action
 
 Use Source to edit compound chains and unnamed endpoints. Direct edits preserve
 the surrounding source. The editor checks for changes on disk before saving.
-Running opens the live graph. Review the plan before approving it. Press `q`
+Running opens the compact step list. Review the plan before approving it. Press `q`
 after completion to return to the builder.
 
 Moving a block writes the same `// @position` hint used by the web editor.
@@ -255,12 +259,25 @@ Try the [release rehearsal](examples/terminal.braki) with Node.js installed. It 
 the runtime and computes a checksum in parallel. It never publishes anything.
 Review the plan and commands with the arrow keys. Press **y**, then **Enter**, to allow one request
 or **n** to decline it. Enter accepts a default value or submits a numbered choice.
-**Tab** switches between a question and the graph.
+Press **Tab** to check the step list and again to return to the prompt.
 
-The native terminal view follows the running step. Move to pause following,
-press **f** to resume and **i** to inspect output. **Ctrl+C** stops the run.
+The terminal runner uses the terminal's own colors. It shows one row per
+attempt, including parallel steps. Press **i** to show or hide captured output.
+Use the wheel, arrows or Page Up/Down to scroll steps and long prompts.
+**Home** jumps to the top and **End** follows the latest activity.
+**Ctrl+C** stops the run.
 Press **q** after it ends to return to your shell. Use a separate invocation
 for browser mode (`--live`), an automation log (`--json`) or a plan (`--plan`).
+
+In Vim with terminal support, open a ten-row split from the repository root.
+
+```vim
+:botright terminal ++rows=10 braki run examples/terminal.braki --tui
+```
+
+Other editors can start the same command in a terminal pane. Connect both
+stdin and stdout to the pane's PTY and forward resizes. Leave approvals to
+the person in the pane.
 
 The first only needs one of the agents. The ticket example needs all three, and a git repository, because one of its steps changes files. Braki checks that before it starts, and lists what's missing.
 

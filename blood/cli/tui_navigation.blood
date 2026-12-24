@@ -22,11 +22,13 @@ priv fn tui_select(d:braki.Diagram,mut v:TuiView,id:str) {
         v.scope=t.parent.clone()
         v.expanded=Set.new()
     }
+    v.pan=.None
     v.selected=t.id.clone()
     v.scroll=0
 }
 priv fn tui_expand(d:braki.Diagram,mut v:TuiView,all:bool) {
     let t=tui_target(d,v.selected)
+    v.pan=.None
     let id=if v.expanded.contains(t.parent) {t.parent} else {t.id}
     if all && v.expanded.is_empty() {
         for g in tui_targets(d) {if g.kind=="group" && g.parent==v.scope {v.expanded.insert(g.id.clone())}}
@@ -103,6 +105,44 @@ priv fn tui_inspector_click(d:braki.Diagram,mut v:TuiView,f:TuiFrame,k:TuiKey,w:
     true
 }
 
+priv fn tui_scroll(mut pos:u64,key:str,page:i64,limit:u64)->bool {
+    let delta=match key {
+        "home"=> -limit.to_i64(),"end"=>limit.to_i64(),
+        "up"|"k"=> -1,"down"|"j"=>1,
+        "page-up"=> -page,"page-down"=>page,
+        "wheel-up"=> -3,"wheel-down"=>3,
+        _=>return false
+    }
+    let start=std.num.min<u64>(limit,pos).to_i64()
+    pos=tui_slot_limit(start+delta,0,limit.to_i64()).to_u64()
+    true
+}
+
+priv fn tui_pan(mut v:TuiView,f:TuiFrame,key:str)->bool {
+    if key=="home" {v.pan=.None;return true}
+    let p=v.pan ?? f.pan
+    p.x=tui_slot_limit(p.x,0,f.limit.x)
+    p.y=tui_slot_limit(p.y,0,f.limit.y)
+    match key {
+        "ctrl-left"|"wheel-left"=>p.x-=6,
+        "ctrl-right"|"wheel-right"=>p.x+=6,
+        "ctrl-up"=>p.y-=3,
+        "ctrl-down"=>p.y+=3,
+        "wheel-up"|"wheel-down"|"page-up"|"page-down"|"end"=>{
+            let horizontal=f.limit.y==0
+            let pos=if horizontal {p.x.to_u64()} else {p.y.to_u64()}
+            let limit=if horizontal {f.limit.x} else {f.limit.y}
+            let _=tui_scroll(mut pos,key,f.page,limit.to_u64())
+            if horizontal {p.x=pos.to_i64()} else {p.y=pos.to_i64()}
+        },
+        _=>return false
+    }
+    p.x=tui_slot_limit(p.x,0,f.limit.x)
+    p.y=tui_slot_limit(p.y,0,f.limit.y)
+    v.pan=.Some(p)
+    true
+}
+
 priv fn tui_navigate(d:braki.Diagram,mut v:TuiView,f:TuiFrame,k:TuiKey,mut finding:bool) {
     let key=k.key
     if finding {
@@ -113,7 +153,10 @@ priv fn tui_navigate(d:braki.Diagram,mut v:TuiView,f:TuiFrame,k:TuiKey,mut findi
         tui_find(d,mut v,key=="tab")
         return
     }
-    if v.panel_help {v.panel_help=false;return}
+    if v.panel_help || v.details {
+        if tui_scroll(mut v.scroll,key,f.page,f.detail_max) {return}
+        if v.panel_help {v.panel_help=false;v.scroll=0;return}
+    } else if tui_pan(mut v,f,key) {return}
     if key=="click" {
         if v.details {v.details=false;return}
         let id=tui_hit(v,f,k)
@@ -131,19 +174,10 @@ priv fn tui_navigate(d:braki.Diagram,mut v:TuiView,f:TuiFrame,k:TuiKey,mut findi
         else if v.scope!="" {let id=v.scope.clone();tui_select(d,mut v,id)}
         return
     }
-    if (v.details && (key=="up" || key=="k")) || ((v.details || d.layout=="sequence") && (key=="page-up" || key=="wheel-up")) {
-        let n=if key=="page-up" {8u64} else if key=="wheel-up" {3u64} else {1u64}
-        v.scroll=if v.scroll>n {v.scroll-n} else {0}
-        return
-    }
-    if (v.details && (key=="down" || key=="j")) || ((v.details || d.layout=="sequence") && (key=="page-down" || key=="wheel-down")) {
-        v.scroll+=if key=="page-down" {8u64} else if key=="wheel-down" {3u64} else {1u64}
-        return
-    }
     match key {
-        "?"=>v.panel_help=true,
+        "?"=>{v.panel_help=true;v.scroll=0},
         "x"|"X"=>tui_expand(d,mut v,key=="X"),
-        "L"=>v.direction=match v.direction {""=>"down","down"=>"right",_=>""},
+        "L"=>{v.pan=.None;v.direction=match v.direction {""=>"down","down"=>"right",_=>""}},
         "p"=>v.hide_panel=!v.hide_panel,
         "m"=>v.mouse=!v.mouse,
         "/"|"find"=>{v.details=false;finding=true;v.query="";v.message="Find  /   Tab next   Esc close"},
@@ -153,7 +187,7 @@ priv fn tui_navigate(d:braki.Diagram,mut v:TuiView,f:TuiFrame,k:TuiKey,mut findi
         "up"|"k"=>tui_step(d,mut v,f,0,-1),
         "down"|"j"=>tui_step(d,mut v,f,0,1),
         "enter"|" "=>tui_open(d,mut v),
-        "tab"|"backtab"|"wheel-up"|"wheel-down"=>tui_cycle(d,mut v,f,key=="tab" || key=="wheel-down"),
+        "tab"|"backtab"=>tui_cycle(d,mut v,f,key=="tab"),
         _=>{
             let n=std.num.parse_u64(key) ?? return
             if n>0 && n<=f.jumps.len() {tui_select(d,mut v,f.jumps[n-1])}

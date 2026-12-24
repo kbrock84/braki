@@ -5,14 +5,12 @@ priv fn terminal_run(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.C
     defer {let _=std.os.into_raw(move fd)}
     let saved=std.sys.Tty.raw_mode(fd) ?? return cli_error("cannot enter raw terminal mode")
     defer {std.sys.Tty.restore(fd,saved) ?? ()}
-    let theme=tui_theme_load(tui_theme_saved())
-    let mono=(std.sys.Env.var("NO_COLOR") ?? "")!=""
     let plan=braki.run_clean("Working directory: ${run_cwd()}\n${workflow_plan(d,settings)}")
     let opts=settings.clone()
     opts.live=true
     scope {
         let task=fork {
-            let code=tui_live(d,events,answers,stop,theme,plan,mono)
+            let code=tui_live(d,events,answers,stop,plan)
             events.close()
             answers.close()
             code
