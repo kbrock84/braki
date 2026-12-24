@@ -65,7 +65,7 @@ priv fn tui_wrap(raw:str,width:u64)->Vec<str> {
 priv struct TuiCell { text:str=" ", fg:u64=6, bg:u64=0, line:u64=0 }
 priv struct TuiGrid {
     w:i64,h:i64,cells:Vec<TuiCell>,colors:Vec<str>
-    mono:bool=false, clipped_titles:Set<str> = Set.new()
+    graphics:bool=false, mono:bool=false, clipped_titles:Set<str> = Set.new()
 }
 
 priv fn tui_grid(w:i64,h:i64,palette:TuiTheme)->TuiGrid {
@@ -138,7 +138,11 @@ priv fn tui_lines(grid:TuiGrid,interactive:bool,indexed:bool)->str {
         for x in 0..grid.w {
             let c=grid.cells[(y*grid.w+x).to_u64()]
             if ansi {
-                if bg!=c.bg {row.push("\x1b[48;${ink[c.bg]}m");bg=c.bg}
+                if bg!=c.bg {
+                    if grid.graphics && c.bg==0 {row.push("\x1b[49m")}
+                    else {row.push("\x1b[48;${ink[c.bg]}m")}
+                    bg=c.bg
+                }
                 if fg!=c.fg && c.text!=" " {row.push("\x1b[38;${ink[c.fg]}m");fg=c.fg}
             }
             // Overlays can obscure just one cell of a wide character.

@@ -23,6 +23,11 @@ priv fn tui_shortcuts(mut g:TuiGrid,v:TuiView) {
 }
 
 pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
+    let display=TuiDisplay {}
+    tui_render_frame(d,v,w,h,mut display)
+}
+
+priv fn tui_render_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64,mut display:TuiDisplay)->TuiFrame {
     if w==0 || h==0 || w>4096 || h>4096 || w*h>1000000 {return TuiFrame{}}
     let cols=w.to_i64()
     let rows=h.to_i64()
@@ -37,9 +42,13 @@ pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
     let palette=tui_palette(v.theme) ?? (tui_palette("crt") ?? return f)
     palette.mono=v.mono
     let g=tui_grid(cols,rows,palette)
+    g.graphics=display.graphics
     let tones=tui_tones(mut g,s)
     tui_canvas(mut g,s,p,f,tones,palette.pattern)
-    tui_fill(mut g,tui_box(0,0,cols,1),1)
+    if g.graphics {
+        tui_graph_layer(mut display,g,s,p,f,tones,palette)
+    }
+    tui_fill(mut g,tui_box(0,0,cols,if g.graphics {top} else {1}),1)
     tui_fill(mut g,tui_box(0,0,9,1),3)
     tui_put(mut g,1,0,7,"[braki]",7)
     tui_put(mut g,2,0,5,"braki",6)

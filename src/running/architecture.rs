@@ -130,7 +130,12 @@ pub fn investigate(
         processes,
         watch: Some(Arc::new(|_, _, line| eprintln!("{}", clean(line)))),
     };
-    let answer = runner.work(&job)?;
+    let answer = runner.work(&job);
+    // The worker can wake before the interrupt handler calls exit.
+    if runner.processes.is_stopped() {
+        return Ok(ExitCode::from(130));
+    }
+    let answer = answer?;
     let report = parse_report(&answer.result).map_err(|error| {
         format!("{error}\nRead the agent's reply in {}", shown_path(&notes.join("1-architecture-1.result.txt")))
     })?;

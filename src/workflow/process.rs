@@ -32,10 +32,18 @@ pub struct Processes {
 impl Processes {
     /// Ends everything that runs, and whatever it started. Nothing new can start afterward.
     pub fn stop(&self) {
+        // Hold the list before publishing cancellation. Otherwise a waiter can
+        // remove its still-running child before we collect the process groups.
+        let mut running = self.list();
         self.stopped.store(true, Ordering::SeqCst);
-        for id in self.list().drain(..) {
+        for id in running.drain(..) {
             end(id);
         }
+    }
+
+    /// True once cancellation has begun and no new program can start.
+    pub fn is_stopped(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
     }
 
     fn list(&self) -> std::sync::MutexGuard<'_, Vec<u32>> {
@@ -56,7 +64,7 @@ impl Processes {
         let mut child = {
             // Holding the list means that `stop` can't miss one that is just starting.
             let mut running = self.list();
-            if self.stopped.load(Ordering::SeqCst) {
+            if self.is_stopped() {
                 return Err("the run was stopped".to_string());
             }
             let child = command.spawn().map_err(|e| {
@@ -91,7 +99,7 @@ impl Processes {
         let mut pause = Duration::from_millis(5);
         loop {
             let status = child.try_wait().map_err(|e| e.to_string())?;
-            if self.stopped.load(Ordering::SeqCst) {
+            if self.is_stopped() {
                 return Err("the run was stopped".to_string());
             }
             if let Some(status) = status {

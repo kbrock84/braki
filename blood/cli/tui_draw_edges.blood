@@ -54,6 +54,7 @@ priv fn tui_wires(mut g:TuiGrid,s:TuiScene,p:braki.DrawingPlan,frame:TuiFrame,to
         let color=if edge.from==frame.selected || edge.to==frame.selected {tones[p.src[i]]}
             else {15}
         colors.push(color)
+        if g.graphics {continue}
         for j in 1..route.len() {
             let a=route[j-1]
             let b=route[j]
@@ -66,8 +67,8 @@ priv fn tui_wires(mut g:TuiGrid,s:TuiScene,p:braki.DrawingPlan,frame:TuiFrame,to
         let edge=s.graph.edges[i]
         let fg=colors[i]
         let end=route.len()-1
-        if edge.arrow_end {tui_head(mut g,tui_rect(p.boxes[p.dst[i]]),route[end],route[end-1],dx,dy,fg,seq)}
-        if edge.arrow_start {tui_head(mut g,tui_rect(p.boxes[p.src[i]]),route[0],route[1],dx,dy,fg,seq)}
+        if !g.graphics && edge.arrow_end {tui_head(mut g,tui_rect(p.boxes[p.dst[i]]),route[end],route[end-1],dx,dy,fg,seq)}
+        if !g.graphics && edge.arrow_start {tui_head(mut g,tui_rect(p.boxes[p.src[i]]),route[0],route[1],dx,dy,fg,seq)}
         if seq && s.graph.nodes[p.src[i]].kind!="note" && s.graph.nodes[p.dst[i]].kind!="note" {
             tui_put(mut g,dx+tui_x(route[0].x),dy+tui_y(route[0].y),1,"│",5)
             tui_put(mut g,dx+tui_x(route[end].x),dy+tui_y(route[end].y),1,"│",5)

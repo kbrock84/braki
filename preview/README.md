@@ -1,8 +1,9 @@
 # Local image renderer
 
-Start in the repository root with Blood 0.0.19, Clang, LLD, Wrangler 4 and Node 22.12+ on Linux or WSL. Build the optional preview module into its own directory so the editor build stays independent.
+Start in the repository root with Blood 0.0.20, Clang, LLD, Wrangler 4 and Node 22.12+ on Linux or WSL. Build the optional preview module into its own directory so the editor build stays independent.
 
 ```sh
+(cd blood && blood pkg fetch)
 node preview/build.mjs
 wrangler dev --local --config preview/wrangler.jsonc --ip 127.0.0.1 --port 8789 --inspector-port 9239
 ```

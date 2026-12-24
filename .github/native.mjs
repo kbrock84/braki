@@ -17,3 +17,4 @@ execFileSync('rustc', ['--edition', '2024', '--test', 'tests/terminal/view.rs', 
   stdio: 'inherit', env: { ...process.env, BRAKI_TEST_BIN: cli },
 })
 execFileSync(suite, [], { stdio: 'inherit' })
+execFileSync('python3', ['tests/terminal/render.py', cli], { stdio: 'inherit' })

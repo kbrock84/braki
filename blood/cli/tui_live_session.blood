@@ -11,12 +11,14 @@ priv fn tui_queued_stop(mut decoder:TuiDecoder)->bool needs {std.os.Libc, TuiWin
     true
 }
 
-pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,agent:str,color:bool,motion:bool)->u8 needs {std.sys.Stdio,std.os.Libc, TuiWin} {
+pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,agent:str,color:bool,motion:bool,graphics:bool)->u8 needs {std.sys.Stdio,std.os.Libc, TuiWin} {
     let r=tui_run_init(braki.run_build(d,agent),color)
     r.motion=motion
     defer {if !r.c.done {stop.store(1,.Release);answers.close()}}
     defer {tui_end()}
     if !tui_begin() {return 2}
+    let display=TuiDisplay {graphics}
+    defer {tui_erase(mut display)}
     let decoder=TuiDecoder {}
     let dirty=true
     let last_w=0u64
@@ -54,10 +56,12 @@ pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Ch
         let pending=r.c.question!=""
         if dirty || w!=last_w || h!=last_h || (!pending && !r.c.done && seconds!=last) {
             let frame=tui_run_frame(mut r,d.title,w,h,seconds)
-            if !tui_present(frame,true) {return 2}
+            tui_run_layer(mut display,r,w,h)
+            if !tui_present(mut display,tui_list_text(display.graphics,frame),true) {return 2}
             if fresh {r.accept_at=std.perf.now_ns()+400000000}
             dirty=false;last=seconds;last_w=w;last_h=h
         }
+        tui_refresh(mut display)
         let sent=false
         for k in tui_read_keys(mut decoder,if r.c.done {190i32}else{40i32}) {
             if k.key=="interrupt" || k.key=="eof" {return if r.c.done {0} else {130}}

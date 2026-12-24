@@ -4,7 +4,7 @@ The editor ships as a static site. The browser and native Blood CLI share the [B
 
 ## Local checks
 
-Use Node 22.12+, Clang, LLD and [Blood 0.0.19](https://github.com/anomalyco/blood/releases/tag/v0.0.19).
+Use Node 22.12+, Clang, LLD and [Blood 0.0.20](https://github.com/anomalyco/blood/releases/tag/v0.0.20).
 On Windows, use Ubuntu in WSL for the entire build. On Ubuntu install
 `clang` and `lld` through apt. Download the matching Blood release archive,
 verify it against the release checksums and extract it into its own directory.
@@ -15,6 +15,7 @@ does not require Blood.
 Run from the repository root.
 
 ```sh
+(cd blood && blood pkg fetch)
 npm --prefix web ci
 npm --prefix web run dev
 ```

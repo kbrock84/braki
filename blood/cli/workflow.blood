@@ -152,7 +152,7 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 
     let copy:Option<RunCopy> = if plan.editing && !settings.here { .Some(run_copy(mut desk,name)?) } else {.None}
     let problem=try { run_loop(bus,mut desk,plan)?; "" } catch { braki.RunError {message}=>message }
     let result=if problem=="" {"done"} else {problem}
-    let said=braki.run_clean(result)
+    let said=braki.run_clean(if settings.tui {run_display_output(result)} else {result})
     if desk.tokens>0 { said.push(", ${desk.tokens} tokens") }
     if copy is .Some(c) {
         if !run_remove_copy(cwd,c) { said.push("\nchanges are on the branch ${c.branch}, in ${braki.run_clean(c.root)}") }
@@ -163,7 +163,7 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 
 
 priv fn perform(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} {
     run_start(bus,d,file,settings) catch { braki.RunError {message}=>{
-        if settings.tui {live_emit(bus,"{\"summary\":${std.json.encode(braki.run_clean(message))}}")} else {std.sys.Stdio.eprintln("braki: ${braki.run_clean(message)}")}
+        if settings.tui {live_emit(bus,"{\"summary\":${std.json.encode(braki.run_clean(run_display_output(message)))}}")} else {std.sys.Stdio.eprintln("braki: ${braki.run_clean(message)}")}
         1
     } }
 }

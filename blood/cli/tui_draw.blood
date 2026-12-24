@@ -38,7 +38,7 @@ priv fn tui_positions(s:TuiScene,p:braki.DrawingPlan,v:TuiView,w:i64,h:i64,top:i
     f
 }
 priv fn tui_canvas(mut g:TuiGrid,s:TuiScene,p:braki.DrawingPlan,f:TuiFrame,tones:Vec<u64>,pattern:str) {
-    if pattern!="none" {
+    if pattern!="none" && (!g.graphics || pattern=="cross") {
         let dot=if pattern=="cross" {"┼"} else {"·"}
         for y in 0..g.h {
             if (y-f.off_y)%3!=0 {continue}
@@ -47,7 +47,7 @@ priv fn tui_canvas(mut g:TuiGrid,s:TuiScene,p:braki.DrawingPlan,f:TuiFrame,tones
     }
     for j in 0..s.graph.groups.len() {
         let group=s.graph.groups[j]
-        if !group.visible {continue}
+        if !group.visible || g.graphics {continue}
         let i=s.graph.nodes.len()+j
         let b=tui_rect(p.boxes[i])
         if b.w<=0 || b.h<=0 {continue}
@@ -58,7 +58,7 @@ priv fn tui_canvas(mut g:TuiGrid,s:TuiScene,p:braki.DrawingPlan,f:TuiFrame,tones
         tui_fill(mut g,b,fill)
         tui_border(mut g,b,color,f.selected==group.id)
     }
-    if f.boxes.get_view(f.selected) is .Some(card) {
+    if !g.graphics && f.boxes.get_view(f.selected) is .Some(card) {
         let n=p.ids.get(f.selected) ?? 0
         let dim=tui_tint(mut g,0,tones[n],0.08)
         for y in [card.y-1,card.y+card.h] {tui_fill(mut g,tui_box(card.x-1,y,card.w+2,1),dim)}

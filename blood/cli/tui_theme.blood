@@ -12,7 +12,7 @@ priv fn tui_builtin(id:str)->str {
     }
 }
 
-priv struct TuiTheme { colors:Vec<str>, pattern:str, mono:bool=false }
+priv struct TuiTheme { colors:Vec<str>, pattern:str, glass:bool=false, mono:bool=false }
 
 priv fn tui_palette(value:str)->Option<TuiTheme> {
     let raw=if tui_builtin(value)!="" {"{\"extends\":\"$value\"}"} else {value.clone()}
@@ -32,7 +32,7 @@ priv fn tui_palette(value:str)->Option<TuiTheme> {
     }
     let pattern=config.get("pattern") ?? match base {"draft"=>"cross","amber"=>"none",_=>"dots"}
     if pattern!="cross" && pattern!="dots" && pattern!="none" {return .None}
-    .Some(TuiTheme {colors,pattern})
+    .Some(TuiTheme {colors,pattern,glass:base=="glass"})
 }
 
 priv fn tui_theme_dir()->str needs {std.sys.Env} {
@@ -117,6 +117,7 @@ pub fn tui_theme_command(args:Vec<str>)->u8 needs {std.sys.Host} {
         let palette=tui_palette(tui_theme_load(saved)) ?? return cli_error("invalid current theme")
         let names=tui_keys()
         let text="{\n  \"pattern\": \"${palette.pattern}\""
+        if palette.glass {text.push(",\n  \"extends\": \"glass\"")}
         for i in 0..names.len() {text.push(",\n  \"${names[i]}\": \"${palette.colors[i]}\"")}
         text.push("\n}\n")
         if !tui_theme_prepare(dir) {return cli_error("cannot create theme directory")}

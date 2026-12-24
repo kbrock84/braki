@@ -107,9 +107,11 @@ priv fn tui_begin()->bool needs {std.sys.Stdio,TuiWin} {
 priv fn tui_end() needs {std.sys.Stdio} {
     std.sys.Stdio.write_out("\x1b[?2026l\x1b[0m\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l") ?? ()
 }
-priv fn tui_present(frame:str,mouse:bool) ->bool needs {std.sys.Stdio} {
+priv fn tui_present(mut display:TuiDisplay,frame:str,mouse:bool) ->bool needs {std.sys.Stdio} {
     let enable=if mouse {"\x1b[?1002h\x1b[?1006h"} else {"\x1b[?1006l\x1b[?1002l"}
-    std.sys.Stdio.write_out("\x1b[?2026h$enable\x1b[H\x1b[0m$frame\x1b[0m\x1b[?2026l") ?? return false
+    let layer=display.packet.clone()
+    display.packet.clear()
+    std.sys.Stdio.write_out("\x1b[?2026h$enable\x1b[H\x1b[0m$frame\x1b[0m$layer\x1b[?2026l") ?? return false
     true
 }
 

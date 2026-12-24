@@ -89,13 +89,13 @@ For agents that can generate a complete image URL, the [local renderer](../previ
 
 All three runners start the Rust and GitHub tests in parallel and finish with benchmarks. Linux runs the graph with the Blood CLI, checks the committed SVGs, runs the Blood unit and CLI integration tests, builds and tests the local image renderer, then installs and tests the editor. Windows and macOS run the graph with the Rust release implementation. Packaging and publishing stay in separate Actions jobs.
 
-To reproduce the full run, use Linux or WSL with Rust, Node 22.12+, Blood 0.0.19, Clang and LLD. Start in a trusted checkout and review the plan and the programs it calls before running the launcher.
+To reproduce the full run, use Linux or WSL with Rust, Node 22.12+, Blood 0.0.20, Clang and LLD. Start in a trusted checkout and review the plan and the programs it calls before running the launcher.
 
 ```sh
 npm --prefix examples ci
 node blood/assets.mjs
 mkdir -p target/blood
-(cd blood && blood check && blood build braki_cli.main -o ../target/blood/braki)
+(cd blood && blood pkg fetch && blood check && blood build braki_cli.main -o ../target/blood/braki)
 target/blood/braki run .github/ci.braki --plan
 node .github/ci.mjs
 ```
