@@ -1,7 +1,7 @@
 namespace braki_cli
 
 priv struct TuiRun {
-    c:Control=Control {}, color:bool=false, focus:u64=0, answer:str="", summary:str="", status:str="Running"
+    theme:RunTheme=RunTheme {}, c:Control=Control {}, color:bool=false, focus:u64=0, answer:str="", summary:str="", status:str="Running"
     lanes:u64=0, height:u64=0, rows:Vec<RunRow> = [], current:Map<u64,u64> = Map.new()
     lines:Vec<str> = [], width:u64=0, target:u64=0, showing_output:bool=false, showing_prompt:bool=false
     tick:u64=0, motion:bool=false, starts:Vec<u64> = []
@@ -148,10 +148,10 @@ priv fn tui_run_body(mut r:TuiRun,w:u64,h:u64,asking:bool) {
             for part in tui_wrap(line,w-2) {lines.push(" $part")}
         }
     } else if asking {
-        let rail=run_ink(r.color,"33","│")
+        let rail=run_ink(r,"33","│")
         for line in tui_question_text(r).lines() {
             let tone=if lines.is_empty() {"1;33"} else if line.starts_with("  ") && !line.starts_with("    ") {"1;36"} else {"0"}
-            for row in tui_wrap(line,w-2) {lines.push("$rail ${run_ink(r.color,tone,row)}")}
+            for row in tui_wrap(line,w-2) {lines.push("$rail ${run_ink(r,tone,row)}")}
         }
     } else {
         let graph=r.lanes>0 && r.lanes*2+16<=w
@@ -177,7 +177,7 @@ priv fn tui_run_body(mut r:TuiRun,w:u64,h:u64,asking:bool) {
         if r.summary!="" {
             r.target=lines.len()
             for line in r.summary.lines() {
-                for part in tui_wrap(line,w) {lines.push(run_ink(r.color,if r.status=="Done" {"32"} else {"31"},part))}
+                for part in tui_wrap(line,w) {lines.push(run_ink(r,if r.status=="Done" {"32"} else {"31"},part))}
             }
         }
     }
@@ -214,7 +214,7 @@ priv fn tui_run_frame(mut r:TuiRun,title:str,w:u64,h:u64,seconds:u64)->str {
         let row=r.rows[n]
         let (mark,tone)=run_mark(row.state)
         let name=tui_clip("${tui_ordinal(n)}  ${row.label}",w-9)
-        heading=" ${run_ink(r.color,tone,mark)}  $name"
+        heading=" ${run_ink(r,tone,mark)}  $name"
         if r.motion {heading=run_spark(r,n,heading)}
         footer="Esc back  ←→ step  ↑↓ scroll  End tail  ^C stop"
         if r.follow {r.scroll=r.limit}
@@ -223,7 +223,7 @@ priv fn tui_run_frame(mut r:TuiRun,title:str,w:u64,h:u64,seconds:u64)->str {
         r.scroll=if r.target>above {r.target-above} else {0}
     }
     r.scroll=std.num.min<u64>(r.scroll,r.limit)
-    let text="\x1b[K$heading"
+    let text="${r.theme.normal}\x1b[K$heading"
     for i in r.scroll..r.scroll+count {
         let line=if i<r.lines.len() {r.lines[i].clone()} else {""}
         if r.motion && i<r.lines.len() {line=run_animate(r,i,line)}
@@ -233,9 +233,9 @@ priv fn tui_run_frame(mut r:TuiRun,title:str,w:u64,h:u64,seconds:u64)->str {
         let start=if r.answer.len()>w-4 {r.answer.len()-(w-4)} else {0u64}
         while !r.answer.is_char_boundary(start) {start+=1}
         let value=tui_clip(r.answer[start..r.answer.len()],w-4)
-        text.push("\r\n\x1b[K${run_ink(r.color,"1;33","›")} ${value}▏")
+        text.push("\r\n\x1b[K${run_ink(r,"1;33","›")} ${value}▏")
     }
-    text.push("\r\n\x1b[K${run_keys(footer,w,r.color)}")
+    text.push("\r\n\x1b[K${run_keys(footer,w,r)}")
     text
 }
 

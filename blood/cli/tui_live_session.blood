@@ -11,9 +11,10 @@ priv fn tui_queued_stop(mut decoder:TuiDecoder)->bool needs {std.os.Libc, TuiWin
     true
 }
 
-pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,agent:str,color:bool,motion:bool,graphics:bool)->u8 needs {std.sys.Stdio,std.os.Libc, TuiWin} {
+pub fn tui_live(d:braki.Diagram,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,agent:str,color:bool,motion:bool,graphics:bool,theme:RunTheme)->u8 needs {std.sys.Stdio,std.os.Libc, TuiWin} {
     let r=tui_run_init(braki.run_build(d,agent),color)
     r.motion=motion
+    r.theme=theme.clone()
     defer {if !r.c.done {stop.store(1,.Release);answers.close()}}
     defer {tui_end()}
     if !tui_begin() {return 2}

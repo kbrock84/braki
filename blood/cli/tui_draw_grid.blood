@@ -113,15 +113,11 @@ priv fn tui_put(mut grid:TuiGrid,x:i64,y:i64,room:i64,text:str,color:u64) {
     }
 }
 
-// Interactive frames require full-width rows and CRLF even without color.
-priv fn tui_lines(grid:TuiGrid,interactive:bool,indexed:bool)->str {
-    let ansi=interactive && !grid.mono
-    let out=""
+priv fn tui_ink(colors:Vec<str>,indexed:bool)->Vec<str> {
     let ink:Vec<str> = []
-    for color in grid.colors {
-        if !ansi {break}
-        let rgb=std.text.from_hex(color.strip_prefix("#") ?? "") ?? return ""
-        if rgb.len()!=3 {return ""}
+    for color in colors {
+        let rgb=std.text.from_hex(color.strip_prefix("#") ?? "") ?? return []
+        if rgb.len()!=3 {return []}
         if indexed {
             let slot=tui_xterm(rgb[0].to_i64(),rgb[1].to_i64(),rgb[2].to_i64())
             ink.push("5;$slot")
@@ -129,6 +125,15 @@ priv fn tui_lines(grid:TuiGrid,interactive:bool,indexed:bool)->str {
         }
         ink.push("2;${rgb[0].to_u64()};${rgb[1].to_u64()};${rgb[2].to_u64()}")
     }
+    ink
+}
+
+// Interactive frames require full-width rows and CRLF even without color.
+priv fn tui_lines(grid:TuiGrid,interactive:bool,indexed:bool)->str {
+    let ansi=interactive && !grid.mono
+    let out=""
+    let ink:Vec<str> = if ansi {tui_ink(grid.colors,indexed)} else {[]}
+    if ansi && ink.is_empty() {return ""}
     for y in 0..grid.h {
         if y!=0 {out.push(if interactive {"\r\n"} else {"\n"})}
         let fg=ink.len()

@@ -56,7 +56,7 @@ priv fn run_rail(r:TuiRun,n:u64,mode:str)->str {
             else if up[k] {glyph=" "}
         }
         let bar=if right && mode!="below" && mode!="stem" && mode!="point" {"─"} else {" "}
-        result.push(run_ink(r.color,tone,"$glyph$bar"))
+        result.push(run_ink(r,tone,"$glyph$bar"))
     }
     result
 }

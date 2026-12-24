@@ -165,7 +165,7 @@ priv fn tui_graph_layer(mut display:TuiDisplay,g:TuiGrid,s:TuiScene,p:braki.Draw
 
 // Keep the run DAG compact. Only repaint its backing layer when the visible
 // step states change. The spinner, elapsed time and streamed text stay cheap.
-priv fn tui_list_layer(mut display:TuiDisplay,w:u64,h:u64,rows:Vec<u64>,inks:Vec<u32>,accent:u32) {
+priv fn tui_list_layer(mut display:TuiDisplay,w:u64,h:u64,rows:Vec<u64>,inks:Vec<u32>,accent:u32,canvas:u32=0x080e16,panel:u32=0x111b29) {
     if !display.graphics {return}
     if w<12 || h<5 || w>400 || h>150 {
         display.last=""
@@ -180,13 +180,13 @@ priv fn tui_list_layer(mut display:TuiDisplay,w:u64,h:u64,rows:Vec<u64>,inks:Vec
     }
     if key==display.last {return}
     display.last=move key
-    let c=tui_pixels(w,h,0x080e16)
+    let c=tui_pixels(w,h,canvas)
     let width=w.to_f64()*10.0
     let bottom=h.to_f64()*20.0-20.0
-    c.panel(render.blood.rect(0.0,0.0,width,20.0),0.0,0x111b29)
+    c.panel(render.blood.rect(0.0,0.0,width,20.0),0.0,panel)
     c.light(render.blood.xy(28.0,0.0),148.0,accent,0.12)
     c.panel(render.blood.rect(0.0,19.0,width,1.0),0.0,accent,0.52)
-    c.panel(render.blood.rect(0.0,bottom,width,20.0),0.0,0x111b29)
+    c.panel(render.blood.rect(0.0,bottom,width,20.0),0.0,panel)
     for i in 0..rows.len() {
         let y=20.0*rows[i].to_f64()
         c.panel(render.blood.rect(0.0,y,width,19.0),2.0,inks[i],0.085)
@@ -199,17 +199,23 @@ priv fn tui_run_layer(mut display:TuiDisplay,r:TuiRun,w:u64,h:u64) {
     if !display.graphics {return}
     let rows:Vec<u64> = []
     let inks:Vec<u32> = []
-    let accent=if r.showing_prompt {0xffcf75u32} else if !r.c.done {0x52e0ffu32}
-        else if r.status=="Done" {0x64f5adu32} else {0xff7891u32}
+    let colors=r.theme.pixels
+    let active=if colors.is_empty() {0x52e0ffu32} else {colors[7]}
+    let waiting=if colors.is_empty() {0xffcf75u32} else {colors[12]}
+    let done=if colors.is_empty() {0x64f5adu32} else {colors[13]}
+    let error=if colors.is_empty() {0xff7891u32} else {colors[14]}
+    let accent=if r.showing_prompt {waiting} else if !r.c.done {active}
+        else if r.status=="Done" {done} else {error}
     for n in 0..r.starts.len() {
         let start=r.starts[n]
         if start<r.scroll || start-r.scroll+2>=h {continue}
         let state=r.rows[n].state
         if state!="run" && state!="ask" && state!="fail" && state!="blocked" {continue}
         rows.push(start-r.scroll+1)
-        inks.push(if state=="run" {0x52e0ff} else if state=="ask" {0xffcf75} else {0xff7891})
+        inks.push(if state=="run" {active} else if state=="ask" {waiting} else {error})
     }
-    tui_list_layer(mut display,w,h,rows,inks,accent)
+    if colors.is_empty() {tui_list_layer(mut display,w,h,rows,inks,accent)}
+    else {tui_list_layer(mut display,w,h,rows,inks,accent,colors[0],colors[3])}
 }
 
 // Explicit foreground keeps the text readable even in light terminal profiles.

@@ -112,14 +112,16 @@ output stay text-only.
 #### Terminal themes
 
 Press `t` while viewing or editing a diagram. Use ← and → to
-preview **CRT**, **Glass**, **Draft**, **Amber** and your local themes
+preview **CRT**, **Glass**, **Draft**, **Amber**, **Neoblood** and your local themes
 on the current graph. Enter saves your choice across sessions. Esc cancels.
 Glass is the default in graphics terminals and CRT is the default elsewhere.
+[Neoblood](https://github.com/kbrock84/neoblood) carries its black canvas,
+crimson accents, gold prompts and mint checks into `braki run --tui` as well.
 Set `NO_COLOR=1` for a monochrome view.
 
 ```sh
 braki theme              # list themes and print the configuration folder
-braki theme glass        # switch from the shell
+braki theme neoblood     # switch from the shell
 braki theme new mint     # copy the active palette to mint.json
 braki theme mint         # select it after editing the file
 ```

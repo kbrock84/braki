@@ -1,10 +1,32 @@
 namespace braki_cli
 
-// ANSI palette slots inherit the user's terminal colors. Only fixed codes
-// reach SGR. Sanitize all workflow data before adding decoration.
-priv fn run_ink(color:bool,code:str,text:str)->str {
-    if !color {return text.clone()}
-    "\x1b[${code}m$text\x1b[0m"
+// Convert once per run. Themes without a run palette keep terminal ANSI colors.
+priv struct RunTheme {
+    ink:Vec<str> = [], pixels:Vec<u32> = [], normal:str=""
+}
+
+priv fn run_theme(value:str,indexed:bool,graphics:bool)->RunTheme {
+    let palette=tui_palette(value) ?? return RunTheme {}
+    if !palette.runs {return RunTheme {}}
+    let ink=tui_ink(palette.colors,indexed)
+    if ink.is_empty() {return RunTheme {}}
+    let pixels:Vec<u32> = []
+    if graphics {for color in palette.colors {pixels.push(tui_rgb(color))}}
+    let bg=if graphics {""} else {";48;${ink[0]}"}
+    RunTheme {normal:"\x1b[0;38;${ink[6]}${bg}m",ink,pixels}
+}
+
+priv fn run_ink(r:TuiRun,code:str,text:str)->str {
+    if !r.color {return text.clone()}
+    if r.theme.ink.is_empty() {return "\x1b[${code}m$text\x1b[0m"}
+    let role=match code {
+        "31"|"1;31"|"1;7;31"=>14u64,
+        "32"|"1;7;32"=>13, "33"|"1;33"|"1;7;33"=>12,
+        "34"|"1;7;34"=>11, "36"|"1;36"|"1;7;36"=>7,
+        "2"|"2;36"=>5, _=>6
+    }
+    let attr=if code.starts_with("1;7;") {"1;7;"} else if code.starts_with("1") {"1;"} else {""}
+    "\x1b[${attr}38;${r.theme.ink[role]}m$text${r.theme.normal}"
 }
 
 priv fn run_mark(state:str)->(str,str) {
@@ -18,14 +40,13 @@ priv fn run_mark(state:str)->(str,str) {
 
 priv fn run_step_lines(mut lines:Vec<str>,r:TuiRun,n:u64,w:u64,mode:str) {
     let row=r.rows[n]
-    let color=r.color
     let (mark,tone)=run_mark(row.state)
     let number=tui_ordinal(n)
     let graph=mode!="numbers"
     let rail=if graph {run_rail(r,n,mode)} else {""}
     let under=if graph {run_rail(r,n,if mode=="point" && row.forks {"stem"} else {"below"})} else {""}
-    let prefix=run_ink(color,"2",number)
-    let lead="$prefix $rail${run_ink(color,tone,mark)} "
+    let prefix=run_ink(r,"2",number)
+    let lead="$prefix $rail${run_ink(r,tone,mark)} "
     let indent=tui_width(number)+8+if graph {r.lanes*2} else {0}
     let width=w-indent
     let next=" ".repeat(tui_width(number)+1)
@@ -41,7 +62,7 @@ priv fn run_step_lines(mut lines:Vec<str>,r:TuiRun,n:u64,w:u64,mode:str) {
     let shade=if row.state=="queued" || row.state=="skip" {"2"} else if row.state=="run" {"1;36"} else {"1"}
     let start=lead
     for part in tui_wrap(name,width) {
-        lines.push("$start${run_ink(color,shade,part)}")
+        lines.push("$start${run_ink(r,shade,part)}")
         start=pad.clone()
     }
     if detail!="" {
@@ -49,18 +70,18 @@ priv fn run_step_lines(mut lines:Vec<str>,r:TuiRun,n:u64,w:u64,mode:str) {
         if used+1<=width {
             let gap=" ".repeat(width-used)
             let last=lines.len()-1
-            lines[last].push("$gap${run_ink(color,"2;36",detail)}")
+            lines[last].push("$gap${run_ink(r,"2;36",detail)}")
         } else {
-            for part in tui_wrap(detail,width) {lines.push("$pad${run_ink(color,"36",part)}")}
+            for part in tui_wrap(detail,width) {lines.push("$pad${run_ink(r,"36",part)}")}
         }
     }
     if !r.output && (row.agent || row.state=="run") {
         let ghost=run_ghost(row,width+3)
-        if ghost!="" {lines.push("$next  ${run_ink(color,"2","› $ghost")}")}
+        if ghost!="" {lines.push("$next  ${run_ink(r,"2","› $ghost")}")}
     }
     if r.output && row.output!="" {
         for line in row.output.lines() {
-            for part in tui_wrap(line,width+5) {lines.push("$next  ${run_ink(color,"2;36",part)}")}
+            for part in tui_wrap(line,width+5) {lines.push("$next  ${run_ink(r,"2;36",part)}")}
         }
     }
 }
@@ -78,11 +99,11 @@ priv fn run_heading(r:TuiRun,title:str,w:u64,seconds:u64)->str {
     if tui_width(tail)+5>room {tail=""}
     let name=tui_clip(if title=="" {"Workflow"} else {title},room-tui_width(tail))
     let gap=" ".repeat(room-tui_width(tail)-tui_width(name)+1)
-    let badge=run_ink(r.color,"1;7;$tone"," $state ")
-    "$badge ${run_ink(r.color,"1",name)}$gap${run_ink(r.color,tone,tail)}"
+    let badge=run_ink(r,"1;7;$tone"," $state ")
+    "$badge ${run_ink(r,"1",name)}$gap${run_ink(r,tone,tail)}"
 }
 
-priv fn run_keys(raw:str,w:u64,color:bool)->str {
+priv fn run_keys(raw:str,w:u64,r:TuiRun)->str {
     let text=""
     let room=w
     for action in raw.split("  ") {
@@ -90,7 +111,7 @@ priv fn run_keys(raw:str,w:u64,color:bool)->str {
         if parts.len()!=2 {continue}
         let size=tui_width(action)+2
         if size>room+2 {continue}
-        text.push("${run_ink(color,"1;36",parts[0])} ${parts[1]}")
+        text.push("${run_ink(r,"1;36",parts[0])} ${parts[1]}")
         if size>=room {break}
         text.push("  ")
         room-=size

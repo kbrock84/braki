@@ -262,3 +262,15 @@ test "a compact decision joins parallel work before branching on the answer" {
     let tall=tui_run_frame(mut r,"Demo",40,20,0)
     assert tall.contains("├─╮") && !tall.contains("◆─╮")
 }
+
+test "Neoblood styles run states and honors inherited colors" {
+    let r=TuiRun {color:true,theme:run_theme("neoblood",false,false)}
+    assert run_ink(r,"1;36","go").contains("38;2;255;38;59mgo")
+    assert run_ink(r,"1;33","ask").contains("38;2;255;181;117mask")
+    assert run_ink(r,"32","ok").contains("38;2;154;217;188mok")
+    assert run_ink(r,"31","err").contains("38;2;255;94;105merr")
+    r.theme=run_theme("{\"extends\":\"neoblood\",\"accent\":\"#123456\"}",false,true)
+    assert r.theme.pixels[7]==0x123456 && !r.theme.normal.contains("48;")
+    r.theme=run_theme("crt",false,false)
+    assert run_ink(r,"1;36","go")=="\x1b[1;36mgo\x1b[0m"
+}
