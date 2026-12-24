@@ -1,0 +1,173 @@
+namespace braki_cli
+
+// Full document sync. Cache only the outline and current version per URI.
+// The server cannot read the workspace, load templates or dispatch steps.
+priv struct LspDocument { version:i64, symbols:str }
+priv struct Lsp { ready:bool=false, shutdown:bool=false, docs:Map<str,LspDocument> = Map.new() }
+
+priv fn lsp_send(fields:str)->bool needs {std.sys.Stdio} {
+    let body="{\"jsonrpc\":\"2.0\",$fields}"
+    std.sys.Stdio.write_out("Content-Length: ${body.len()}\r\n\r\n$body") ?? return false
+    true
+}
+
+// The compiler reports one-based scalar columns. LSP positions count
+// zero-based UTF-16 code units. Underline one scalar, or a point at EOF.
+priv fn lsp_diagnostic(d:braki.Diagnostic,lines:Vec<str>)->str {
+    let line=d.line-1
+    // A graph-wide error has no source span. Do not underline the first token.
+    let text=if d.frame=="" {""} else {lines.get(line) ?? ""}
+    let start=0u64
+    let width=0u64
+    let column=1u64
+    for c in text.chars() {
+        if c==13 {break}
+        let units=if c>65535 {2u64} else {1u64}
+        if column==d.column {width=units;break}
+        start+=units
+        column+=1
+    }
+    let message=if d.frame=="" {"Workflow: ${d.message}"} else if d.hint=="" {d.message.clone()} else {"${d.message}\n${d.hint}"}
+    let severity:i64=if d.warning {2} else {1}
+    "{\"range\":{\"start\":{\"line\":$line,\"character\":$start},\"end\":{\"line\":$line,\"character\":${start+width}}},\"source\":\"braki\",\"severity\":$severity,\"message\":${std.json.encode(message)}}"
+}
+
+// Node ranges are byte offsets in declaration order. Walk the source once.
+priv struct LspOffset { at:u64=0, line:u64=0, column:u64=0 }
+priv fn lsp_position(mut pos:LspOffset,source:str,to:u64)->str {
+    if to<pos.at {pos=LspOffset {}}
+    while pos.at<to {
+        let b=source.byte(pos.at)
+        if b==10 {pos.line+=1;pos.column=0}
+        else if b<128 || b>=192 {pos.column+=if b>=240 {2} else {1}}
+        pos.at+=1
+    }
+    "{\"line\":${pos.line},\"character\":${pos.column}}"
+}
+
+priv fn lsp_symbols(mut symbols:Vec<str>,nodes:Vec<braki.Node>,uri:str,source:str) {
+    let pos=LspOffset {}
+    for n in nodes {
+        let name=if n.name!="" {n.name} else {n.label}
+        if name=="" || n.start>n.end || n.end>source.len() {continue}
+        let start=lsp_position(mut pos,source,n.start)
+        let end=lsp_position(mut pos,source,n.end)
+        let kind:i64=if n.kind=="input" {13} else if n.step {12} else {19}
+        symbols.push("{\"name\":${std.json.encode(name)},\"kind\":$kind,\"location\":{\"uri\":$uri,\"range\":{\"start\":$start,\"end\":$end}}}")
+    }
+}
+
+priv fn lsp_update(mut server:Lsp,uri:str,version:i64,source:str)->bool needs {std.sys.Stdio} {
+    let d=braki.compile(source,"document.braki",Map.new(),true)
+    let lines=source.split("\n")
+    let issues:Vec<str> = []
+    let valid=true
+    for issue in d.diagnostics {
+        if !issue.warning {valid=false}
+        issues.push(lsp_diagnostic(issue,lines))
+    }
+    if valid {
+        for issue in braki.workflow_errors(d) {issues.push(lsp_diagnostic(issue,lines))}
+    }
+    let key=std.json.encode(uri)
+    let symbols:Vec<str> = []
+    lsp_symbols(mut symbols,d.inputs,key,source)
+    lsp_symbols(mut symbols,d.nodes,key,source)
+    server.docs.insert(uri.clone(),LspDocument {version,symbols:"[${std.text.join(symbols,",")}]"})
+    lsp_send("\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":$key,\"version\":$version,\"diagnostics\":[${std.text.join(issues,",")}]}")
+}
+
+priv fn lsp_notify(mut server:Lsp,method:str,body:str)->bool needs {std.sys.Stdio} {
+    let params=std.json.Cursor.new(body).field("params") ?? return true
+    let doc=params.field("textDocument") ?? return true
+    let uri=doc.str_or("uri","") ?? return true
+    if uri=="" || uri.len()>8192 {return true}
+    if method=="textDocument/didClose" {
+        let _=server.docs.remove(uri)
+        return lsp_send("\"method\":\"textDocument/publishDiagnostics\",\"params\":{\"uri\":${std.json.encode(uri)},\"diagnostics\":[]}")
+    }
+    let version=(doc.field("version") ?? return true).as_i64() ?? return true
+    if method=="textDocument/didOpen" {
+        let source=(doc.field("text") ?? return true).as_str() ?? return true
+        return lsp_update(mut server,uri,version,source)
+    }
+    if method=="textDocument/didChange" {
+        let prior=server.docs.get(uri) ?? return true
+        if version<=prior.version {return true}
+        let changes=params.field("contentChanges") ?? return true
+        let change=changes.index(0) ?? return true
+        let multiple=try {let _=changes.index(1)?;true} catch {std.json.Bad {..}=>false}
+        if multiple {return true}
+        if (change.get_field("range") ?? return true) is .Some(_) {return true}
+        let source=(change.field("text") ?? return true).as_str() ?? return true
+        return lsp_update(mut server,uri,version,source)
+    }
+    true
+}
+
+priv fn lsp_request(mut server:Lsp,method:str,body:str)->str {
+    if !server.ready && method!="initialize" {return "\"error\":{\"code\":-32002,\"message\":\"Server not initialized\"}"}
+    if server.shutdown || (server.ready && method=="initialize") {return "\"error\":{\"code\":-32600,\"message\":\"Invalid request\"}"}
+    if method=="initialize" {
+        server.ready=true
+        return "\"result\":{\"capabilities\":{\"textDocumentSync\":1,\"positionEncoding\":\"utf-16\",\"documentSymbolProvider\":true}}"
+    }
+    if method=="shutdown" {server.shutdown=true;return "\"result\":null"}
+    if method=="textDocument/documentSymbol" {
+        let params=std.json.Cursor.new(body).field("params") ?? return "\"result\":null"
+        let doc=params.field("textDocument") ?? return "\"result\":null"
+        let uri=doc.str_or("uri","") ?? return "\"result\":null"
+        let known=server.docs.get(uri) ?? return "\"result\":[]"
+        return "\"result\":${known.symbols}"
+    }
+    "\"error\":{\"code\":-32601,\"message\":\"Method not found\"}"
+}
+
+// A read may split a multibyte character or contain several complete frames.
+priv fn lsp_read(mut buf:std.bytes.Bytes)->Option<str> needs {std.sys.Stdio} {
+    let boundary=0u64
+    while boundary==0 {
+        let bytes=buf.view_of()
+        for i in 0..buf.len() {
+            if i+3<buf.len() && bytes[i]==13 && bytes[i+1]==10 && bytes[i+2]==13 && bytes[i+3]==10 {boundary=i+4;break}
+        }
+        if boundary>8192 {return .None}
+        if boundary!=0 {break}
+        if buf.len()>=8192 || (std.sys.Stdio.read_in(mut buf) ?? 0)==0 {return .None}
+    }
+    let head=std.text.from_utf8_slice(buf.view_of()[0..boundary-4]) ?? return .None
+    let len=0u64
+    for line in head.split("\r\n") {
+        let pair=line.splitn(":",2)
+        if pair.len()!=2 {return .None}
+        if pair[0].lower()=="content-length" {
+            if len!=0 {return .None}
+            len=std.num.parse_u64(pair[1].trim()) ?? return .None
+            if len==0 {return .None}
+        }
+    }
+    if len==0 || len>8388608 {return .None}
+    let end=boundary+len
+    while buf.len()<end {if (std.sys.Stdio.read_in(mut buf) ?? 0)==0 {return .None}}
+    let body=std.text.from_utf8_slice(buf.view_of()[boundary..end]) ?? return .None
+    let rest=std.bytes.Bytes.new()
+    rest.push_bytes(buf.view_of()[end..buf.len()])
+    buf=move rest
+    .Some(body)
+}
+
+priv fn lsp()->u8 needs {std.sys.Stdio} {
+    let server=Lsp {}
+    let buf=std.bytes.Bytes.new()
+    loop {
+        let body=lsp_read(mut buf) ?? return 1
+        let json=std.json.Cursor.new(body)
+        let method=json.str_or("method","") ?? return 1
+        if (json.get_field("id") ?? return 1) is .Some(id) {
+            let key=std.text.from_utf8_slice(id.raw() ?? return 1) ?? return 1
+            let response=lsp_request(mut server,method,body)
+            if !lsp_send("\"id\":$key,$response") {return 1}
+        } else if method=="exit" {return if server.shutdown {0} else {1}}
+        else if server.ready && !server.shutdown && !lsp_notify(mut server,method,body) {return 1}
+    }
+}

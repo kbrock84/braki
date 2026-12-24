@@ -65,6 +65,7 @@ priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.tasks.Tasks } {
     if n==0 {std.sys.Stdio.write_err_bytes(cli_usage()) ?? (); return 2}
     let cmd=a.words[0]
     if n==1 && cmd=="guide" {return cli_print(cli_guide())}
+    if n==1 && cmd=="lsp" {return lsp()}
     if n<=2 {
         let arg=if n==2 {a.words[1]} else {""}
         match cmd {
