@@ -567,11 +567,13 @@ fn a_page_can_run_everything() {
         // The first script can change while permission for its sibling is pending.
         let script = place.work().join("first.js");
         fs::write(&script, "console.log('original')").unwrap();
-        let (mut child, mut page) = start(r#"
+        let (mut child, mut page) = start(
+            r#"
             a = run("First", "node first.js")
             b = run("Second", "show second")
             [Start] > {a}, {b}
-        "#);
+        "#,
+        );
         page.answer("yes");
         assert_eq!(page.answer("yes")["command"], "node first.js");
         let second = page.next("question");
