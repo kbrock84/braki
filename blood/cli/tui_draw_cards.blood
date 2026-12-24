@@ -1,0 +1,98 @@
+namespace braki_cli
+
+priv fn tui_role(kind:str)->str {
+    match kind {
+        "group"=>"Sub-diagram", "if"=>"Decision", "err"=>"Error", "run"=>"Script",
+        "node" | "step" | ""=>"Step", "ask"=>"Question", "db"=>"Database",
+        "user"=>"User", "note"=>"Note", "cloud"=>"Cloud", _=>kind.clone()
+    }
+}
+priv fn tui_style(kind:str)->(str,u64) {
+    match kind {
+        "group"=>("▤",9), "if" | "ask" | "approve"=>("◇",12), "user" | "team"=>("@",8),
+        "run" | "api"=>("›_",10), "claude" | "gpt" | "prompt" | "grok"=>("✦",11),
+        "input"=>("⇥",12), "note"=>("▧",12), "timer" | "wait"=>("◷",12), "db" | "store"=>("≡",8),
+        "cloud"=>("⇅",8), "err"=>("×",14), "ok" | "end"=>("✓",13), _=>("▣",8)
+    }
+}
+priv fn tui_state(n:braki.Node,v:TuiView)->(str,u64) {
+    match v.status.get(n.id) ?? "" {
+        "running"=>("●",12), "done" | "success"=>("✓",13), "failed" | "error"=>("×",14),
+        _=>tui_style(n.kind)
+    }
+}
+priv fn tui_tones(mut g:TuiGrid,s:TuiScene,v:TuiView)->Vec<u64> {
+    let tones:Vec<u64> = []
+    let defaults=Map.new<str,str>()
+    for line in braki.BUILTIN_TYPES.lines() {
+        let chunks=line.splitn("=",2)
+        if chunks.len()!=2 {continue}
+        let kind=chunks[0].trim()
+        let words=chunks[1].replace("("," ").replace(")"," ").split_whitespace()
+        for token in words {
+            let color=braki.palette_color(token)
+            if color!="" {defaults.insert(kind.clone(),color)}
+        }
+    }
+    for i in 0..s.graph.nodes.len()+s.graph.groups.len() {
+        let n=tui_card(s.graph,i)
+        let (_,role)=tui_state(n,v)
+        let color=n.look.color
+        if color!="" && braki.hex_color(color)!="" && color!=(defaults.get(n.kind) ?? "") && !v.status.contains(n.id) {
+            let shade=braki.svg_mix(color,g.colors[6],0.32)
+            role=tui_color(mut g,shade)
+        }
+        tones.push(role)
+    }
+    tones
+}
+priv fn tui_border(mut g:TuiGrid,b:TuiBox,color:u64,focus:bool) {
+    if b.w<3 || b.h<3 {return}
+    let line=if focus {"━"} else {"─"}
+    let bar=line.repeat((b.w-2).to_u64())
+    tui_put(mut g,b.x,b.y,b.w,if focus {"┏$bar┓"} else {"╭$bar╮"},color)
+    tui_put(mut g,b.x,b.y+b.h-1,b.w,if focus {"┗$bar┛"} else {"╰$bar╯"},color)
+    let side=if focus {"┃"} else {"│"}
+    for y in std.num.max<i64>(0,b.y+1)..std.num.min<i64>(g.h,b.y+b.h-1) {
+        tui_put(mut g,b.x,y,1,side,color)
+        tui_put(mut g,b.x+b.w-1,y,1,side,color)
+    }
+}
+priv fn tui_card_draw(mut g:TuiGrid,b:TuiBox,n:braki.Node,view:TuiView,s:TuiScene,tone:u64,focus:bool) {
+    if b.x>=g.w || b.y>=g.h || b.x+b.w<=0 || b.y+b.h<=0 {return}
+    let base=if focus {3} else {2}
+    let fill=tui_tint(mut g,base,tone,if focus {0.14} else {0.05})
+    tui_fill(mut g,b,fill)
+    tui_border(mut g,b,tone,focus)
+    let row=if b.h<3 {b.y} else {b.y+1}
+    if b.h<3 {
+        let side=if focus {"┃"} else {"│"}
+        tui_put(mut g,b.x,row,1,side,tone)
+        tui_put(mut g,b.x+b.w-1,row,1,side,tone)
+    }
+    let mark=if n.kind=="group" {2} else {0}
+    let badge=b.w>=16 && (tui_width(n.label).to_i64()+mark<=b.w-6 || n.kind=="group")
+    let (icon,_)=tui_state(n,view)
+    let mut_left=if badge {5} else {1}
+    if badge {
+        let glow=tui_tint(mut g,base,tone,if focus {0.36} else {0.19})
+        tui_fill(mut g,tui_box(b.x+1,row,3,1),glow)
+        tui_put(mut g,b.x+2,row,2,icon,tone)
+    } else {
+        mut_left=std.num.max<i64>(1,(b.w-tui_width(n.label).to_i64()-mark)/2)
+    }
+    let room=b.w-mut_left-1-mark
+    if tui_width(n.label).to_i64()>room {g.clipped_titles.insert(n.id.clone())}
+    tui_put(mut g,b.x+mut_left,row,room,n.label,6)
+    if mark>0 {tui_put(mut g,b.x+b.w-3,row,2," ▸",tone)}
+    if b.h>3 {
+        let detail=view.status.get(n.id) ?? ""
+        if detail=="" && n.kind=="group" {
+            let count:u64=0
+            for child in s.all {if child.group==n.id {count+=1}}
+            detail="$count items"
+        }
+        if detail=="" {detail=if n.details.is_empty() {tui_role(n.kind)} else {n.details[0].clone()}}
+        tui_put(mut g,b.x+2,b.y+2,b.w-4,detail,tone)
+    }
+}

@@ -1,0 +1,147 @@
+namespace braki_cli
+
+priv fn tui_center(start:i64,length:i64,viewport:i64,focus:i64)->i64 {
+    if length<=viewport {return (viewport-length)/2-start}
+    tui_slot_limit(viewport/2-focus,viewport-start-length,-start)
+}
+priv fn tui_positions(s:TuiScene,p:braki.DrawingPlan,v:TuiView,w:i64,h:i64,top:i64,interactive:bool)->TuiFrame {
+    let f=TuiFrame{}
+    let area=tui_rect(braki.svg_bounds(p))
+    for i in 0..p.boxes.len() {
+        let n=tui_card(s.graph,i)
+        if p.boxes[i].w<=0.0 || (i>=s.graph.nodes.len() && s.graph.layout=="sequence") {continue}
+        f.cards.push(n.id.clone())
+        if n.id==v.selected {f.selected=n.id.clone()}
+    }
+    if f.cards.is_empty() {return f}
+    if interactive && f.selected=="" {f.selected=f.cards[0].clone()}
+    let at=p.ids.get(f.selected) ?? 0
+    let card=tui_rect(p.boxes[at])
+    f.off_x=tui_center(area.x,area.w,w,card.x+std.num.min<i64>(w,card.w)/2)
+    f.off_y=top+tui_center(area.y,area.h,h,card.y+std.num.min<i64>(h,card.h)/2)
+    if s.graph.layout=="sequence" && interactive && !v.details && area.h>h && v.scroll>0 {
+        f.off_y=top-area.y-std.num.min<u64>(v.scroll,(area.h-h).to_u64()).to_i64()
+    }
+    for id in f.cards {
+        let i=p.ids.get(id) ?? continue
+        let b=tui_rect(p.boxes[i])
+        b.x+=f.off_x
+        b.y+=f.off_y
+        f.boxes.insert(id.clone(),b)
+    }
+    f
+}
+priv fn tui_canvas(mut g:TuiGrid,s:TuiScene,p:braki.DrawingPlan,v:TuiView,f:TuiFrame,tones:Vec<u64>,pattern:str) {
+    if pattern!="none" {
+        let dot=if pattern=="cross" {"┼"} else {"·"}
+        for y in 0..g.h {
+            if (y-f.off_y)%3!=0 {continue}
+            for x in 0..g.w {if (x-f.off_x)%7==0 {tui_put(mut g,x,y,1,dot,4)}}
+        }
+    }
+    if f.boxes.get_view(f.selected) is .Some(card) {
+        let n=p.ids.get(f.selected) ?? 0
+        for ring in 0..5 {
+            let r=5-ring.to_i64()
+            let fill=tui_tint(mut g,0,tones[n],0.015*ring.to_f64())
+            let glow=tui_box(card.x-2*r,card.y-r,card.w+4*r,card.h+2*r)
+            tui_fill(mut g,glow,fill)
+        }
+    }
+    for j in 0..s.graph.groups.len() {
+        let group=s.graph.groups[j]
+        if !group.visible {continue}
+        let i=s.graph.nodes.len()+j
+        let b=tui_rect(p.boxes[i])
+        if b.w<=0 || b.h<=0 {continue}
+        b.x+=f.off_x
+        b.y+=f.off_y
+        let color=tones[i]
+        let fill=tui_tint(mut g,0,color,0.05)
+        tui_fill(mut g,b,fill)
+        tui_border(mut g,b,color,f.selected==group.id)
+    }
+    tui_wires(mut g,s,p,v,f,tones)
+    for j in 0..s.graph.groups.len() {
+        let group=s.graph.groups[j]
+        if !group.visible {continue}
+        let i=s.graph.nodes.len()+j
+        let b=tui_rect(p.boxes[i])
+        if b.w>4 && b.h>0 {
+            tui_put(mut g,b.x+f.off_x+2,b.y+f.off_y,b.w-4," ▾ ${group.label} ",tones[i])
+        }
+    }
+    for i in 0..s.graph.nodes.len() {
+        let node=s.graph.nodes[i]
+        let b=f.boxes.get(node.id) ?? continue
+        tui_card_draw(mut g,b,node,v,s,tones[i],node.id==f.selected)
+    }
+}
+priv fn tui_arrow(e:braki.Edge)->str {
+    if e.arrow_start {if e.arrow_end {"↔"} else {"←"}} else if e.arrow_end {"→"} else {"─"}
+}
+priv fn tui_connection(s:TuiScene,e:braki.Edge)->str {
+    let a=s.titles.get(e.from) ?? e.from.clone()
+    let b=s.titles.get(e.to) ?? e.to.clone()
+    let label=if e.label=="" {""} else {"  [${e.label}]"}
+    "$a ${tui_arrow(e)} $b$label"
+}
+pub fn tui_snapshot(d:braki.Diagram,w:u64,h:u64)->str {
+    let v=TuiView{}
+    let s=tui_projection(d,v)
+    if s.graph.nodes.is_empty() {return ""}
+    let width=if w==0 {1000000} else {std.num.min<u64>(1000000,w).to_i64()}
+    let height=if h==0 {1000000} else {std.num.min<u64>(1000000,h).to_i64()}
+    let (p,_)=tui_arrange(s,v,width,height)
+    let bounds=tui_rect(braki.svg_bounds(p))
+    let text=std.text.join(tui_wrap("[braki]  ${d.title}",width.to_u64()),"\n")
+    text.push("\n")
+    let fits=bounds.w<=width && bounds.h*bounds.w<=1000000 && bounds.w>0 && bounds.h>0
+    let clipped=Set.new<str>()
+    if fits {
+        let f=tui_positions(s,p,v,bounds.w,bounds.h,0,false)
+        let palette=tui_palette("crt") ?? return ""
+        let grid=tui_grid(bounds.w,bounds.h,palette)
+        let colors=tui_tones(mut grid,s,v)
+        tui_canvas(mut grid,s,p,v,f,colors,"none")
+        text.push(tui_lines(grid,false,false))
+        text.push("\n")
+        clipped=grid.clipped_titles.clone()
+    }
+    // Plain output has no inspector. Preserve full endpoint names and
+    // messages in the connection list, and list clipped isolated cards too.
+    let connections= !fits
+    let seen=Set.new<str>()
+    let targets=Set.new<str>()
+    for i in 0..s.graph.edges.len() {
+        let e=s.graph.edges[i]
+        let repeated=seen.contains(e.from) || targets.contains(e.to)
+        seen.insert(e.from.clone())
+        targets.insert(e.to.clone())
+        if clipped.contains(e.from) || clipped.contains(e.to) || tui_width(e.label).to_i64()>tui_x(p.captions[i].w) {connections=true}
+        if d.layout!="sequence" && (e.label!="" || p.routes[i].len()!=2 || repeated) {connections=true}
+    }
+    for n in s.graph.nodes {
+        if fits && (!clipped.contains(n.id) || seen.contains(n.id) || targets.contains(n.id)) {continue}
+        text.push(std.text.join(tui_wrap("• ${n.label}",width.to_u64()),"\n"))
+        text.push("\n")
+    }
+    if connections && !s.graph.edges.is_empty() {
+        text.push(tui_clip("Connections",width.to_u64()))
+        text.push("\n")
+        let section=""
+        for edge in s.graph.edges {
+            if d.layout=="sequence" && edge.group!=section {
+                section=edge.group.clone()
+                let title=s.titles.get(section) ?? ""
+                if title!="" {
+                    text.push(std.text.join(tui_wrap("▾ $title",width.to_u64()),"\n"))
+                    text.push("\n")
+                }
+            }
+            text.push(std.text.join(tui_wrap(tui_connection(s,edge),width.to_u64()),"\n"))
+            text.push("\n")
+        }
+    }
+    text
+}

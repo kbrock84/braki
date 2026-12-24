@@ -1,0 +1,90 @@
+namespace braki_cli
+
+// Compose orthogonal strokes per cell. Crossings preserve both lines.
+priv fn tui_stroke(mut g:TuiGrid,x:i64,y:i64,mask:u64,color:u64) {
+    if x<0 || x>=g.w || y<0 || y>=g.h {return}
+    let i=(y*g.w+x).to_u64()
+    let line=g.cells[i].line | mask
+    g.cells[i].line=line
+    g.cells[i].text=match line {
+        1 | 4 | 5=>"│", 2 | 8 | 10=>"─", 3=>"╰", 6=>"╭", 9=>"╯", 12=>"╮",
+        7=>"├",11=>"┴",13=>"┤",14=>"┬", _=>"┼"
+    }
+    if color!=15 || g.cells[i].fg==6 {g.cells[i].fg=color}
+}
+priv fn tui_segment(mut g:TuiGrid,x:i64,y:i64,u:i64,v:i64,color:u64) {
+    if x==u {
+        let a=std.num.min<i64>(y,v)
+        let b=std.num.max<i64>(y,v)
+        for row in std.num.max<i64>(0,a)..std.num.min<i64>(b+1,g.h) {
+            tui_stroke(mut g,x,row,if row==a {4} else if row==b {1} else {5},color)
+        }
+    } else if y==v {
+        let a=std.num.min<i64>(x,u)
+        let b=std.num.max<i64>(x,u)
+        for col in std.num.max<i64>(0,a)..std.num.min<i64>(b+1,g.w) {
+            tui_stroke(mut g,col,y,if col==a {2} else if col==b {8} else {10},color)
+        }
+    }
+}
+
+priv fn tui_head(mut g:TuiGrid,b:TuiBox,end:braki.XY,prev:braki.XY,dx:i64,dy:i64,fg:u64,seq:bool) {
+    let x=dx+tui_x(end.x)
+    let y=dy+tui_y(end.y)
+    let symbol=if prev.x<end.x {"▶"} else if prev.x>end.x {"◀"} else if prev.y<end.y {"▼"} else {"▲"}
+    if prev.x<end.x {x-=1}
+    else if prev.x>end.x && seq {x+=1}
+    else if prev.y<end.y {y-=1}
+    if !seq && b.w==0 {return}
+    tui_put(mut g,x,y,1,symbol,fg)
+}
+priv fn tui_wires(mut g:TuiGrid,s:TuiScene,p:braki.DrawingPlan,v:TuiView,frame:TuiFrame,tones:Vec<u64>) {
+    let dx=frame.off_x
+    let dy=frame.off_y
+    let seq=s.graph.layout=="sequence"
+    let colors:Vec<u64> = []
+    for guide in p.guides {
+        let x=dx+tui_x(guide.x)
+        let y=dy+tui_y(guide.y)
+        for j in std.num.max<i64>(0,y)..std.num.min<i64>(g.h,y+tui_y(guide.h)) {tui_put(mut g,x,j,1,"┊",5)}
+    }
+    for i in 0..p.routes.len() {
+        let route=p.routes[i]
+        let edge=s.graph.edges[i]
+        let color=if v.active.contains(s.originals[i]) {13}
+            else if edge.from==frame.selected || edge.to==frame.selected {tones[p.src[i]]}
+            else {15}
+        colors.push(color)
+        for j in 1..route.len() {
+            let a=route[j-1]
+            let b=route[j]
+            tui_segment(mut g,tui_x(a.x)+dx,tui_y(a.y)+dy,tui_x(b.x)+dx,tui_y(b.y)+dy,color)
+        }
+    }
+    for i in 0..p.routes.len() {
+        let route=p.routes[i]
+        if route.len()<2 {continue}
+        let edge=s.graph.edges[i]
+        let fg=colors[i]
+        let end=route.len()-1
+        if edge.arrow_end {tui_head(mut g,tui_rect(p.boxes[p.dst[i]]),route[end],route[end-1],dx,dy,fg,seq)}
+        if edge.arrow_start {tui_head(mut g,tui_rect(p.boxes[p.src[i]]),route[0],route[1],dx,dy,fg,seq)}
+        if seq && s.graph.nodes[p.src[i]].kind!="note" && s.graph.nodes[p.dst[i]].kind!="note" {
+            tui_put(mut g,dx+tui_x(route[0].x),dy+tui_y(route[0].y),1,"│",5)
+            tui_put(mut g,dx+tui_x(route[end].x),dy+tui_y(route[end].y),1,"│",5)
+        }
+        if edge.label!="" {
+            let box=tui_rect(p.captions[i])
+            let y=dy+box.y
+            let x=dx+box.x
+            if seq && edge.from==edge.to && route.len()>=4 {
+                x=dx+tui_x(route[1].x)+1
+                y=dy+tui_y((route[0].y+route[end].y)/2.0)
+            }
+            let tint=if fg==15 {5} else {fg}
+            let bg=tui_tint(mut g,1,tint,0.08)
+            tui_fill(mut g,tui_box(x,y,box.w,1),bg)
+            tui_put(mut g,x,y,box.w,edge.label,tint)
+        }
+    }
+}

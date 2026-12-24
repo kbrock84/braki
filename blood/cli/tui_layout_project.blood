@@ -1,0 +1,101 @@
+namespace braki_cli
+
+// Project the visible scene, preserving stable IDs and original edge indexes
+// so runtime updates and edits address the source graph, even across frames.
+priv struct TuiScene {
+    graph:braki.Diagram, originals:Vec<u64> = [], all:Vec<braki.Node> = []
+    ids:Map<str,u64> = Map.new(), titles:Map<str,str> = Map.new()
+}
+priv fn tui_title(n:braki.Node)->str {
+    let label=std.text.join(tui_clean(n.label).split_whitespace()," ")
+    if label!="" {label} else if n.name!="" {n.name.clone()} else {n.id.clone()}
+}
+priv fn tui_projection(d:braki.Diagram,v:TuiView)->TuiScene {
+    let scene=TuiScene{graph:braki.Diagram{title:d.title.clone(),layout:d.layout.clone(),placing:d.placing.clone()}}
+    let parents=Map.new<str,str>()
+    let visible=Set.new<str>()
+    let seq=d.layout=="sequence"
+    for group in d.groups {
+        parents.insert(group.id.clone(),group.group.clone())
+        if group.visible {visible.insert(group.id.clone())}
+    }
+    for n in d.nodes {scene.all.push(n.clone())}
+    for n in d.inputs {scene.all.push(n.clone())}
+    for g in d.groups {
+        if g.visible {scene.all.push(braki.Node{id:g.id.clone(),label:g.label.clone(),kind:"group",group:g.group.clone(),look:g.look.clone()})}
+    }
+    let projected=Map.new<str,str>()
+    for i in 0..scene.all.len() {
+        let n=scene.all[i].clone()
+        n.label=tui_title(n)
+        let id=n.id.clone()
+        scene.ids.insert(id.clone(),i)
+        scene.titles.insert(id.clone(),n.label.clone())
+        let container=n.group.clone()
+        for _ in 0..parents.len() {
+            if container=="" || visible.contains(container) {break}
+            container=parents.get_cloned(container) ?? ""
+        }
+        if seq {container=""}
+        n.group=container.clone()
+        scene.all[i]=n.clone()
+        if seq && n.kind=="group" {continue}
+        if id==v.scope {
+            scene.graph.title.push(" › ${n.label}")
+            continue
+        }
+        let owner=id.clone()
+        let current=container.clone()
+        for _ in 0..=parents.len() {
+            if current==v.scope || current=="" {break}
+            if visible.contains(current) && !v.expanded.contains(current) {owner=current.clone()}
+            current=parents.get_cloned(current) ?? ""
+        }
+        if current!=v.scope {continue}
+        projected.insert(id.clone(),owner.clone())
+        if owner!=id {continue}
+        if n.group==v.scope {n.group=""}
+        if n.kind=="group" && v.expanded.contains(id) {
+            scene.graph.groups.push(braki.Group{id,label:n.label.clone(),group:n.group.clone(),look:n.look.clone()})
+        } else {
+            // Terminal cards all have a rectangular perimeter.
+            n.look.shape="round"
+            scene.graph.nodes.push(move n)
+        }
+    }
+    if seq {scene.graph.groups=d.groups.clone()}
+    let seen=Set.new<str>()
+    for i in 0..d.edges.len() {
+        let e=d.edges[i]
+        let a=projected.get(e.from) ?? continue
+        let b=projected.get(e.to) ?? continue
+        if a==b && e.from!=e.to {continue}
+        let label="${e.outcome} ${e.label}".trim()
+        let key="$a/$b/${e.arrow_start}/${e.arrow_end}/$label"
+        if !seq && !seen.insert(key) {continue}
+        let edge=e.clone()
+        edge.from=a.clone()
+        edge.to=b.clone()
+        edge.label=tui_clean(label)
+        edge.outcome=""
+        scene.graph.edges.push(move edge)
+        scene.originals.push(i)
+    }
+    scene
+}
+
+priv fn tui_box(x:i64,y:i64,w:i64,h:i64)->TuiBox {TuiBox{x,y,w,h}}
+priv fn tui_x(x:f64)->i64 {std.f64.round(x/10.0).to_i64()}
+priv fn tui_y(y:f64)->i64 {std.f64.round(y/16.0).to_i64()}
+priv fn tui_rect(b:braki.SvgBox)->TuiBox {
+    tui_box(tui_x(b.x),tui_y(b.y),tui_x(b.w),tui_y(b.h))
+}
+priv fn tui_card(d:braki.Diagram,i:u64)->braki.Node {
+    if i<d.nodes.len() {return d.nodes[i].clone()}
+    let g=d.groups[i-d.nodes.len()]
+    braki.Node{id:g.id.clone(),kind:"group",label:g.label.clone(),look:g.look.clone(),group:g.group.clone()}
+}
+
+priv fn tui_slot_limit(x:i64,low:i64,high:i64)->i64 {
+    std.num.max<i64>(low,std.num.min<i64>(x,high))
+}

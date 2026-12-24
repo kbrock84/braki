@@ -10,3 +10,10 @@ execFileSync('cargo', [
   'test', '--locked', '--test', 'preview', '--test', 'run',
   '--', '--include-ignored', '--test-threads=1',
 ], { stdio: 'inherit', env: { ...process.env, BRAKI_TEST_BIN: cli } })
+
+// Compile the terminal tests against the same Blood executable as the run tests.
+const suite = 'target/blood/view-tests'
+execFileSync('rustc', ['--edition', '2024', '--test', 'tests/terminal/view.rs', '-o', suite], {
+  stdio: 'inherit', env: { ...process.env, BRAKI_TEST_BIN: cli },
+})
+execFileSync(suite, [], { stdio: 'inherit' })

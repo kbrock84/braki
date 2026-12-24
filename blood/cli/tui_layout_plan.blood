@@ -1,0 +1,198 @@
+namespace braki_cli
+
+// Keep the shared ranker and obstacle router. A cell is 10 × 16 SVG units.
+// Text widths come from terminal columns, never from the SVG font heuristics.
+priv fn tui_ranks(d:braki.Diagram,p:braki.DrawingPlan)->Vec<u64> {
+    let edges:Vec<braki.LocalLink> = []
+    let degree=Vec.filled<u64>(d.nodes.len(),0)
+    for i in 0..p.src.len() {
+        let a=p.src[i]
+        let b=p.dst[i]
+        if a==b {continue}
+        degree[a]+=1
+        degree[b]+=1
+        if d.edges[i].arrow_start || d.edges[i].arrow_end {edges.push(braki.LocalLink{a,b,k:i})}
+    }
+    let levels=braki.flow_ranks(d.nodes.len(),edges)
+    // Keep a retry next to the diverging branch, beside the success path.
+    let previous=Vec.filled<u64>(d.nodes.len(),0)
+    let back=Set.new<u64>()
+    for edge in edges {
+        if levels[edge.a]<levels[edge.b] {
+            previous[edge.b]=std.num.max<u64>(previous[edge.b],levels[edge.a]+1)
+        } else {back.insert(edge.a)}
+    }
+    for i in 0..levels.len() {
+        if back.contains(i) && previous[i]>0 {levels[i]=previous[i]}
+    }
+    for i in 0..p.src.len() {
+        if d.edges[i].arrow_start || d.edges[i].arrow_end {continue}
+        let a=p.src[i]
+        let b=p.dst[i]
+        if d.nodes[a].kind=="note" && degree[a]==1 {levels[a]=levels[b]}
+        if d.nodes[b].kind=="note" && degree[b]==1 {levels[b]=levels[a]}
+    }
+    levels
+}
+
+priv fn tui_slots(mut p:braki.DrawingPlan,d:braki.Diagram,vertical:bool,w:i64,h:i64) {
+    let ranks=tui_ranks(d,p)
+    let levels:u64=0
+    for r in ranks {levels=std.num.max<u64>(levels,r+1)}
+    let counts=Vec.filled<u64>(levels,0)
+    for r in ranks {counts[r]+=1}
+    let depth:i64=0
+    let rows=levels.to_i64()
+    let compact=vertical && h<rows*6-3
+    let ordinary:i64=if vertical && h<rows*7 {3} else {4}
+    let order:Vec<u64> = []
+    for i in 0..d.nodes.len() {if d.nodes[i].kind!="note" {order.push(i)}}
+    for i in 0..d.nodes.len() {if d.nodes[i].kind=="note" {order.push(i)}}
+    for level in 0..levels {
+        let count=counts[level].to_i64()
+        if count==0 {continue}
+        let endpoint=level==0 || level+1==levels
+        let height=if compact && endpoint && h<rows*5-2 && count==1 {1} else {ordinary}
+        let width=if vertical {tui_slot_limit((w-7)/count-4,12,29)}
+            else {tui_slot_limit((w-2)/levels.to_i64()-6,13,28)}
+        if width%2==0 {width-=1}
+        let gap=if vertical {4} else {3}
+        let major=if vertical {height} else {width}
+        let minor=if vertical {width} else {height}
+        let start= -(count*(minor+gap)-gap)/2
+        let reverse=d.placing.direction=="up" || d.placing.direction=="left"
+        let axis=if reverse {-depth-major} else {depth}
+        for i in order {
+            if ranks[i]!=level {continue}
+            let x=if vertical {start} else {axis}
+            let y=if vertical {axis} else {start}
+            p.boxes[i]=braki.box_at(x.to_f64()*10.0,y.to_f64()*16.0,width.to_f64()*10.0,height.to_f64()*16.0-1.0)
+            start+=minor+gap
+        }
+        let step:i64=if compact {2} else if vertical {3} else {5}
+        for k in 0..p.src.len() {
+            if ranks[p.src[k]]!=level || p.captions[k].w==0.0 {continue}
+            if vertical && h>=levels.to_i64()*7 {step=4}
+            if !vertical {step=std.num.max<i64>(step,tui_x(p.captions[k].w)+2)}
+        }
+        depth+=major+step
+    }
+}
+priv fn tui_plan(scene:TuiScene,v:TuiView,w:i64,h:i64,vertical:bool)->braki.DrawingPlan {
+    let d=scene.graph.clone()
+    let auto=v.direction=="" || v.direction=="auto"
+    let requested=d.placing.direction.clone()
+    d.placing.direction=if vertical {if auto && requested=="up" {"up"} else {"down"}}
+        else if auto && requested=="left" {"left"} else {"right"}
+    let cards:Vec<braki.SvgNode> = []
+    let width=tui_slot_limit(w/3-2,14,26)
+    let sequence=d.layout=="sequence"
+    if sequence {
+        let participants:i64=0
+        for node in d.nodes {if node.kind!="note" {participants+=1}}
+        width=tui_slot_limit((w-8)/std.num.max<i64>(1,participants)-5,10,26)
+    }
+    for node in d.nodes {
+        let size=if sequence && node.kind=="note" {tui_slot_limit(tui_width(node.label).to_i64()+2,width,25)} else {width}
+        cards.push(braki.SvgNode{title:braki.LabelBlock{},details:braki.LabelBlock{},box:braki.box_at(0.0,0.0,size.to_f64()*10.0,64.0)})
+    }
+    let p=braki.layout_plan(d,cards)
+    for i in 0..p.captions.len() {
+        let size=tui_width(d.edges[i].label)
+        if size>0 {p.captions[i]=braki.SvgBox{w:std.num.min<u64>(size,32).to_f64()*10.0,h:16.0}}
+    }
+    if sequence {
+        braki.sequence_layout(d,mut p)
+        // Reserve a whole terminal row above each message. Rounding both
+        // SVG positions independently can put a caption on the previous wire.
+        for i in 0..p.routes.len() {
+            if p.captions[i].w==0.0 || p.routes[i].len()!=2 {continue}
+            let a=p.src[i]
+            let b=p.dst[i]
+            if d.nodes[a].kind=="note" || d.nodes[b].kind=="note" {
+                let note=if d.nodes[a].kind=="note" {a} else {b}
+                p.captions[i].x=p.boxes[note].x-p.captions[i].w-10.0
+            } else {p.captions[i].y=p.routes[i][0].y-16.0}
+        }
+        return p
+    }
+    if d.groups.is_empty() {tui_slots(mut p,d,vertical,w,h)}
+    else {braki.flow_layout(d,mut p)}
+    if v.direction=="" || v.direction=="auto" {
+        for i in 0..p.boxes.len() {
+            let card=tui_card(d,i)
+            let pinned=v.pins.get(card.id) ?? continue
+            if pinned.x<= -100000 || pinned.x>=100000 || pinned.y<= -100000 || pinned.y>=100000 {continue}
+            let dx=pinned.x.to_f64()*10.0-p.boxes[i].x
+            let dy=pinned.y.to_f64()*16.0-p.boxes[i].y
+            for j in 0..p.boxes.len() {
+                if j==i || braki.layout_child(p.parents,j,i)<p.boxes.len() {
+                    p.boxes[j].x+=dx
+                    p.boxes[j].y+=dy
+                }
+            }
+        }
+    }
+    for i in 0..p.routes.len() {
+        p.routes[i]=[]
+        p.captions[i].x=0.0
+        p.captions[i].y=0.0
+    }
+    braki.route_links(d,mut p)
+    tui_lanes(mut p)
+    p
+}
+priv fn tui_arrange(scene:TuiScene,v:TuiView,w:i64,h:i64)->(braki.DrawingPlan,bool) {
+    let dir=v.direction
+    let auto=dir=="" || dir=="auto"
+    let requested=scene.graph.placing.direction
+    let vertical=dir=="down" || dir=="vertical" || auto && (requested=="down" || requested=="up")
+    let p=tui_plan(scene,v,w,h,vertical)
+    if auto && requested!="up" && requested!="left" && scene.graph.layout!="sequence" && tui_x(braki.svg_bounds(p).w)>w-2 {
+        let other=tui_plan(scene,v,w,h,!vertical)
+        if tui_x(braki.svg_bounds(other).w)<tui_x(braki.svg_bounds(p).w) {return (other,!vertical)}
+    }
+    (p,vertical)
+}
+
+
+// Pixel lanes can land on the same terminal cell. Give short elbows in
+// a shared gap their own columns, keeping their endpoints on the cards.
+priv fn tui_lanes(mut p:braki.DrawingPlan) {
+    let lanes=Map.new<i64,Vec<TuiBox>>()
+    for i in 0..p.routes.len() {
+        let route=p.routes[i]
+        if route.len()!=4 || p.captions[i].w>0.0 {continue}
+        if route[0].y!=route[1].y || route[1].x!=route[2].x || route[2].y!=route[3].y {continue}
+        let start=tui_x(route[0].x)
+        let end=tui_x(route[3].x)
+        let x=tui_x(route[1].x)
+        let top=std.num.min<i64>(tui_y(route[1].y),tui_y(route[2].y))
+        let bottom=std.num.max<i64>(tui_y(route[1].y),tui_y(route[2].y))
+        if end-start<5 || top==bottom {continue}
+        let track=x
+        for option in [x,x-1,x+1] {
+            if option<start+1 || option>end-2 {continue}
+            let taken=lanes.get(option) ?? []
+            let busy=false
+            for prev in taken {if top<prev.y+prev.h && bottom>prev.y {busy=true}}
+            if busy {continue}
+            if option!=x {
+                for b in p.boxes {
+                    let box=tui_rect(b)
+                    if option>=box.x && option<box.x+box.w && bottom>=box.y && top<box.y+box.h {busy=true}
+                }
+                if busy {continue}
+            }
+            track=option
+            break
+        }
+        let list=lanes.get(track) ?? []
+        list.push(tui_box(track,top,1,bottom-top))
+        lanes.insert(track,list)
+        if track!=x {
+            p.routes[i][1].x=track.to_f64()*10.0
+            p.routes[i][2].x=track.to_f64()*10.0
+        }
+    }
+}

@@ -62,7 +62,7 @@ priv fn sequence_columns(d:Diagram,mut p:DrawingPlan,scale:f64)->f64 {
     head
 }
 
-priv fn sequence_layout(d:Diagram,mut p:DrawingPlan) {
+pub fn sequence_layout(d:Diagram,mut p:DrawingPlan) {
     let scale=if d.placing.scale>0.0 {d.placing.scale} else {1.0}
     let head=sequence_columns(d,mut p,scale)
     let y=head+12.0

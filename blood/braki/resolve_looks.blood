@@ -1,6 +1,6 @@
 namespace braki
 
-priv fn hex_color(w:str)->str {
+pub fn hex_color(w:str)->str {
     if !w.starts_with("#") || (w.len()!=4 && w.len()!=7) {return ""}
     let result="#"
     for i in 1..w.len() {

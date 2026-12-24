@@ -99,7 +99,7 @@ priv fn arrange_children(d:Diagram,mut p:DrawingPlan,id:u64,place:Placing,rows:V
     size
 }
 
-priv fn flow_layout(d:Diagram,mut p:DrawingPlan) {
+pub fn flow_layout(d:Diagram,mut p:DrawingPlan) {
     let root=p.boxes.len()
     let place=d.placing.clone()
     if place.scale==0.0 {place.scale=1.0}
