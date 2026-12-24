@@ -8,11 +8,12 @@ priv fn terminal_run(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.C
     let color=(std.sys.Env.var("NO_COLOR") ?? "")==""
     let motion=(std.sys.Env.var("BRAKI_REDUCED_MOTION") ?? "")!="1"
     let graphics=tui_graphics()
+    let theme=if color {run_theme(tui_theme_load(tui_theme_saved()),tui_indexed(),graphics)} else {RunTheme {}}
     let opts=settings.clone()
     opts.live=true
     scope {
         let task=fork {
-            let code=tui_live(d,events,answers,stop,settings.agent,color,motion,graphics)
+            let code=tui_live(d,events,answers,stop,settings.agent,color,motion,graphics,theme)
             events.close()
             answers.close()
             code

@@ -7,12 +7,13 @@ priv fn tui_builtin(id:str)->str {
         "crt"=>"#030b08 #0a2018 #092019 #124731 #194736 #81b59b #d4ffe3 #61ff9d #92ebb0 #64ffd4 #70dfbd #a4f88e #ffd27a #58ff8c #ff8782 #55a280",
         "glass"=>"#07060d #151220 #181623 #342654 #3a3155 #ab9ac7 #f1edff #c59bff #bbaafa #66f5e2 #78bcff #f1a2ff #ffd767 #65ffaf #ff809c #877cab",
         "draft"=>"#eeeade #e0dbce #fbf8ee #cbdde6 #c8c4b7 #665f56 #242323 #264b7f #343536 #17645c #2b548c #604782 #975200 #126237 #a02e2e #666664",
+        "neoblood"=>"#0e0d0f #070607 #240a11 #3b0714 #43212a #b29fa2 #f4e9d7 #ff263b #f4e9d7 #ff5e69 #ffcfa0 #ff976b #ffb575 #9ad9bc #ff5e69 #b29fa2",
         "amber"=>"#110a04 #291909 #241506 #553308 #53350f #c39960 #ffebbd #ffc347 #ffda82 #ffad63 #f0ce8b #ffe6ae #ffb22f #caff82 #ff8372 #b28548",
         _=>""
     }
 }
 
-priv struct TuiTheme { colors:Vec<str>, pattern:str, glass:bool=false, mono:bool=false }
+priv struct TuiTheme { colors:Vec<str>, pattern:str, glass:bool=false, mono:bool=false, runs:bool=false }
 
 priv fn tui_palette(value:str)->Option<TuiTheme> {
     let raw=if tui_builtin(value)!="" {"{\"extends\":\"$value\"}"} else {value.clone()}
@@ -30,9 +31,9 @@ priv fn tui_palette(value:str)->Option<TuiTheme> {
         if v.len()!=7 || braki.hex_color(v)=="" {return .None}
         colors[i]=v.clone()
     }
-    let pattern=config.get("pattern") ?? match base {"draft"=>"cross","amber"=>"none",_=>"dots"}
+    let pattern=config.get("pattern") ?? match base {"draft"=>"cross","amber"|"neoblood"=>"none",_=>"dots"}
     if pattern!="cross" && pattern!="dots" && pattern!="none" {return .None}
-    .Some(TuiTheme {colors,pattern,glass:base=="glass"})
+    .Some(TuiTheme {colors,pattern,glass:base=="glass",runs:base=="neoblood"})
 }
 
 priv fn tui_theme_dir()->str needs {std.sys.Env} {
@@ -52,7 +53,7 @@ priv fn tui_theme_valid(id:str)->bool {
     true
 }
 pub fn tui_theme_names()->Vec<str> needs {std.sys.Host} {
-    let names:Vec<str> = ["crt","glass","draft","amber"]
+    let names:Vec<str> = ["crt","glass","draft","amber","neoblood"]
     let dir=tui_theme_dir()
     if dir=="" {return names}
     let entries=std.sys.Fs.list(dir) ?? return names
@@ -119,6 +120,7 @@ pub fn tui_theme_command(args:Vec<str>)->u8 needs {std.sys.Host} {
         let names=tui_keys()
         let text="{\n  \"pattern\": \"${palette.pattern}\""
         if palette.glass {text.push(",\n  \"extends\": \"glass\"")}
+        if palette.runs {text.push(",\n  \"extends\": \"neoblood\"")}
         for i in 0..names.len() {text.push(",\n  \"${names[i]}\": \"${palette.colors[i]}\"")}
         text.push("\n}\n")
         if !tui_theme_prepare(dir) {return cli_error("cannot create theme directory")}

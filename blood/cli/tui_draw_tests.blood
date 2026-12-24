@@ -55,7 +55,7 @@ test "terminal themes accept palettes and reject escape sequences" {
     assert tui_palette("{\"extends\":\"nope\"}").is_none()
     assert tui_clip("⽇a\x1b[2J",4)=="⽇a…"
     let d=braki.compile("diagram(sequence)\n[User] -login> [Server]","auth.braki",Map.new(),false)
-    for theme in ["crt","glass","draft","amber"] {
+    for theme in ["crt","glass","draft","amber","neoblood"] {
         let frame=tui_frame(d,TuiView{theme:theme.clone()},40,12)
         assert frame.text.split("\r\n").len()==12
         assert frame.text.contains("login")

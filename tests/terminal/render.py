@@ -61,6 +61,7 @@ def check_layer(data, cols=100, rows=28):
     chunks = re.findall(rb"\x1b_G[^;]*?m=[01];([^\x1b]*)\x1b\\", data)
     rgb = zlib.decompress(b"".join(base64.b64decode(chunk, validate=True) for chunk in chunks))
     assert len(rgb) == w * h * 3 and rgb != rgb[:3] * (w * h)
+    return rgb
 
 
 with tempfile.TemporaryDirectory() as home:
@@ -118,4 +119,27 @@ with tempfile.TemporaryDirectory() as home:
         assert b"\x1b_G" not in frame(fd)
     with session(view, NO_COLOR="1") as fd:
         assert b"\x1b_G" not in frame(fd)
+
+    # Test saved selection across processes and both run renderers.
+    assert b"neoblood" in subprocess.check_output([cli, "theme"])
+    subprocess.check_call([cli, "theme", "neoblood"])
+    run = ["run", "examples/terminal.braki", "--tui"]
+    with session(view, "xterm-256color") as fd:
+        data = frame(fd)
+        assert b"38;2;255;38;59m" in data and b"48;2;14;13;15m" in data
+    with session(run, "xterm-256color") as fd:
+        data = frame(fd)
+        assert b"38;2;255;38;59m" in data and b"48;2;14;13;15m" in data
+    with session(run) as fd:
+        data = frame(fd)
+        assert b"38;2;255;38;59m" in data
+        assert bytes.fromhex("0e0d0f") in check_layer(data)
+    subprocess.check_call([cli, "theme", "new", "clone"])
+    subprocess.check_call([cli, "theme", "clone"])
+    os.environ.pop("WT_SESSION", None)
+    with session(run, "xterm-256color", COLORTERM="") as fd:
+        assert b"38;5;" in frame(fd)
+    with session(run, NO_COLOR="1") as fd:
+        data = frame(fd)
+        assert b"\x1b_G" not in data and b"38;" not in data
 print("Terminal rendering passed")
