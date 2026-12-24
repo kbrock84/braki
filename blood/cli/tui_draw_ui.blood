@@ -1,0 +1,90 @@
+namespace braki_cli
+
+priv fn tui_inspector(mut g:TuiGrid,s:TuiScene,v:TuiView,mut f:TuiFrame,n:braki.Node,color:u64,x:i64,top:i64,bottom:i64) {
+    if x>=g.w {return}
+    let w=g.w-x
+    tui_fill(mut g,tui_box(x,top,w,bottom-top),1)
+    for row in top..bottom {tui_put(mut g,x,row,1,"│",4)}
+    tui_put(mut g,x+2,top+1,w-6,"INSPECTOR",5)
+    tui_put(mut g,x+w-5,top+1,4,"p ×",5)
+    let (icon,_)=tui_state(n,v)
+    tui_put(mut g,x+3,top+3,2,icon,color)
+    tui_put(mut g,x+6,top+3,w-8,n.label,6)
+    tui_put(mut g,x+6,top+4,w-8,"${tui_role(n.kind)}  ${v.status.get(n.id) ?? ""}",color)
+    let y=top+6
+    for section in ["INSIDE","OUTGOING","INCOMING","RELATED"] {
+        let targets:Vec<str> = []
+        let labels:Vec<str> = []
+        if section=="INSIDE" {
+            for child in s.all {
+                if child.group==n.id {targets.push(child.id.clone());labels.push("")}
+            }
+        } else {
+            for e in s.graph.edges {
+                if e.from!=n.id && e.to!=n.id {continue}
+                let from=e.from==n.id
+                let active=match section {
+                    "RELATED"=> !e.arrow_start && !e.arrow_end,
+                    "OUTGOING"=>if from {e.arrow_end} else {e.arrow_start},
+                    _=>if from {e.arrow_start} else {e.arrow_end}
+                }
+                if active {
+                    targets.push(if from {e.to.clone()} else {e.from.clone()})
+                    labels.push(e.label.clone())
+                }
+            }
+        }
+        if targets.is_empty() || y+2>=bottom-1 {continue}
+        tui_put(mut g,x+2,y,w-4,"$section  ${targets.len()}",5)
+        y+=1
+        for i in 0..targets.len() {
+            if y>=bottom-2 || f.jumps.len()==9 {break}
+            let title=s.titles.get(targets[i]) ?? continue
+            f.jumps.push(targets[i].clone())
+            f.jump_rows.insert(y,targets[i].clone())
+            tui_put(mut g,x+3,y,2,"${f.jumps.len()}",7)
+            tui_put(mut g,x+6,y,w-8,title,6)
+            y+=1
+            if labels[i]!="" && y<bottom-2 {
+                f.jump_rows.insert(y,targets[i].clone())
+                tui_put(mut g,x+6,y,w-8,labels[i],5)
+                y+=1
+            }
+        }
+        y+=1
+    }
+    tui_put(mut g,x+2,bottom-1,w-4,if f.jumps.is_empty() {"i  Open details"} else {"1–${f.jumps.len()}  Jump to node"},7)
+}
+
+priv fn tui_details(mut g:TuiGrid,n:braki.Node,v:TuiView,s:TuiScene) {
+    let w=std.num.min<i64>(g.w,82)
+    let x=(g.w-w)/2
+    let h=std.num.max<i64>(3,g.h-2)
+    let b=tui_box(x,1,w,h)
+    let room=std.num.max<i64>(1,w-4)
+    tui_fill(mut g,b,1)
+    tui_border(mut g,b,7,false)
+    let text="${n.label}   /   ${tui_role(n.kind)}\n"
+    if v.panel_help {
+        text="Keyboard shortcuts\n\n← ↑ ↓ →    Move between cards\nEnter      Open group or details\nEsc        Back\nx / X      Expand one / all\nL          Auto layout\nt          Theme\n/          Search\ni          Details\np          Inspector\nm          Toggle mouse\nq          Quit"
+    } else {
+        if !n.details.is_empty() {text.push(std.text.join(n.details,"\n"))}
+        if n.has_text {text.push("\n${n.text}")}
+        text.push("\n")
+        for edge in s.graph.edges {
+            if edge.from==n.id || edge.to==n.id {text.push("\n${tui_connection(s,edge)}")}
+        }
+        let output=v.output.get(n.id) ?? ""
+        if output!="" {text.push("\n\n$output")}
+    }
+    let rows:Vec<str> = []
+    for line in text.lines() {
+        for row in tui_wrap(line,room.to_u64()) {rows.push(row.clone())}
+    }
+    let count=std.num.max<i64>(1,h-3).to_u64()
+    let start=std.num.min<u64>(v.scroll,std.num.max<u64>(count,rows.len())-count)
+    for i in start..std.num.min<u64>(rows.len(),start+count) {
+        tui_put(mut g,x+2,2+(i-start).to_i64(),room,rows[i],if i==0 {7} else {6})
+    }
+    tui_put(mut g,x+2,h-1,room,"↑↓ scroll    Esc close",5)
+}

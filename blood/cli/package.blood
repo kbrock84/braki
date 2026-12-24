@@ -1,6 +1,7 @@
 Package {
     name: "braki_cli"
     version: "0.1.0-beta.1"
+    ffi: .Some { value: Ffi { symbols: ["GetStdHandle", "GetConsoleScreenBufferInfo", "WaitForSingleObject", "GetConsoleMode", "SetConsoleMode", "PeekConsoleInputW", "ReadConsoleInputW"] } }
     entry: "braki_cli.main"
     deps: [Dep { name: "braki", caps: [] }]
 }

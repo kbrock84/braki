@@ -1,0 +1,94 @@
+namespace braki_cli
+
+priv fn tui_shortcuts(mut g:TuiGrid,v:TuiView) {
+    let row=g.h-1
+    if v.query!="" || v.message!="" {
+        let text=if v.query!="" {"Find  /  ${v.query}▏"} else {v.message.clone()}
+        tui_put(mut g,1,row,g.w-2,text,7)
+        return
+    }
+    let keys:Vec<str> = ["↔↕","Enter","x","L","t","/","q","i","p","Esc","m"]
+    let labels:Vec<str> = ["Move","Open","Expand","Layout","Theme","Find","Quit","Info","Inspector","Back",if v.mouse {"Mouse on"} else {"Mouse off"}]
+    let x:i64=1
+    for i in 0..keys.len() {
+        if g.w<53 && i<2 {continue}
+        let size=tui_width(keys[i]).to_i64()+2
+        let title=tui_width(labels[i]).to_i64()
+        if x+size+title+1>g.w {continue}
+        tui_fill(mut g,tui_box(x,row,size,1),3)
+        tui_put(mut g,x+1,row,size-2,keys[i],7)
+        tui_put(mut g,x+size+1,row,title,labels[i],6)
+        x+=size+title+3
+    }
+}
+
+pub fn tui_frame(d:braki.Diagram,v:TuiView,w:u64,h:u64)->TuiFrame {
+    if w==0 || h==0 || w>4096 || h>4096 || w*h>1000000 {return TuiFrame{}}
+    let cols=w.to_i64()
+    let rows=h.to_i64()
+    let top:i64=if rows<19 {1} else {2}
+    let bottom=std.num.max<i64>(top+1,rows-if rows<19 {2} else {3})
+    let dock=if !v.hide_panel && cols>=118 && rows>=21 {tui_slot_limit(cols/4,31,42)} else {0}
+    let width=cols-dock
+    let height=bottom-top
+    let s=tui_projection(d,v)
+    let (p,vertical)=tui_arrange(s,v,width,height)
+    let f=tui_positions(s,p,v,width,height,top,true)
+    let palette=tui_palette(v.theme) ?? (tui_palette("crt") ?? return f)
+    palette.mono=v.mono
+    let g=tui_grid(cols,rows,palette)
+    let tones=tui_tones(mut g,s,v)
+    tui_canvas(mut g,s,p,v,f,tones,palette.pattern)
+    tui_fill(mut g,tui_box(0,0,cols,1),1)
+    tui_fill(mut g,tui_box(0,0,9,1),3)
+    tui_put(mut g,1,0,7,"[braki]",7)
+    tui_put(mut g,2,0,5,"braki",6)
+    let mode=tui_slot_limit(tui_width(v.mode).to_i64()+4,8,18)
+    let stats=if cols>=80 {34} else {0}
+    let label=if s.graph.title=="" {"Untitled"} else {s.graph.title.clone()}
+    tui_put(mut g,11,0,cols-mode-stats-12,label,6)
+    if stats>0 {
+        let auto=v.direction=="" || v.direction=="auto"
+        let dir=if s.graph.layout=="sequence" {"Sequence"}
+            else if auto && s.graph.placing.direction=="up" {"↑ Up"}
+            else if auto && s.graph.placing.direction=="left" {"← Left"}
+            else if vertical {"↓ Down"} else {"→ Right"}
+        tui_put(mut g,cols-mode-stats,0,stats,"$dir   ${f.cards.len()} nodes   ${p.src.len()} links",5)
+    }
+    if cols>=18 {
+        tui_fill(mut g,tui_box(cols-mode,0,mode,1),3)
+        tui_put(mut g,cols-mode+2,0,mode-3,v.mode,7)
+    }
+    if top==2 {tui_put(mut g,0,1,cols,"─".repeat(w),4)}
+    tui_fill(mut g,tui_box(0,bottom,cols,rows-bottom),1)
+    if f.selected!="" {
+        let index=p.ids.get(f.selected) ?? 0
+        let card=tui_card(s.graph,index)
+        let state=v.status.get(card.id) ?? ""
+        let role=tui_role(card.kind)
+        let ordinal=0
+        for i in 0..f.cards.len() {if f.cards[i]==card.id {ordinal=i+1}}
+        tui_put(mut g,1,bottom,cols-10,"${card.label}   /   $role    $state",tones[index])
+        if cols>18 {tui_put(mut g,cols-9,bottom,9,"$ordinal / ${f.cards.len()}",5)}
+        if bottom+2<rows {
+            let lines:Vec<str> = []
+            for e in s.graph.edges {
+                if e.from==card.id {
+                    let target=s.titles.get(e.to) ?? e.to.clone()
+                    lines.push(if e.label=="" {target} else {"${e.label} → $target"})
+                }
+            }
+            let summary=if card.details.is_empty() {std.text.join(lines,"   ·   ")} else {card.details[0].clone()}
+            let output=v.output.get(card.id) ?? ""
+            for line in output.lines() {summary=line.clone()}
+            tui_put(mut g,1,bottom+1,cols-2,summary,5)
+        }
+        tui_inspector(mut g,s,v,mut f,card,tones[index],width,top,bottom)
+        if v.details || v.panel_help {tui_details(mut g,card,v,s)}
+    } else {
+        tui_put(mut g,2,top+1,cols-4,"Empty diagram",5)
+    }
+    if rows>2 {tui_shortcuts(mut g,v)}
+    f.text=tui_lines(g,true,v.indexed)
+    f
+}

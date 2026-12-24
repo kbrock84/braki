@@ -12,7 +12,7 @@ priv fn tui_builtin(id:str)->str {
     }
 }
 
-priv struct TuiTheme { colors:Vec<str>, pattern:str }
+priv struct TuiTheme { colors:Vec<str>, pattern:str, mono:bool=false }
 
 priv fn tui_palette(value:str)->Option<TuiTheme> {
     let raw=if tui_builtin(value)!="" {"{\"extends\":\"$value\"}"} else {value.clone()}
@@ -35,6 +35,106 @@ priv fn tui_palette(value:str)->Option<TuiTheme> {
     .Some(TuiTheme {colors,pattern})
 }
 
+priv fn tui_theme_dir()->str needs {std.sys.Env} {
+    let folder=std.sys.Env.var("XDG_CONFIG_HOME") ?? (std.sys.Env.var("APPDATA") ?? "")
+    if !std.path.is_abs_in(std.path.host_flavor(),folder) {
+        let home=std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? "")
+        if !std.path.is_abs_in(std.path.host_flavor(),home) {return ""}
+        folder="$home/.config"
+    }
+    "$folder/braki/themes"
+}
+priv fn tui_theme_valid(id:str)->bool {
+    if id=="" || id=="new" || id.len()>32 {return false}
+    for c in id.chars() {
+        if !(c>=97 && c<=122 || c>=48 && c<=57 || c==45 || c==95) {return false}
+    }
+    true
+}
+pub fn tui_theme_names()->Vec<str> needs {std.sys.Host} {
+    let names:Vec<str> = ["crt","glass","draft","amber"]
+    let dir=tui_theme_dir()
+    if dir=="" {return names}
+    let entries=std.sys.Fs.list(dir) ?? return names
+    let custom:Vec<str> = []
+    for e in entries {
+        if !(e.kind is .File) {continue}
+        let name=e.name.strip_suffix(".json") ?? continue
+        if tui_theme_valid(name) && tui_builtin(name)=="" {custom.push(name)}
+    }
+    custom.sort()
+    for name in custom {names.push(name.clone())}
+    names
+}
+pub fn tui_theme_load(name:str)->str needs {std.sys.Host} {
+    if tui_builtin(name)!="" {return name.clone()}
+    let dir=tui_theme_dir()
+    if !tui_theme_valid(name) || dir=="" {return ""}
+    let source=project_read("$dir/$name.json") ?? return ""
+    if tui_palette(source).is_some() {source} else {""}
+}
+pub fn tui_theme_saved()->str needs {std.sys.Host} {
+    let dir=tui_theme_dir()
+    if dir=="" {return "crt"}
+    let saved=project_read("$dir/selected") ?? return "crt"
+    if tui_theme_load(saved)!="" {saved} else {"crt"}
+}
+priv fn tui_theme_prepare(dir:str)->bool needs {std.sys.Fs} {
+    let app=std.path.parent_in(std.path.host_flavor(),dir) ?? return false
+    let base=std.path.parent_in(std.path.host_flavor(),app) ?? return false
+    for path in [base,app,dir.clone()] {
+        if cli_dir(path) {continue}
+        std.sys.Fs.create_dir_mode(path,448) ?? return false
+    }
+    true
+}
+pub fn tui_theme_select(name:str)->bool needs {std.sys.Host} {
+    let dir=tui_theme_dir()
+    if dir=="" || tui_theme_load(name)=="" {return false}
+    if !tui_theme_prepare(dir) {return false}
+    let file="$dir/selected"
+    let prior=project_read(file) ?? return cli_create(file,name)
+    project_save(file,name,file_version(prior))
+}
+
+pub fn tui_theme_command(args:Vec<str>)->u8 needs {std.sys.Host} {
+    let dir=tui_theme_dir()
+    if dir=="" {return cli_error("no configuration directory")}
+    let saved=tui_theme_saved()
+    if args.len()==0 {
+        let out="Themes in $dir\n"
+        for id in tui_theme_names() {
+            let mark=if id==saved {"▸"} else {" "}
+            out.push("$mark $id\n")
+        }
+        return cli_print(out)
+    }
+    if args.len()==1 && tui_theme_valid(args[0]) {
+        if !tui_theme_select(args[0]) {return cli_error("cannot select this theme, check its name and #RRGGBB colors")}
+        return cli_print("Selected ${args[0]}\n")
+    }
+    if args.len()==2 && args[0]=="new" && tui_theme_valid(args[1]) && tui_builtin(args[1])=="" {
+        let palette=tui_palette(tui_theme_load(saved)) ?? return cli_error("invalid current theme")
+        let names=tui_keys()
+        let text="{\n  \"pattern\": \"${palette.pattern}\""
+        for i in 0..names.len() {text.push(",\n  \"${names[i]}\": \"${palette.colors[i]}\"")}
+        text.push("\n}\n")
+        if !tui_theme_prepare(dir) {return cli_error("cannot create theme directory")}
+        let file="$dir/${args[1]}.json"
+        if !cli_create(file,text) {return cli_error("cannot create $file, choose a new name")}
+        return cli_print("Created $file\nEdit the colors and run braki theme ${args[1]}\n")
+    }
+    cli_error("use braki theme, braki theme <name> or braki theme new <name>")
+}
+
+
+pub fn tui_indexed()->bool needs {std.sys.Host} {
+    let depth=std.sys.Env.var("COLORTERM") ?? ""
+    !std.sys.Env.var("WT_SESSION").is_some() && depth!="truecolor" && depth!="24bit"
+}
+
+// Include the neutral gray ramp in the nearest-color search. Otherwise the
+// near-black surfaces all quantize to the same xterm cube entry.
 priv fn tui_xterm(r:i64,g:i64,b:i64)->u64 {
     let levels:Vec<i64> = [0,95,135,175,215,255]
     let best:i64=200000

@@ -33,19 +33,22 @@ priv fn report(diagnostics:Vec<braki.Diagnostic>,file:str)->bool needs { std.sys
     ok
 }
 
-priv fn process_file(a:Arguments, input:str, checking:bool, running:bool)->u8 needs { std.sys.Host, std.tasks.Tasks } {
+priv fn process_file(a:Arguments, input:str, checking:bool, running:bool)->u8 needs { std.sys.Host, std.os.Libc, TuiWin, std.tasks.Tasks } {
     if running && input=="-" {return cli_error("a run needs a file, because you may have to answer questions")}
     let source=cli_read(input) catch {Usage {message}=>return cli_error(message)}
     let name=if input=="-" {"stdin"} else {input}
     let d=cli_compile(source,name,a)
     if !report(d.diagnostics,name) {return 1}
     if a.words[0]=="view" {
+        if !a.plain && input!="-" && std.sys.Stdio.is_tty(0) && std.sys.Stdio.is_tty(1) {
+            return tui_view(d,source,"")
+        }
         let w=0u64
         let h=0u64
         if std.sys.Stdio.is_tty(1) {
             let fd=std.os.from_raw(1i32)
             defer {let _=std.os.into_raw(move fd)}
-            let size=std.sys.Tty.winsize(fd) ?? return cli_print(tui_snapshot(d,80,24))
+            let size=tui_size(1i32) ?? return cli_print(tui_snapshot(d,80,24))
             w=size.cols.to_u64()
             h=size.rows.to_u64()
         }
@@ -68,7 +71,7 @@ priv fn process_file(a:Arguments, input:str, checking:bool, running:bool)->u8 ne
     0
 }
 
-priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.tasks.Tasks } {
+priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.os.Libc, TuiWin, std.tasks.Tasks } {
     if a.help {return cli_print(cli_usage())}
     if a.version {return cli_print(cli_version())}
     let issue=validate_cli(a)
@@ -76,6 +79,12 @@ priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.tasks.Tasks } {
     let n=a.words.len()
     if n==0 {std.sys.Stdio.write_err_bytes(cli_usage()) ?? (); return 2}
     let cmd=a.words[0]
+    if cmd=="theme" {
+        let rest:Vec<str> = []
+        for i in 1..n {rest.push(a.words[i].clone())}
+        return tui_theme_command(rest)
+    }
+    if a.settings.tui && (!std.sys.Stdio.is_tty(0) || !std.sys.Stdio.is_tty(1)) {return cli_error("--tui requires an interactive terminal for input and output")}
     if n==1 && cmd=="guide" {return cli_print(cli_guide())}
     if n<=2 {
         let arg=if n==2 {a.words[1]} else {""}
@@ -101,7 +110,7 @@ priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.tasks.Tasks } {
 }
 
 pub fn main()->u8 {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
+    provide { std.sys.Host, std.os.Libc, TuiWin, std.tasks.PoolTasks } {
         let a=arguments(std.os.args()) catch {Usage {message}=>return cli_error(message)}
         dispatch(a)
     }

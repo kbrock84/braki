@@ -1,0 +1,53 @@
+namespace braki_cli
+
+pub fn tui_view(d:braki.Diagram,source:str,theme:str)->u8 needs {std.sys.Host,std.os.Libc, TuiWin} {
+    if tui_targets(d).is_empty() {return cli_error("this diagram is empty")}
+    let v=TuiView {}
+    let finding=false
+    if !std.sys.Stdio.is_tty(0) || !std.sys.Stdio.is_tty(1) {return cli_error("needs an interactive terminal")}
+    let fd=std.os.from_raw(0i32)
+    defer {let _=std.os.into_raw(move fd)}
+    let saved=std.sys.Tty.raw_mode(fd) ?? return cli_error("cannot enter raw mode")
+    defer {std.sys.Tty.restore(fd,saved) ?? ()}
+    defer {tui_end()}
+    if !tui_begin() {return cli_error("cannot start terminal")}
+    let preview=TuiPreview {}
+    let decoder=TuiDecoder {}
+    let frame=TuiFrame {}
+    let last_w=0u64
+    let last_h=0u64
+    let dirty=true
+    v.indexed=tui_indexed()
+    v.mono=(std.sys.Env.var("NO_COLOR") ?? "")!=""
+    let chosen=if theme=="" {tui_theme_saved()} else {theme.clone()}
+    v.theme=if chosen.starts_with("{") {chosen.clone()}else{tui_theme_load(chosen)}
+    if tui_palette(v.theme).is_none() {v.theme="crt"}
+    v.pins=tui_pins(source)
+    while true {
+        let size=tui_size(0i32) ?? return cli_error("cannot read terminal dimensions")
+        let w=std.num.min<u64>(size.cols.to_u64(),400)
+        let h=std.num.min<u64>(size.rows.to_u64(),150)
+        let small=w<12 || h<6
+        if dirty || w!=last_w || h!=last_h {
+            if small {frame=TuiFrame {text:"\x1b[2JResize"}}
+            else {
+                if preview.active {v.message="← → preview   Enter save   Esc cancel"}
+                frame=tui_frame(d,v,w,h)
+                v.selected=frame.selected.clone()
+            }
+            if !tui_present(frame.text,v.mouse) {return cli_error("cannot draw terminal")}
+            dirty=false
+            last_w=w;last_h=h
+        }
+        for k in tui_read_keys(mut decoder,180) {
+            if k.key=="eof" {return cli_error("terminal closed")}
+            if small && k.key!="interrupt" && k.key!="q" && k.key!="esc" {continue}
+            if k.key=="interrupt" || (!finding && k.key=="q") {return 0}
+            if !finding && tui_inspector_click(d,mut v,frame,k,w.to_i64(),h.to_i64()) {dirty=true;continue}
+            if preview.active || (!finding && k.key=="t") {tui_preview(mut v,mut preview,k.key)}
+            else {tui_navigate(d,mut v,frame,k,mut finding)}
+            dirty=true
+        }
+    }
+    0
+}

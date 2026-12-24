@@ -61,6 +61,7 @@ priv fn flag(mut a:Arguments, option:str)->bool {
         "--allow-code" => a.allow_code=true,
         "--safe" => a.safe=true,
         "--plain" => a.plain=true,
+        "--tui" => a.settings.tui=true,
         "--live" => a.settings.live=true,
         "--from-editor" => { a.settings.live=true; a.settings.from_editor=true },
         "--discover" => a.discover=true,
@@ -110,9 +111,13 @@ pub fn validate_cli(a:Arguments)->str {
     let cmd=if a.words.is_empty() {""} else {a.words[0]}
     if a.plain && cmd!="view" {return "--plain is only for braki view"}
     if cmd=="view" && (a.allow_code || a.output!="" || a.format!="") {return "view draws in the terminal without code templates or output files"}
+    if a.settings.tui {
+        if cmd!="run" || a.settings.json || a.settings.live || a.settings.show_only {return "use braki run <file> --tui without --live, --json or --plan"}
+        if a.allow_code {return "--tui cannot load executable templates"}
+    }
     if a.safe {
         match cmd {
-            "run" | "edit" | "review" | "architecture" | "guide" => return "--safe is only for drawing and checking diagrams",
+            "run" | "edit" | "review" | "architecture" | "guide" | "theme" => return "--safe is only for drawing and checking diagrams",
             _ => {}
         }
         if a.allow_code || !a.root.is_empty() || a.format=="html" || a.output.lower().ends_with(".html") {

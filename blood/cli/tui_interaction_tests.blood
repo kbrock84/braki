@@ -1,0 +1,81 @@
+namespace braki_cli
+
+test "layout-only containers never become navigation scopes" {
+    let source="a=[Alpha]\nb=[Beta]\ncolumn { {a}, {b} }\n{a} > {b}"
+    let d=braki.compile(source,"column.braki",Map.new(),false)
+    let v=TuiView {selected:"a"}
+    let frame=tui_frame(d,v,80,24)
+    tui_cycle(d,mut v,frame,true)
+    assert v.scope=="" && v.selected=="b"
+    assert tui_frame(d,v,80,24).cards.len()==2
+    let nested=braki.compile("g=group[Box] {\n row {\na=[Alpha]\nb=[Beta]\n}\n}\n{a} > {b}","row.braki",Map.new(),false)
+    v.selected="g"
+    tui_open(nested,mut v)
+    assert v.scope=="g" && v.selected=="a"
+    v.query="Beta"
+    tui_find(nested,mut v,false)
+    assert v.scope=="g" && v.selected=="b"
+}
+
+test "monochrome frames retain cursor positioning and overlay text" {
+    let d=braki.compile("[Alpha] > [Beta]","flow.braki",Map.new(),false)
+    let frame=tui_frame(d,TuiView {mono:true},80,24)
+    assert !frame.text.contains("\x1b[") && frame.text.contains("Beta")
+    assert frame.text.split("\r\n").len()==24
+    for line in frame.text.split("\r\n") {assert tui_width(line)==80}
+    let palette=tui_palette("crt") ?? TuiTheme {colors:[],pattern:"none"}
+    palette.mono=true
+    let g=tui_grid(7,1,palette)
+    tui_put(mut g,0,0,7,"Overlay",7)
+    let text=""
+    tui_overlay(mut text,g,7,3,false)
+    assert text=="\x1b[4;8HOverlay"
+}
+
+test "keyboard navigation enters groups and expand all stops after one level" {
+    let d=braki.Diagram {groups:[braki.Group {id:"service"},braki.Group {id:"queue",group:"service"}],
+        nodes:[braki.Node {id:"job",group:"queue",label:"Background job"}]}
+    let v=TuiView {selected:"service"}
+    tui_expand(d,mut v,true)
+    assert v.expanded.contains("service") && !v.expanded.contains("queue")
+    tui_open(d,mut v)
+    assert v.scope=="service" && v.selected=="queue" && v.expanded.is_empty()
+    v.query="background"
+    tui_find(d,mut v,false)
+    assert v.scope=="queue" && v.selected=="job"
+}
+
+test "terminal paste is never interpreted as keyboard shortcuts" {
+    let dec=TuiDecoder {}
+    let data="\x1b[200~y\rq\x13\x1b[201~"
+    let keys:Vec<TuiKey> = []
+    for i in 0..data.len() {
+        let k=tui_decode(mut dec,data.byte(i))
+        if k.key!="" {keys.push(move k)}
+    }
+    assert keys.len()==1 && keys[0].key=="paste"
+    let s="東京\r\nok"
+    let pos=6u64
+    tui_type(mut s,mut pos,TuiKey {key:"bksp"},true)
+    assert s=="東\r\nok" && pos==3
+    tui_type(mut s,mut pos,TuiKey {key:"right"},true)
+    assert pos==5
+}
+
+test "live approval needs a deliberate answer for every new prompt" {
+    let r=TuiRun {accept_at:400000000}
+    let d=braki.Diagram {}
+    let q="{\"kind\":\"permission\",\"question\":\"Start?\"}"
+    let yes=TuiKey {key:"y"}
+    let enter=TuiKey {key:"enter"}
+    tui_receive(d,mut r,q)
+    assert tui_answer(mut r,yes,1).is_none()
+    assert tui_answer(mut r,enter,100000000).is_none()
+    assert tui_answer(mut r,TuiKey {key:"esc"},200000000).is_none()
+    assert tui_answer(mut r,enter,600000000).is_none()
+    assert tui_answer(mut r,yes,600000000).is_none()
+    assert (tui_answer(mut r,enter,700000000) ?? "")=="yes"
+    tui_receive(d,mut r,q)
+    assert tui_answer(mut r,enter,900000000).is_none()
+    assert (tui_answer(mut r,TuiKey {key:"n"},1000000000) ?? "")=="no"
+}

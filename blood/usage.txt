@@ -3,8 +3,10 @@ braki - diagrams from brackets
   braki <file.braki>           draw it to <file>.svg
   braki <file.braki> -o x.html draw it to a named .svg or .html file
   braki check <file.braki>     report mistakes without writing anything
-  braki view <file.braki>      print a terminal graph without running it
+  braki view <file.braki>      explore a graph in your terminal without running it
       --plain                  print the graph once (automatic when redirected)
+  braki theme [name]           list terminal themes or select one
+  braki theme new <name>       copy the current palette into an editable JSON file
   braki edit                   open braki.dev for this folder, .braki/ and diagrams/
   braki edit <folder>          connect just that folder (use . for this folder only)
       --discover               include diagrams recursively under the chosen folder
@@ -27,6 +29,7 @@ Use - as the file to read from stdin, and -o - to write to stdout.
 
 When running:
       --live            show it on a page in your browser, and answer there
+      --tui             watch and control the workflow in a native terminal graph
       --no-open         print the address instead of opening it (also for edit --browser, review and architecture)
       --plan            only show what would run
       --set name=value  answer an input or a question, instead of being asked

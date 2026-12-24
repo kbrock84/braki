@@ -1,0 +1,162 @@
+namespace braki_cli
+
+priv struct TuiTarget { id:str, label:str, parent:str, kind:str }
+priv fn tui_targets(d:braki.Diagram)->Vec<TuiTarget> {
+    let items:Vec<TuiTarget> = []
+    let (parents,visible)=tui_hierarchy(d)
+    let seq=d.layout=="sequence"
+    for n in d.nodes {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:tui_parent(n.group,parents,visible,seq),kind:n.kind.clone()})}
+    for n in d.inputs {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:tui_parent(n.group,parents,visible,seq),kind:n.kind.clone()})}
+    for n in d.groups {
+        if !seq && n.visible {items.push(TuiTarget {id:n.id.clone(),label:n.label.clone(),parent:tui_parent(n.group,parents,visible,seq),kind:"group"})}
+    }
+    items
+}
+priv fn tui_target(d:braki.Diagram,id:str)->TuiTarget {
+    for t in tui_targets(d) {if id==t.id {return t.clone()}}
+    TuiTarget {id:"",label:"",parent:"",kind:""}
+}
+priv fn tui_select(d:braki.Diagram,mut v:TuiView,id:str) {
+    let t=tui_target(d,id)
+    if t.parent!=v.scope && !v.expanded.contains(t.parent) {
+        v.scope=t.parent.clone()
+        v.expanded=Set.new()
+    }
+    v.selected=t.id.clone()
+    v.scroll=0
+}
+priv fn tui_expand(d:braki.Diagram,mut v:TuiView,all:bool) {
+    let t=tui_target(d,v.selected)
+    let id=if v.expanded.contains(t.parent) {t.parent} else {t.id}
+    if all && v.expanded.is_empty() {
+        for g in tui_targets(d) {if g.kind=="group" && g.parent==v.scope {v.expanded.insert(g.id.clone())}}
+    } else if all || v.expanded.contains(id) {
+        v.selected=id.clone()
+        if all {v.expanded=Set.new()} else {let _=v.expanded.remove(id)}
+    } else if t.kind=="group" {let _=v.expanded.insert(id.clone())}
+}
+priv fn tui_open(d:braki.Diagram,mut v:TuiView) {
+    for t in tui_targets(d) {
+        if v.selected!="" && t.parent==v.selected {
+            v.expanded=Set.new()
+            tui_select(d,mut v,t.id)
+            return
+        }
+    }
+    v.details=!v.details
+    v.scroll=0
+}
+priv fn tui_find(d:braki.Diagram,mut v:TuiView,again:bool) {
+    let q=v.query.lower()
+    if q=="" {return}
+    let items=tui_targets(d)
+    let start=0u64
+    if again {for i in 0..items.len() {if items[i].id==v.selected {start=i+1}}}
+    for i in 0..items.len() {
+        let t=items[(i+start)%items.len()]
+        if t.label.lower().contains(q) || t.id.lower().contains(q) {tui_select(d,mut v,t.id);return}
+    }
+    v.message="No matches"
+}
+priv fn tui_cycle(d:braki.Diagram,mut v:TuiView,f:TuiFrame,forward:bool) {
+    let n=f.cards.len()
+    if n==0 {return}
+    for i in 0..n {
+        if f.cards[i]==v.selected {
+            tui_select(d,mut v,f.cards[if forward {(i+1)%n} else {(i+n-1)%n}])
+            return
+        }
+    }
+    tui_select(d,mut v,f.cards[0])
+}
+
+priv fn tui_step(d:braki.Diagram,mut v:TuiView,f:TuiFrame,dx:i64,dy:i64) {
+    let origin=f.boxes.get(v.selected) ?? return
+    let best=std.i64.MAX
+    let id=""
+    for key in f.cards {
+        let p=f.boxes.get(key) ?? continue
+        let x=p.x-origin.x+(p.w-origin.w)/2
+        let y=(p.y-origin.y+(p.h-origin.h)/2)*2
+        let distance=x*dx+y*dy
+        if distance<=0 {continue}
+        let cross=y*dx-x*dy
+        let score=distance+2*if cross<0 {-cross} else {cross}
+        if score<best {best=score;id=key.clone()}
+    }
+    if id!="" {tui_select(d,mut v,id)}
+}
+priv fn tui_hit(v:TuiView,f:TuiFrame,k:TuiKey)->str {
+    for id in f.cards {
+        let p=f.boxes.get(id) ?? continue
+        let h=if v.expanded.contains(id) {1i64} else {p.h}
+        if k.x>=p.x && k.x<p.x+p.w && k.y>=p.y && k.y<p.y+h {return id.clone()}
+    }
+    ""
+}
+priv fn tui_inspector_click(d:braki.Diagram,mut v:TuiView,f:TuiFrame,k:TuiKey,w:i64,h:i64)->bool {
+    if k.key!="click" || w<118 || h<21 || v.hide_panel || v.details || v.panel_help {return false}
+    let x=w-tui_slot_limit(w/4,31,42)
+    if k.x<x || k.y<2 || k.y>=h-3 {return false}
+    if k.y==3 {v.hide_panel=true}
+    else if (try f.jump_rows.get(k.y)) is .Ok(id) {tui_select(d,mut v,id)}
+    true
+}
+
+priv fn tui_navigate(d:braki.Diagram,mut v:TuiView,f:TuiFrame,k:TuiKey,mut finding:bool) {
+    let key=k.key
+    if finding {
+        if key=="enter" || key=="esc" {finding=false;v.query="";v.message="";return}
+        if key=="bksp" {v.query=v.query[0..braki.tui_prev(v.query,v.query.len())].clone()}
+        if v.query.len()<192 {v.query.push(k.text)}
+        v.message="Find  /${v.query}   Tab next   Esc close"
+        tui_find(d,mut v,key=="tab")
+        return
+    }
+    if v.panel_help {v.panel_help=false;return}
+    if key=="click" {
+        if v.details {v.details=false;return}
+        let id=tui_hit(v,f,k)
+        if id=="" {return}
+        let p=f.boxes.get(id) ?? return
+        if v.expanded.contains(id) || (tui_target(d,id).kind=="group" && k.x>=p.x+p.w-3) {
+            tui_select(d,mut v,id)
+            tui_expand(d,mut v,false)
+        } else if id==v.selected {tui_open(d,mut v)} else {tui_select(d,mut v,id)}
+        return
+    }
+    if key=="esc" || key=="bksp" || key=="back" {
+        if v.details {v.details=false}
+        else if !v.expanded.is_empty() {tui_expand(d,mut v,true)}
+        else if v.scope!="" {let id=v.scope.clone();tui_select(d,mut v,id)}
+        return
+    }
+    if (v.details && (key=="up" || key=="k")) || ((v.details || d.layout=="sequence") && (key=="page-up" || key=="wheel-up")) {
+        let n=if key=="page-up" {8u64} else if key=="wheel-up" {3u64} else {1u64}
+        v.scroll=if v.scroll>n {v.scroll-n} else {0}
+        return
+    }
+    if (v.details && (key=="down" || key=="j")) || ((v.details || d.layout=="sequence") && (key=="page-down" || key=="wheel-down")) {
+        v.scroll+=if key=="page-down" {8u64} else if key=="wheel-down" {3u64} else {1u64}
+        return
+    }
+    match key {
+        "?"=>v.panel_help=true,
+        "x"|"X"=>tui_expand(d,mut v,key=="X"),
+        "L"=>v.direction=match v.direction {""=>"down","down"=>"right",_=>""},
+        "p"=>v.hide_panel=!v.hide_panel,
+        "m"=>v.mouse=!v.mouse,
+        "/"|"find"=>{v.details=false;finding=true;v.query="";v.message="Find  /   Tab next   Esc close"},
+        "i"=>{v.details=!v.details;v.scroll=0},
+        "left"|"h"=>tui_step(d,mut v,f,-1,0),
+        "right"|"l"=>tui_step(d,mut v,f,1,0),
+        "up"|"k"=>tui_step(d,mut v,f,0,-1),
+        "down"|"j"=>tui_step(d,mut v,f,0,1),
+        "enter"|" "=>tui_open(d,mut v),
+        "tab"|"backtab"|"wheel-up"|"wheel-down"=>tui_cycle(d,mut v,f,key=="tab" || key=="wheel-down"),
+        _=>{
+            let n=std.num.parse_u64(key) ?? return
+            if n>0 && n<=f.jumps.len() {tui_select(d,mut v,f.jumps[n-1])}
+        }
+    }
+}

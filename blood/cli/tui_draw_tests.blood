@@ -30,3 +30,36 @@ test "terminal snapshots fit a split console and keep retry context" {
         }
     }
 }
+
+test "terminal expansion preserves IDs and one level of nesting" {
+    let source="g=group[Gateway] {\n a=[Entry]\n h=group[Jobs] { b=[Worker] }\n {a} > {b}\n}\n[User] > {a}"
+    let d=braki.compile(source,"flow.braki",Map.new(),false)
+    let v=TuiView{selected:"g"}
+    let collapsed=tui_frame(d,v,122,30)
+    assert collapsed.selected=="g" && !collapsed.boxes.contains("a")
+    assert collapsed.text.contains("INSPECTOR")
+    v.expanded.insert("g")
+    let frame=tui_frame(d,v,80,24)
+    assert frame.boxes.contains("a") && frame.boxes.contains("h")
+    assert !frame.boxes.contains("b")
+    v.pins.insert("a",TuiBox{x:34,y:7})
+    let moved=tui_frame(d,v,80,24)
+    let box=moved.boxes.get("a")?
+    assert box.x-moved.off_x==34 && box.y-moved.off_y==7
+}
+
+test "terminal themes accept palettes and reject escape sequences" {
+    let custom=tui_palette("{\"extends\":\"glass\",\"accent\":\"#aabbcc\"}") ?? TuiTheme{colors:[],pattern:""}
+    assert custom.colors[7]=="#aabbcc"
+    assert tui_palette("{\"accent\":\"bad\"}").is_none()
+    assert tui_palette("{\"extends\":\"nope\"}").is_none()
+    assert tui_clip("⽇a\x1b[2J",4)=="⽇a…"
+    let d=braki.compile("diagram(sequence)\n[User] -login> [Server]","auth.braki",Map.new(),false)
+    for theme in ["crt","glass","draft","amber"] {
+        let frame=tui_frame(d,TuiView{theme:theme.clone()},40,12)
+        assert frame.text.split("\r\n").len()==12
+        assert frame.text.contains("login")
+        assert frame.text.contains("\x1b[38;2;")
+        assert tui_frame(d,TuiView{theme:theme.clone(),indexed:true},40,12).text.contains("\x1b[38;5;")
+    }
+}

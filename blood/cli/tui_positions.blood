@@ -1,0 +1,28 @@
+namespace braki_cli
+
+// The trailing comment block is shared with the browser. Prompt examples
+// containing position comments belong to the step, never to this metadata.
+priv struct TuiHint {id:str,span:braki.TuiSpan,point:TuiBox}
+priv fn tui_hints(src:str)->Vec<TuiHint> {
+    let out:Vec<TuiHint> = []
+    let end=src.len()
+    while end>0 {
+        let start=braki.tui_start(src,braki.tui_prev(src,end))
+        let line=src[start..end]
+        let span=braki.TuiSpan {a:start,b:end}
+        end=start
+        if line.trim()!="" && !line.trim_start().starts_with("//") {break}
+        let fields=(line.strip_prefix("// @position ") ?? continue).split_whitespace()
+        if fields.len()!=3 {continue}
+        let x=std.num.parse_i64(fields[1]) ?? continue
+        let y=std.num.parse_i64(fields[2]) ?? continue
+        if x<= -1000000 || y<= -1000000 || x>=1000000 || y>=1000000 {continue}
+        out.push(TuiHint {id:fields[0].clone(),span,point:TuiBox {x:x/10,y:y/26}})
+    }
+    out
+}
+priv fn tui_pins(src:str)->Map<str,TuiBox> {
+    let result=Map.new<str,TuiBox>()
+    for hint in tui_hints(src) {if !result.contains(hint.id) {result.insert(hint.id.clone(),hint.point)}}
+    result
+}
