@@ -19,6 +19,7 @@ braki - diagrams from brackets
       -o <file.json>           save the agent's report instead of opening the editor
   braki run <file.braki>       run its steps, after showing you what they do
   braki guide                  print the language guide, e.g. for an LLM's prompt
+  braki lsp                    serve diagnostics and document symbols over stdio
 
 Use - as the file to read from stdin, and -o - to write to stdout.
 

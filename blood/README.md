@@ -52,6 +52,16 @@ frames and fallback behavior in a pseudo-terminal.
 
 The build embeds the guide, CLI help, investigation prompt, TSX helper and live viewer. Regenerate these after changing their sources. Only executable templates need Node at runtime.
 
+## Edit .braki files
+
+Point the editor's language client at the Blood binary built above with the single argument `lsp`. For example, from the repository root run `target/blood/braki lsp`. The server exchanges LSP messages over standard input and output. The Rust release binary does not include this command.
+
+Use language ID `braki` for `*.braki` and send full document text on open and change. The server reports versioned diagnostics using UTF-16 positions, lists inputs and nodes via `textDocument/documentSymbol`, and clears diagnostics on close. Workflow errors without a source span appear at the beginning of the document.
+
+Checks use the standalone compiler on the editor's buffer. They never open files, resolve imports, evaluate templates, launch commands or contact agents. A diagram that depends on other files can therefore report a standalone preview error. Standalone previews are limited to 512 nodes. Each incoming message is limited to 8 MiB.
+
+Run `python3 tests/lsp.py target/blood/braki` to exercise the protocol against the built binary.
+
 ## Compare with the existing release
 
 The Rust implementation remains the compatibility reference and supplies current release binaries. The Blood CLI and WebAssembly builds compile without Rust. With the Rust test toolchain installed, run the same end-to-end tests against the Blood binary.

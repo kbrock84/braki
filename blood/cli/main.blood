@@ -86,6 +86,7 @@ priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.os.Libc, TuiWin, std
     }
     if a.settings.tui && (!std.sys.Stdio.is_tty(0) || !std.sys.Stdio.is_tty(1)) {return cli_error("--tui requires an interactive terminal for input and output")}
     if n==1 && cmd=="guide" {return cli_print(cli_guide())}
+    if n==1 && cmd=="lsp" {return lsp()}
     if n<=2 {
         let arg=if n==2 {a.words[1]} else {""}
         match cmd {
