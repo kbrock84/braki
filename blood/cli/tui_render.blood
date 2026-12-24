@@ -21,7 +21,7 @@ priv fn tui_graphics()->bool needs {std.sys.Env} {
     }
     let term=std.sys.Env.var("TERM") ?? ""
     if term=="dumb" || term.starts_with("screen") || term.starts_with("tmux") {return false}
-    term=="xterm-kitty" || term=="xterm-ghostty" || (std.sys.Env.var("TERM_PROGRAM") ?? "")=="WezTerm"
+    term=="xterm-kitty" || term=="xterm-ghostty"
 }
 
 priv fn tui_pixels(w:u64,h:u64,bg:u32)->render.blood.Canvas {

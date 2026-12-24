@@ -84,6 +84,10 @@ with tempfile.TemporaryDirectory() as home:
         check_layer(data)
     with session(view, "xterm-256color") as fd:
         assert b"\x1b_G" not in frame(fd)
+    with session(view, "xterm-256color", TERM_PROGRAM="WezTerm") as fd:
+        assert b"\x1b_G" not in frame(fd)
+    with session(view, "xterm-256color", TERM_PROGRAM="WezTerm", BRAKI_RENDERER="kitty") as fd:
+        check_layer(frame(fd))
     with session(view, NVIM="/tmp/nvim.sock") as fd:
         assert b"\x1b_G" not in frame(fd)
     with session(view, NO_COLOR="1") as fd:

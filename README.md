@@ -92,7 +92,7 @@ connections behind native terminal text. The project picker highlights your
 selection and `braki run examples/terminal.braki --tui` highlights active
 steps, including parallel work. The renderer uses the CPU and needs no GPU.
 
-Braki recognizes Kitty, Ghostty and WezTerm sessions. Other terminals, Neovim
+Braki recognizes Kitty and Ghostty sessions. WezTerm, other terminals, Neovim
 splits, tmux and screen use text by default. Set `BRAKI_RENDERER=text` to
 force text or `BRAKI_RENDERER=kitty` for a terminal that passes Kitty graphics
 commands directly. `NO_COLOR=1` disables graphics. Plain snapshots and redirected
