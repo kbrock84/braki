@@ -2,7 +2,7 @@ namespace braki_cli
 
 priv struct TuiKey { key:str="", text:str="", x:i64=0, y:i64=0 }
 priv struct TuiDecoder {
-    escape:bool=false, csi:bool=false, paste:bool=false, dropped:bool=false
+    escape:bool=false, csi:bool=false, paste:bool=false, paste_end:u64=0
     buffer:std.bytes.Bytes=std.bytes.Bytes.new()
 }
 
@@ -35,18 +35,18 @@ priv fn tui_escape(seq:str)->TuiKey {
 // Pasted commands are always data, never keyboard shortcuts or approvals.
 priv fn tui_decode(mut dec:TuiDecoder,c:u8)->TuiKey {
     if dec.paste {
-        if dec.buffer.len()>524294 {dec.dropped=true;dec.buffer.clear()}
-        dec.buffer.push_byte(c)
-        if c==126 && dec.buffer.len()>=6 {
-            let s=dec.buffer.to_str() ?? return TuiKey {}
-            if s.ends_with("\x1b[201~") {
-                dec.paste=false
-                dec.buffer.clear()
-                if dec.dropped {dec.dropped=false;return TuiKey {}}
-                return TuiKey {key:"paste",text:s[0..s.len()-6].clone()}
-            }
-        }
-        return TuiKey {}
+        // Recognize the terminator even after invalid UTF-8 or an oversized paste.
+        let end="\x1b[201~"
+        if dec.buffer.len()<=524288+end.len() {dec.buffer.push_byte(c)}
+        if c==end.byte(dec.paste_end) {dec.paste_end+=1}
+        else {dec.paste_end=if c==27 {1} else {0}}
+        if dec.paste_end<end.len() {return TuiKey {}}
+        dec.paste=false
+        dec.paste_end=0
+        defer {dec.buffer.clear()}
+        if dec.buffer.len()>524288+end.len() {return TuiKey {}}
+        let s=dec.buffer.to_str() ?? return TuiKey {}
+        return TuiKey {key:"paste",text:s[0..s.len()-end.len()].clone()}
     }
     if dec.csi {
         dec.buffer.push_byte(c)
@@ -69,7 +69,7 @@ priv fn tui_decode(mut dec:TuiDecoder,c:u8)->TuiKey {
         dec.buffer.clear()
         return TuiKey {key:match c {
             1=>"home",3=>"interrupt",5=>"end",6=>"find",7=>"apply",8|127=>"bksp",
-            9=>"tab",10|13=>"enter",16=>"actions",18=>"run",19=>"save",21=>"clear",
+            9=>"tab",10|13=>"enter",14=>"new",16=>"actions",18=>"run",19=>"save",21=>"clear",
             25=>"redo",26=>"undo",_=>""
         }}
     }
@@ -113,4 +113,17 @@ priv fn tui_present(mut display:TuiDisplay,frame:str,mouse:bool) ->bool needs {s
     display.packet.clear()
     std.sys.Stdio.write_out("\x1b[?2026h$enable\x1b[H\x1b[0m$frame\x1b[0m$layer\x1b[?2026l") ?? return false
     true
+}
+
+test "oversized multibyte paste and malformed input release the keyboard" {
+    let dec=TuiDecoder {paste:true}
+    let emoji="🔥"
+    for i in 0..131074 {for j in 0..emoji.len() {let _=tui_decode(mut dec,emoji.byte(j))}}
+    let end="\x1b[201~"
+    for i in 0..end.len() {assert tui_decode(mut dec,end.byte(i)).key==""}
+    assert tui_decode(mut dec,113).key=="q"
+    dec.paste=true
+    let _=tui_decode(mut dec,255)
+    for i in 0..end.len() {assert tui_decode(mut dec,end.byte(i)).key==""}
+    assert tui_decode(mut dec,3).key=="interrupt"
 }

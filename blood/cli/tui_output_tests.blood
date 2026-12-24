@@ -45,3 +45,11 @@ test "Codex streaming only previews text from the current assistant message" {
     assert (try codex_update(mut turn,mut feed,"{\"method\":\"item/completed\",\"params\":{\"threadId\":\"demo\",\"item\":{\"type\":\"agentMessage\",\"id\":\"a\",\"text\":\"final\"}}}")) is .Ok(_)
     assert turn.result.result=="final"
 }
+
+test "failed steps keep the error for the inspector" {
+    let r=TuiRun {}
+    r.rows.push(RunRow {label:"Build",state:"run"})
+    r.current.insert(0,0)
+    tui_receive(mut r,"{\"event\":\"failed\",\"index\":0,\"message\":\"missing target\"}")
+    assert r.rows[0].state=="fail" && r.rows[0].output=="missing target"
+}
