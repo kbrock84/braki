@@ -68,17 +68,43 @@ with tempfile.TemporaryDirectory() as home:
     view = ["view", "examples/checkout.braki"]
     with session(view) as fd:
         data = frame(fd)
-        assert b"Shopper" in data
+        assert b"Shopper" not in data and b"\x1b[?1003h" in data
         check_layer(data)
         check_layer(frame(fd, b"\x1b[C"))
         resize(fd, 52, 15)
-        check_layer(frame(fd), 52, 15)
+        compact = frame(fd)
+        assert b"Checkout" in compact and b"\x1b[?1003l" in compact
+        check_layer(compact, 52, 15)
+    with session(view) as fd:
+        frame(fd)
+        resize(fd, 128, 38)
+        check_layer(frame(fd), 128, 38)
+        assert b"\x1b[?1006l" in frame(fd, b"\x1b[<0;6;28M")
+        assert b"\x1b[?1006h" in frame(fd, b"m")
     with session(["edit", "examples"]) as fd:
         check_layer(frame(fd))
         check_layer(frame(fd, b"checkout\r"))
-        assert b"Actions" in frame(fd, b" ")
+        assert b"Graph actions" in frame(fd, b" ")
         frame(fd, b"q")
         check_layer(frame(fd, b"q"))
+    # Add from the block palette, save through the real editor, then
+    # verify the file. The palette and bottom toolbar are clickable.
+    sample = os.path.join(home, "demo.braki")
+    with open(sample, "w") as out:
+        out.write("diagram[Demo]\nstart = [Start]\n")
+    with session(["edit", sample]) as fd:
+        frame(fd)
+        # Let the bounds change between drag and release.
+        for event in (b"\x1b[<0;50;15M", b"\x1b[<32;65;16M", b"\x1b[<0;65;16m"):
+            check_layer(frame(fd, event))
+        resize(fd, 128, 38)
+        check_layer(frame(fd), 128, 38)
+        assert b"Block name" in frame(fd, b"\x1b[<0;6;24M\x1b[<0;6;24m")
+        check_layer(frame(fd, b"Check status\r"), 128, 38)
+        check_layer(frame(fd, b"\x1b[<0;98;37M"), 128, 38)
+        with open(sample) as saved:
+            source = saved.read()
+            assert "Check status" in source and "// @position start " in source
     with session(["run", "examples/terminal.braki", "--tui"]) as fd:
         data = frame(fd)
         check_layer(data)

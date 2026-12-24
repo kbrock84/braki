@@ -4,7 +4,7 @@ priv fn tui_center(start:i64,length:i64,viewport:i64,focus:i64)->i64 {
     if length<=viewport {return (viewport-length)/2-start}
     tui_slot_limit(viewport/2-focus,viewport-start-length,-start)
 }
-priv fn tui_positions(s:TuiScene,p:braki.DrawingPlan,v:TuiView,w:i64,h:i64,top:i64,interactive:bool)->TuiFrame {
+priv fn tui_positions(s:TuiScene,p:braki.DrawingPlan,v:TuiView,w:i64,h:i64,top:i64,interactive:bool,world:bool=false)->TuiFrame {
     let f=TuiFrame{}
     let area=tui_rect(braki.svg_bounds(p))
     for i in 0..p.boxes.len() {
@@ -15,6 +15,15 @@ priv fn tui_positions(s:TuiScene,p:braki.DrawingPlan,v:TuiView,w:i64,h:i64,top:i
     }
     if f.cards.is_empty() {return f}
     if interactive && f.selected=="" {f.selected=f.cards[0].clone()}
+    // The pixel canvas applies its own camera transform. A terminal
+    // centering offset would change mid-drag as the bounds move.
+    if world {
+        for id in f.cards {
+            let i=p.ids.get(id) ?? continue
+            f.boxes.insert(id.clone(),tui_rect(p.boxes[i]))
+        }
+        return f
+    }
     let at=p.ids.get(f.selected) ?? 0
     let card=tui_rect(p.boxes[at])
     f.off_x=tui_center(area.x,area.w,w,card.x+std.num.min<i64>(w,card.w)/2)

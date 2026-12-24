@@ -1,0 +1,140 @@
+namespace braki_cli
+
+// Glass chrome adapted from render.blood/examples/braki/src/editor.blood
+// (Apache-2.0). Layout and hit regions are generated together on resize.
+priv const WHITE:u32=0xf0eef9
+priv const DIM:u32=0xaaa8bd
+priv const RIM:u32=0x242230
+priv const VIOLET:u32=0xb69aff
+priv struct StudioButton { box:render.blood.Rect, key:str }
+priv struct Studio {
+    font:render.blood.OutlineFont
+    view:render.blood.View2D=render.blood.View2D {offset:render.blood.V2 {x:0.0,y:0.0}}
+    mini:render.blood.View2D=render.blood.View2D {offset:render.blood.V2 {x:0.0,y:0.0}}
+    selection:str="", cell:render.blood.V2=render.blood.V2 {x:10.0,y:20.0}
+    mouse:render.blood.V2=render.blood.V2 {x:-500.0,y:-500.0}
+    buttons:Vec<StudioButton> = []
+    backdrop:Option<render.blood.Canvas> = .None
+    wires:Vec<StudioWire> = []
+    width:f64=0.0, height:f64=0.0, side:f64=0.0
+    fit:bool=true, pan:bool=false, dragging:bool=false, still:bool=false
+    scope:str="", hot:str="", active:bool=false
+}
+priv fn pt(x:f64,y:f64)->render.blood.V2 {render.blood.xy(x,y)}
+priv fn area(x:f64,y:f64,w:f64,h:f64)->render.blood.Rect {render.blood.rect(x,y,w,h)}
+priv fn studio_center(s:Studio)->render.blood.V2 {pt((s.width+s.side)*0.5,s.height*0.5+13.0)}
+
+priv fn studio_name(i:u64)->str {
+    match i {0=>"Input",1=>"Script",2=>"AI agent",3=>"Sub-diagram",4=>"Decision",5=>"Step",6=>"Note",_=>"End"}
+}
+priv fn studio_kind(kind:str)->u64 {
+    match kind {
+        "input"|"user"|"team"=>0, "run"|"api"|"db"|"store"=>1,
+        "claude"|"gpt"|"grok"|"prompt"=>2, "group"=>3, "if"|"ask"|"approve"=>4,
+        "note"|"err"=>6, "ok"|"end"=>7, _=>5
+    }
+}
+priv fn studio_accent(i:u64)->u32 {
+    match i {0=>0xffaa62,1=>0x77acff,2=>0xb493ff,3=>0x40e1ca,
+        4=>0xffd777,5=>0x64edb3,6=>0xff739e,_=>0x9fd9ff}
+}
+priv fn studio_plate(mut c:render.blood.Canvas,r:render.blood.Rect,fill:u32) {
+    c.panel(r,0.0,RIM)
+    c.panel(area(r.x+1.0,r.y+1.0,r.w-2.0,r.h-2.0),0.0,fill)
+}
+priv fn studio_caption(s:Studio,mut c:render.blood.Canvas,r:render.blood.Rect,text:str,h:f64,ink:u32) {
+    c.text_box(s.font,r,text,render.blood.TextStyle {height:h,color:ink,align:.Center})
+}
+priv fn studio_button(mut s:Studio,mut c:render.blood.Canvas,r:render.blood.Rect,key:str,label:str,on:bool=false) {
+    s.buttons.push(StudioButton {box:r,key:key.clone()})
+    let over=r.contains(s.mouse)
+    if on || over {c.panel(r,1.0,if on {0x2b204b} else {0x191527})}
+    if on {c.panel(area(r.x+4.0,r.y+r.h-2.0,r.w-8.0,2.0),0.8,VIOLET)}
+    studio_caption(s,mut c,r,label,16.0,if on {0xd5c6ff} else {WHITE})
+}
+
+priv fn studio_sidebar(mut s:Studio,mut c:render.blood.Canvas,title:str,editing:bool) {
+    if s.side==0.0 {return}
+    c.panel(area(0.0,0.0,s.side,s.height),0.0,0x060609)
+    c.panel(area(s.side-1.0,0.0,1.0,s.height),0.0,RIM)
+    c.label(s.font,pt(18.0,75.0),"D I A G R A M",14.0,DIM)
+    studio_button(mut s,mut c,area(10.0,102.0,198.0,40.0),"F","",true)
+    c.panel(area(10.0,102.0,3.0,40.0),1.0,VIOLET)
+    for x in [27.0f64,39.0] {
+        c.stroke(pt(33.0,117.0),pt(x,127.0),1.3,VIOLET,1.0)
+        c.disc(pt(x,127.0),3.0,VIOLET,1.0)
+    }
+    c.disc(pt(33.0,117.0),3.0,VIOLET,1.0)
+    c.text_box(s.font,area(51.0,102.0,149.0,40.0),title,render.blood.TextStyle {height:17.5,color:WHITE})
+    c.panel(area(0.0,162.0,219.0,1.0),0.0,RIM)
+    c.label(s.font,pt(18.0,182.0),if editing {"B L O C K S"} else {"E X P L O R E"},14.0,DIM)
+    let step=((s.height-338.0)/8.0).min(46.0)
+    let view_keys=["x","X","enter","i","/","L","t","m"]
+    let view_names=["Expand","Expand all","Open","Details","Find","Layout","Themes","Mouse"]
+    for i in 0..8u64 {
+        let y=211.0+step*i.to_f64()
+        let key=if editing {"${i+1}"} else {view_keys[i].clone()}
+        let r=area(10.0,y,198.0,step-1.0)
+        studio_button(mut s,mut c,r,key,"")
+        studio_icon(mut c,pt(33.0,y+step/2.0),0.98,i,studio_accent(i))
+        c.label(s.font,pt(55.0,y+step/2.0-9.0),if editing {studio_name(i)} else {view_names[i].clone()},17.5,WHITE)
+        studio_caption(s,mut c,area(166.0,y,36.0,step),key,15.5,DIM)
+    }
+    c.panel(area(0.0,s.height-118.0,219.0,1.0),0.0,RIM)
+    let keys=["Tab","Esc","q"]
+    let actions=["Next block","Back","Quit"]
+    for i in 0..3u64 {
+        let y=s.height-99.0+i.to_f64()*32.0
+        c.label(s.font,pt(21.0,y),keys[i],16.5,VIOLET)
+        c.label(s.font,pt(83.0,y),actions[i],16.5,DIM)
+    }
+}
+
+priv fn studio_chrome(mut s:Studio,mut c:render.blood.Canvas,doc:TuiDoc,d:braki.Diagram) {
+    let w=s.width
+    let h=s.height
+    let title=if d.title=="" {"Untitled"} else {d.title.clone()}
+    studio_sidebar(mut s,mut c,title,doc.editing)
+    c.panel(area(0.0,0.0,w,56.0),0.0,0x060609)
+    c.panel(area(0.0,55.0,w,1.0),0.0,RIM)
+    let left=if s.side>0.0 {s.side} else {132.0}
+    c.panel(area(left-1.0,0.0,1.0,56.0),0.0,RIM)
+    c.label(s.font,pt(17.0,8.0),"[",38.0,VIOLET)
+    c.label(s.font,pt(31.0,7.0),"braki",38.0,WHITE)
+    c.label(s.font,pt(104.0,8.0),"]",38.0,VIOLET)
+    let x=if w>=1100.0 {w*0.45} else {w-328.0}
+    let name=if doc.v.mode=="EDIT *" {"* $title"} else {title.clone()}
+    c.text_box(s.font,area(left+20.0,0.0,x-left-28.0,55.0),name,render.blood.TextStyle {height:19.5,color:WHITE})
+    studio_plate(mut c,area(x,7.0,188.0,42.0),0x09090e)
+    studio_button(mut s,mut c,area(x+2.0,9.0,94.0,38.0),"F","Canvas",true)
+    studio_button(mut s,mut c,area(x+96.0,9.0,90.0,38.0),if doc.editing {"e"} else {"i"},if doc.editing {"</>  Code"} else {"Details"})
+    if w>=1100.0 {
+        studio_plate(mut c,area(x+210.0,9.0,114.0,38.0),0x09090e)
+        studio_button(mut s,mut c,area(x+211.0,10.0,112.0,36.0),"M",if s.still {"Still    M"} else {"Motion   M"})
+        c.disc(pt(x+221.0,28.0),3.0,if s.still {DIM} else {VIOLET},1.0)
+        studio_caption(s,mut c,area(x+329.0,0.0,w-x-451.0,56.0),"${d.nodes.len()} blocks    /    ${d.edges.len()} links",15.5,DIM)
+    }
+    let fit=area(w-110.0,10.0,90.0,36.0)
+    s.buttons.push(StudioButton {box:fit,key:"F"})
+    c.panel(fit,0.0,if fit.contains(s.mouse) {0xd3bfff} else {VIOLET})
+    studio_caption(s,mut c,fit,"Fit    F",17.5,0x150e27)
+    let hint=if doc.v.message!="" {doc.v.message.clone()} else if !doc.v.mouse {"Mouse off    /    m to enable capture"} else if s.pan {"Drag to pan    /    Esc to select"}
+        else if doc.editing {"Drag blocks to move     /     Scroll to zoom"} else {"Tab to explore     /     Scroll to zoom"}
+    let error=tui_error(doc.d)
+    studio_caption(s,mut c,area(s.side+6.0,64.0,w-s.side-12.0,31.0),if error!="" {error} else {hint},15.5,if error!="" {0xff739e} else {DIM})
+    let y=h-60.0
+    let start=s.side+16.0
+    let zoom=["-","${(s.view.zoom*100.0+0.5).to_u64()}%","+","Fit"]
+    let keys=["-","0","+","F"]
+    studio_plate(mut c,area(start,y,198.0,42.0),0x09090e)
+    for i in 0..4u64 {studio_button(mut s,mut c,area(start+2.0+i.to_f64()*48.5,y+3.0,48.5,36.0),keys[i],zoom[i])}
+    let labels=if doc.editing {["Select","Pan","Connect","Rename","Actions","Save"]} else {["Select","Pan","Open","Expand","Layout","Theme"]}
+    let tools=if doc.editing {["select","pan","c","r"," ","save"]} else {["select","pan","enter","x","L","t"]}
+    let width=(w-start-242.0).min(476.0)
+    let left_bar=start+215.0+(w-start-215.0-width-184.0).max(0.0)*0.5
+    studio_plate(mut c,area(left_bar,y,width,42.0),0x09090e)
+    for i in 0..tools.len() {
+        let span=(width-6.0)/6.0
+        studio_button(mut s,mut c,area(left_bar+3.0+i.to_f64()*span,y+3.0,span,36.0),tools[i],labels[i],if s.pan {i==1} else {i==0})
+    }
+}

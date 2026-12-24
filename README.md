@@ -69,7 +69,7 @@ Use the arrows or Tab to move, Enter to open a group, Esc to return, and
 and `q` to quit. Viewing never starts a workflow. Use `--plain` for a static
 snapshot. Redirected output and piped input already use that mode.
 
-In both `view` and `edit`, scroll with the wheel or Page Up/Down. On a graph
+In the text and compact layouts of `view` and `edit`, scroll with the wheel or Page Up/Down. On a graph
 that only overflows sideways, those controls move horizontally. Ctrl+arrows
 pan in either direction. Home centers the selection again. Scrolling keeps
 the selected block and the diagram layout intact.
@@ -86,11 +86,22 @@ downward while open. These controls leave the source file untouched.
 
 #### Terminal graphics
 
-In Kitty, try `braki theme glass` and `braki edit examples/checkout.braki`.
-[render.blood](https://github.com/kbrock84/render.blood) draws the cards and
-connections behind native terminal text. The project picker highlights your
-selection and `braki run examples/terminal.braki --tui` highlights active
-steps, including parallel work. The renderer uses the CPU and needs no GPU.
+In Kitty, run `braki edit examples/checkout.braki`. If you previously saved a
+different theme, run `braki theme glass` first. Glass uses
+[render.blood](https://github.com/kbrock84/render.blood) for the whole canvas,
+including labels, icons, animated connections and controls.
+
+- Drag a block to move it. Click its **+** to add a connected block. Press
+  **1–8** to add a block by type, or **Space** for all editor actions.
+- Scroll or press **+** or **−** to zoom. Drag the background or use
+  **Ctrl+arrows** to pan. Press **F** to fit, **0** for 100%, **M** for motion.
+- Press **p** for the compact inspector layout. **i** shows block details.
+  Use **e** for source and **Ctrl+S** to save.
+
+Try 128 columns by 38 rows for the sidebar and minimap. At narrow sizes the
+controls condense. Small windows, sequence diagrams and labels outside the
+bundled font use terminal text. The picker and the workflow status view keep
+native text with graphical highlights for selections and active steps.
 
 Braki recognizes Kitty and Ghostty sessions. WezTerm, other terminals, Neovim
 splits, tmux and screen use text by default. Set `BRAKI_RENDERER=text` to
@@ -101,8 +112,9 @@ output stay text-only.
 #### Terminal themes
 
 Press `t` while viewing or editing a diagram. Use ← and → to
-preview **CRT** (default), **Glass**, **Draft**, **Amber** and your local themes
+preview **CRT**, **Glass**, **Draft**, **Amber** and your local themes
 on the current graph. Enter saves your choice across sessions. Esc cancels.
+Glass is the default in graphics terminals and CRT is the default elsewhere.
 Set `NO_COLOR=1` for a monochrome view.
 
 ```sh

@@ -150,10 +150,10 @@ priv fn tui_preview(mut v:TuiView,mut preview:TuiPreview,key:str) needs {std.sys
     let value=tui_theme_load(preview.names[preview.index])
     if value!="" {v.theme=value}
 }
-priv fn tui_paint(doc:TuiDoc,preview:TuiPreview,mut f:TuiFrame,w:i64,h:i64) {
+priv fn tui_paint(doc:TuiDoc,preview:TuiPreview,mut f:TuiFrame,w:i64,h:i64,studio:bool=false) {
     let .Some(palette)=tui_palette(doc.v.theme) else {return}
     palette.mono=doc.v.mono
-    if f.cards.is_empty() {
+    if !studio && f.cards.is_empty() {
         let grid=tui_grid(w,h,palette)
         tui_put(mut grid,1,0,w-2,"[braki]   ${doc.file}",7)
         let err=tui_error(doc.d)
@@ -161,8 +161,8 @@ priv fn tui_paint(doc:TuiDoc,preview:TuiPreview,mut f:TuiFrame,w:i64,h:i64) {
         tui_put(mut grid,2,3,w-4,hint,6)
         f.text=tui_lines(grid,true,doc.v.indexed)
     }
-    if doc.editing && !doc.v.details && !doc.finding && !doc.v.panel_help {tui_bar(mut f.text,palette,doc.v.indexed,w,h)}
-    if doc.editing && !doc.finding && doc.v.message!="" {tui_strip(mut f.text,palette,doc.v.indexed,w,h-2,doc.v.message)}
+    if !studio && doc.editing && !doc.v.details && !doc.finding && !doc.v.panel_help {tui_bar(mut f.text,palette,doc.v.indexed,w,h)}
+    if !studio && doc.editing && !doc.finding && doc.v.message!="" {tui_strip(mut f.text,palette,doc.v.indexed,w,h-2,doc.v.message)}
     if preview.active && !preview.names.is_empty() {
         tui_strip(mut f.text,palette,doc.v.indexed,w,h-2,"◀  ${preview.names[preview.index]}  ▶")
         tui_strip(mut f.text,palette,doc.v.indexed,w,h-1,"← → preview   Enter save   Esc cancel   r reload")
