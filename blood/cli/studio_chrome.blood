@@ -81,7 +81,7 @@ priv fn studio_sidebar(mut s:Studio,mut c:render.blood.Canvas,title:str,editing:
         studio_caption(s,mut c,area(166.0,y,36.0,step),key,15.5,DIM)
     }
     c.panel(area(0.0,s.height-118.0,219.0,1.0),0.0,RIM)
-    let keys=["Tab","Esc","Q"]
+    let keys=["Tab","Esc","q"]
     let actions=["Next block","Back","Quit"]
     for i in 0..3u64 {
         let y=s.height-99.0+i.to_f64()*32.0

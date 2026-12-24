@@ -75,6 +75,12 @@ with tempfile.TemporaryDirectory() as home:
         compact = frame(fd)
         assert b"Checkout" in compact and b"\x1b[?1003l" in compact
         check_layer(compact, 52, 15)
+    with session(view) as fd:
+        frame(fd)
+        resize(fd, 128, 38)
+        check_layer(frame(fd), 128, 38)
+        assert b"\x1b[?1006l" in frame(fd, b"\x1b[<0;6;28M")
+        assert b"\x1b[?1006h" in frame(fd, b"m")
     with session(["edit", "examples"]) as fd:
         check_layer(frame(fd))
         check_layer(frame(fd, b"checkout\r"))
