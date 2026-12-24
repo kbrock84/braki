@@ -8,7 +8,7 @@ priv fn run_event(bus:LiveBus,desk:RunDesk, i:u64, step:braki.RunStep, kind:str,
 }
 
 priv fn run_failed(bus:LiveBus,desk:RunDesk, i:u64, step:braki.RunStep, message:str) needs {std.sys.Host} fails {braki.RunError} {
-    run_event(bus,desk,i,step,"failed","\"message\":${std.json.encode(message)}")
+    run_event(bus,desk,i,step,"failed","\"message\":${std.json.encode(if desk.settings.tui {run_display_output(message)} else {message})}")
     fail braki.RunError {message:"'${step.label}' didn't work\n$message"}
 }
 
@@ -72,9 +72,9 @@ priv fn run_single(job:RunJob,stop:std.sync.Atomic<u64>,events:std.sync.Channel<
     RunOutcome {value,seconds:(std.sys.Clock.now()-start).to_f64()/1000000000.0}
 }
 
-priv fn run_outcome_data(job:RunJob,outcome:RunOutcome)->str {
+priv fn run_outcome_data(job:RunJob,outcome:RunOutcome,preview:bool=false)->str {
     let v=outcome.value
-    "\"time\":${job.round},\"seconds\":${outcome.seconds},\"result\":${std.json.encode(v.result)},\"errors\":${std.json.encode(v.errors)},\"code\":${std.json.encode(v.code)},\"answer\":${std.json.encode(v.answer)},\"tokens\":${v.tokens}"
+    "\"time\":${job.round},\"seconds\":${outcome.seconds},\"result\":${std.json.encode(if preview {run_display_output(v.result)} else {v.result})},\"errors\":${std.json.encode(if preview {run_display_output(v.errors)} else {v.errors})},\"code\":${std.json.encode(v.code)},\"answer\":${std.json.encode(v.answer)},\"tokens\":${v.tokens}"
 }
 
 priv fn run_finish(bus:LiveBus,mut desk:RunDesk, job:RunJob, outcome:RunOutcome) needs {std.sys.Host} fails {braki.RunError} {
@@ -180,7 +180,7 @@ priv fn watched_batch(jobs:Vec<RunJob>, external:std.sync.Atomic<u64>, events:st
             let values=std.tasks.par_map<RunJob,RunOutcome>(jobs, |job| {
                 let outcome=run_single(job,stop,events,notify)
                 if notify && outcome.problem=="" {
-                    let _=events.send("{\"event\":\"finished\",\"index\":${job.i},${run_outcome_data(job,outcome)}}")
+                    let _=events.send("{\"event\":\"finished\",\"index\":${job.i},${run_outcome_data(job,outcome,true)}}")
                 }
                 outcome
             })

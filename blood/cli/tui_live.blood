@@ -87,7 +87,11 @@ priv fn tui_receive(mut r:TuiRun,raw:str) {
         },
         "failed"=>{
             r.rows[pos].pulse=r.tick+6
-            if r.rows[pos].state=="run" {r.rows[pos].state="fail"}
+            if r.rows[pos].state=="run" {
+                r.rows[pos].state="fail"
+                let message=cli_field(raw,"message")
+                if message!="" {r.rows[pos].output=run_display_output(message)}
+            }
             else {
                 // A pre-dispatch failure has no duration, result or output.
                 r.rows[pos].attempt=0
