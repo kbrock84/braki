@@ -99,10 +99,24 @@ print("Per-agent refusal and nonzero exit after partial output passed")
 if sys.platform.startswith("linux"):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
-        (root / "slow.braki").write_text('run("Wait", "python3 wait.py")')
-        (root / "wait.py").write_text(
-            "import os,time,pathlib;pathlib.Path('pid').write_text(str(os.getpid()));time.sleep(12)"
+        # Force the downstream input beyond pipe capacity. A command may
+        # fill stdout first, ignore stdin entirely or close stdout early.
+        (root / "large.py").write_text("print('x' * 256000)")
+        (root / "slow.braki").write_text(
+            'diagram[Pipe](down)\na = run("Send", "python3 large.py")\n'
+            'b = run("Read", "python3 wait.py")\n{a} > {b}\n'
         )
+        args = ["slow.braki", "--allow", "python3 large.py", "--allow", "python3 wait.py"]
+        (root / "wait.py").write_text(
+            "import json,sys\nprint('y' * 256000, flush=True)\n"
+            "assert json.load(sys.stdin)['a'] == 'x' * 256000\n"
+        )
+        code, events = attach(root, args, [yes])
+        assert code == 0 and events[-1]["worked"]
+        # A closed reader should not terminate the parent with SIGPIPE.
+        (root / "wait.py").write_text("import os;os.close(0);print('ignored')")
+        code, events = attach(root, args, [yes])
+        assert code == 0 and events[-1]["worked"]
         # Regression: the cancellation may share one pipe read with approval.
         (root / "batch.braki").write_text('run("Wait", "sleep 1")')
         with subprocess.Popen([cli, "run", "batch.braki", "--stdio", "--allow", "sleep 1"],
@@ -115,7 +129,12 @@ if sys.platform.startswith("linux"):
                     break
             assert proc.wait(timeout=3) == 130
         for cancel in (True, False):
-            with subprocess.Popen([cli, "run", "slow.braki", "--stdio", "--allow", "python3 wait.py"],
+            setup = "os.close(1);os.close(0);" if cancel else ""
+            (root / "wait.py").write_text(
+                "import os,time,pathlib;" + setup +
+                "pathlib.Path('pid').write_text(str(os.getpid()));time.sleep(5)"
+            )
+            with subprocess.Popen([cli, "run", *args, "--stdio"],
                                   cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, text=True) as proc:
                 for line in proc.stdout:
@@ -123,7 +142,7 @@ if sys.platform.startswith("linux"):
                     if e["type"] == "question":
                         proc.stdin.write(json.dumps(dict(id=e["id"], answer="yes")) + "\n")
                         proc.stdin.flush()
-                    if e["type"] == "started":
+                    if e["type"] == "started" and e["step"] == 1:
                         break
                 marker = root / "pid"
                 for _ in range(100):
