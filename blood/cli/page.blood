@@ -5,7 +5,7 @@ priv fn live_plan(d:braki.Diagram,settings:Settings)->str needs {std.sys.Fs} {
     let steps:Vec<str> = []
     for i in 0..plan.steps.len() {
         let step=plan.steps[i]
-        if step.kind=="" {continue}
+        if step.kind=="" && !settings.stdio {continue}
         let next:Vec<str> = []
         for link in plan.arrows {
             if link.src==i {next.push(plan.steps[link.dst].label.clone())}
@@ -19,6 +19,15 @@ priv fn live_plan(d:braki.Diagram,settings:Settings)->str needs {std.sys.Fs} {
     let terms:Vec<str> = ["${settings.minutes} minutes per step, ${settings.tokens} tokens"]
     terms.push(if settings.here {"Editing agents can change this folder."} else {"Editing agents work in a copy of this repository."})
     terms.push("Commands can do anything you can. Check them before approving.")
+    if settings.stdio {
+        let conditional=false
+        let edges:Vec<str> = []
+        for link in plan.arrows {
+            if link.answer!="" {conditional=true}
+            edges.push("[${link.src},${link.dst}]")
+        }
+        return "{\"type\":\"plan\",\"title\":${std.json.encode(title)},\"folder\":${std.json.encode(folder)},\"terms\":${std.json.encode(terms)},\"steps\":[${std.text.join(steps,",")}],\"conditional\":$conditional,\"edges\":[${std.text.join(edges,",")}]}\n"
+    }
     let light=std.json.encode(braki.render(d,false,false,true,false))
     let dark=std.json.encode(braki.render(d,true,false,true,false))
     let rows=std.text.join(steps,",")

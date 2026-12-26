@@ -47,6 +47,10 @@ priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u
         }
         job.env=run_environment(step.kind=="grok")
         job.input=run_fill(step.text,desk.results)?
+        if desk.settings.stdio {
+            let reply=live_ask(bus,"{\"kind\":\"permission\",\"step\":$i,\"agent\":${std.json.encode(step.kind)},\"model\":${std.json.encode(step.node.model)},\"edits\":${step.node.can_edit},\"prompt\":${std.json.encode(job.input)},\"question\":\"Send this task?\"}")
+            if reply!="yes" {fail braki.RunError {message:"agent declined"}}
+        }
     }
     job
 }
@@ -143,6 +147,7 @@ priv fn run_loop(bus:LiveBus,mut desk:RunDesk, plan:braki.RunPlan) needs {std.sy
             } }
             jobs.push(move job)
         }
+        if bus.stop.load(.Acquire)!=0 {fail braki.RunError {message:"stopped"}}
         if jobs.is_empty() { continue }
         for job in jobs {
             run_verify(desk,job) catch {braki.RunError {message}=>{

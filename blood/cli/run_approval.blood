@@ -71,7 +71,7 @@ priv fn run_signature(desk:RunDesk, step:braki.RunStep)->str needs {std.sys.Fs} 
 
 priv fn run_permission(bus:LiveBus,desk:RunDesk, req:RunQuestion, step:braki.RunStep) needs {std.sys.Host} fails {braki.RunError} {
     let start=req.i.is_none()
-    let editor=start && desk.settings.from_editor
+    let editor=desk.settings.stdio || (start && desk.settings.from_editor)
     let path="${desk.home}/approved/${req.key}"
     if !editor && (std.sys.Fs.exists(path) ?? false) { return }
     if !run_accessible(desk.settings) || (editor && !desk.settings.live) { fail braki.RunError {message:req.missing.clone()} }

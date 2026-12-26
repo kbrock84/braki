@@ -130,6 +130,8 @@ priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>,events:st
     let grok=task.agent=="grok"
     let output=run_child(args,task.folder,if grok {""} else {prompt},task.minutes,task.env,stop,events,feed)?
     let result=agent_reply(task.agent,output.stdout,task.choices,task.other)?
+    let exit=run_code(output.status)
+    if exit!=0 {fail braki.RunError {message:"${task.agent} exited with status $exit"}}
     run_note("${task.prefix}.result.txt",result.result)?
     result
 }

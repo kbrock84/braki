@@ -8,15 +8,16 @@ priv fn run_process(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<V
     out?
 }
 
-priv fn run_child(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<Vec<str>>, stop:std.sync.Atomic<u64>, events:std.sync.Channel<str>, feed:RunFeed)->std.sys.Output needs {std.sys.Process} fails {braki.RunError} {
+priv fn run_child(argv:Vec<str>, cwd:str, input:[u8], minutes:f64, env:Option<Vec<str>>, stop:std.sync.Atomic<u64>, events:std.sync.Channel<str>, feed:RunFeed)->std.sys.Output needs {std.sys.Process} fails {braki.RunError} {
     let cmd=std.sys.command(argv[0])
     for i in 1..argv.len() { std.sys.arg(mut cmd,argv[i]) }
     std.sys.in_dir(mut cmd,cwd)
     std.sys.timeout(mut cmd,(minutes*60000000000.0).to_u64())
     cmd.env=env.clone()
-    let child=std.sys.spawn_stdin(cmd) ?? fail braki.RunError {message:"can't start ${argv[0]}"}
-    child.write_all(input) ?? {}
-    child.close_stdin()
+    let options=std.sys.SpawnOptions {stdin:.Pipe,stdout:.Capture,stderr:.Capture,own_group:true,reset_sigpipe:true}
+    let child=std.sys.spawn_io(cmd,options) ?? fail braki.RunError {message:"can't start ${argv[0]}"}
+    let sent=0u64
+    if input.len==0 { child.close_stdin() }
     let bytes=std.bytes.Bytes.new()
     let start=std.perf.now_ns()
     let timeout=(minutes*60000000000.0).to_u64()
@@ -26,20 +27,39 @@ priv fn run_child(argv:Vec<str>, cwd:str, input:str, minutes:f64, env:Option<Vec
         if stop.load(.Acquire)!=0 { problem="cancelled"; break }
         if std.perf.now_ns()-start>=timeout { problem="time limit reached; --minutes allows more"; break }
         if preview.kind!="" {run_preview(mut preview,events,bytes.view_of(),std.perf.now_ns())}
-        let n=child.read_within(mut bytes,25000000) catch {
+        // Large upstream results can fill stdin before a step reads it.
+        // Drain output and check cancellation between nonblocking writes.
+        if sent<input.len {
+            let wrote=child.write_some(input[sent..input.len]) catch {
+                std.sys.IoError {kind,..}=>{
+                    if kind is .BrokenPipe { sent=input.len }
+                    else if !(kind is .WouldBlock) { problem="could not write process input"; break }
+                    0u64
+                }
+            }
+            sent+=wrote
+            if sent==input.len { child.close_stdin() }
+            else if wrote>0 { continue }
+        }
+        let interval=if sent<input.len {1000000u64} else {25000000u64}
+        let n=child.read_stdout_within(mut bytes,interval) catch {
             std.sys.IoError {kind,..}=>{
                 if kind is .TimedOut { continue }
                 problem="could not read process output"
                 break
             }
         }
-        if n==0 { break }
+        if n==0 {
+            // A process may close stdout first and continue working.
+            let exit=child.wait_within(interval) ?? { problem="could not wait for process"; break }
+            if exit.is_some() { break }
+        }
     }
     if problem!="" {
-        std.sys.PipeChild.abort(move child)
+        std.sys.IoChild.abort(move child)
         fail braki.RunError {message:problem}
     }
-    let result=std.sys.PipeChild.close(move child) ?? fail braki.RunError {message:"could not collect output from ${argv[0]}"}
+    let result=std.sys.IoChild.close(move child) ?? fail braki.RunError {message:"could not collect output from ${argv[0]}"}
     if result.timed_out { fail braki.RunError {message:"time limit reached; --minutes allows more"} }
     let text=bytes.to_str() ?? fail braki.RunError {message:"output is not UTF-8"}
     text.push(result.stdout)
