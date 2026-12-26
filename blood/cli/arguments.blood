@@ -64,6 +64,7 @@ priv fn flag(mut a:Arguments, option:str)->bool {
         "--browser" => a.browser=true,
         "--tui" => a.settings.tui=true,
         "--stream" => {a.settings.tui=true; a.settings.codex_stream=true},
+        "--stdio" => a.settings.stdio=true,
         "--live" => a.settings.live=true,
         "--from-editor" => { a.settings.live=true; a.settings.from_editor=true },
         "--discover" => a.discover=true,
@@ -114,6 +115,9 @@ pub fn validate_cli(a:Arguments)->str {
     if a.browser && cmd!="edit" {return "--browser is only for braki edit"}
     if a.plain && cmd!="view" {return "--plain is only for braki view"}
     if cmd=="view" && (a.allow_code || a.output!="" || a.format!="") {return "view draws in the terminal without code templates or output files"}
+    if a.settings.stdio && (cmd!="run" || a.settings.live || a.settings.tui || a.settings.json || a.settings.show_only || a.settings.yes || a.allow_code) {
+        return "use braki run <file> --stdio without --live, --tui, --json, --yes, --allow-code or --plan"
+    }
     if a.settings.tui {
         if cmd!="run" || a.settings.json || a.settings.live || a.settings.show_only {return "use braki run <file> --tui without --live, --json or --plan"}
         if a.allow_code {return "--tui cannot load executable templates"}

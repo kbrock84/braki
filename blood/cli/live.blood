@@ -35,10 +35,11 @@ priv fn live_client(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,s
 
 priv fn serve_live(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,d:braki.Diagram,file:str,settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} {
     let plan=live_plan(d,settings)
-    let launcher=if settings.open {page_launcher()} else {""}
+    let launcher=if !settings.stdio && settings.open {page_launcher()} else {""}
     scope {
         let task=fork {
-            let code=watch_live(events,answers,stop,plan,launcher)
+            let code=if settings.stdio {stdio_events(events,answers,plan)} else {watch_live(events,answers,stop,plan,launcher)}
+            if code!=0 {stop.store(1,.Release)}
             events.close()
             answers.close()
             code

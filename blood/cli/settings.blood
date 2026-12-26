@@ -2,7 +2,7 @@ namespace braki_cli
 
 pub struct Settings {
     pub show_only:bool=false, pub yes:bool=false, pub here:bool=false, pub json:bool=false
-    pub tui:bool=false, pub live:bool=false, pub from_editor:bool=false, pub open:bool=true
+    pub stdio:bool=false, pub tui:bool=false, pub live:bool=false, pub from_editor:bool=false, pub open:bool=true
     pub allow:Vec<str> = [], pub set:Map<str,str> = Map.new(), pub minutes:f64=30.0, pub tokens:u64=5000000
     pub agent:str="", pub codex_stream:bool=false
 }

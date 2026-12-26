@@ -31,6 +31,7 @@ Use - as the file to read from stdin, and -o - to write to stdout.
       --allow-code      let open() run .tsx and .jsx templates, using your Node.js
 
 When running:
+      --stdio           attach one editor using JSON Lines and explicit decisions
       --live            show it on a page in your browser, and answer there
       --tui             review once, follow the workflow and answer decision steps
       --stream          open --tui with Codex app-server for read-only GPT text steps

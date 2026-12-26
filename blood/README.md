@@ -74,3 +74,32 @@ npm --prefix web test
 ```
 
 The CLI tests use fake agents. Layout coordinates can differ on complex diagrams. Invalid sources can stop at the first fatal diagnostic. Saved command approvals may require confirmation again. Agent output reaches the live view at step boundaries. Keep the release matrix on the existing binaries until all native targets pass their platform checks.
+
+## Attach an editor to a workflow
+
+`braki run path.braki --stdio` attaches one client to one run. Both directions use
+UTF-8 JSON Lines. Drain stderr separately or redirect it. Never interpret stderr
+or a step's result as a request. Use a trusted workflow and working directory.
+The usual preflight, including installed CLI version checks, runs before consent.
+
+1. Expect `{"type":"hello","version":1}` followed by a `plan`. Its `steps` use
+   numeric `step` IDs. Each entry in `edges` is a pair of those IDs, in order
+   from source to destination. A client without conditional routing should
+   reject `conditional: true`. Reject unsupported plans before answering.
+2. Each `question` has a run-local integer `id`. Only respond to the current ID,
+   e.g. `{"id":1,"answer":"yes"}`. A stale answer returns `rejected` and leaves
+   the current question open. The initial permission covers the plan. Commands
+   require a separate decision unless explicitly allowed with `--allow`.
+   A provider permission includes the agent, model, edit scope and expanded
+   prompt. Explain account, file access and cost before submitting. Never
+   auto-approve an agent. The runner also supports `choice` and `value` questions.
+3. Track `started`, `finished`, `left` and `failed` by step. Results arrive in
+   batch order. Use `seconds` for measured duration. A start event is a dispatch
+   notification. Commands may execute concurrently. A successful run requires
+   `ended.worked` and a zero process exit. Check individual results as well,
+   since a workflow can route a failed command to a recovery step.
+
+The process owns the run. Cancel it with SIGTERM on Linux and wait for exit.
+EOF at a question stops the run. A broken stream or missing terminal result
+does not establish success. No daemon, reattachment or retry is implied.
+For an offline exercise run `python3 tests/run_stdio.py target/blood/braki`.
