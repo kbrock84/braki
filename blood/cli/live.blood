@@ -33,7 +33,7 @@ priv fn live_client(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,s
     false
 }
 
-priv fn serve_live(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,d:braki.Diagram,file:str,settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} {
+priv fn serve_live(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.Channel<str>,stop:std.sync.Atomic<u64>,d:braki.Diagram,file:str,settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks,std.os.Libc} {
     let plan=live_plan(d,settings)
     let launcher=if !settings.stdio && settings.open {page_launcher()} else {""}
     scope {

@@ -2,18 +2,30 @@ namespace braki_cli
 
 // One run per process. Only the active question can consume a reply.
 // Command output is always inside a JSON field, never read as control data.
-priv fn stdio_events(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,plan:str)->u8 needs {std.sys.Clock,std.sys.Stdio} {
+priv fn stdio_events(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,plan:str)->u8 needs {std.sys.Clock,std.sys.Stdio,std.os.Libc} {
     let c=Control {}
     let reader=std.io.StdinLineReader.new(std.io.Options {})
     std.sys.Stdio.write_out("{\"type\":\"hello\",\"version\":1}\n$plan") ?? return 2
     while !c.done {
-        let raw=events.recv() ?? return 2
+        // Keep the worker alive long enough to abort its child process
+        // groups. A client disconnect during execution must wake this loop.
+        let raw=if c.running && !(std.os.target() is .Windows) {
+            let .Ok(value)=events.recv_timeout(10000000) else {
+                if std.os.term_poll(0i32,1i16,0i32)!=0 {
+                    let body=(reader.next_line() ?? return 2) ?? return 2
+                    if cli_field(body,"type")=="cancel" {return 2}
+                    std.sys.Stdio.write_out("{\"type\":\"rejected\",\"id\":${c.id}}\n") ?? return 2
+                }
+                continue
+            }
+            value
+        } else {events.recv() ?? return 2}
         if raw=="ready" {continue}
         let line=live_message(mut c,raw)
         std.sys.Stdio.write_out(line) ?? return 2
         while c.question!="" {
             let body=(reader.next_line() ?? return 2) ?? return 2
-            if body.len()>65536 {return 2}
+            if body.len()>65536 || cli_field(body,"type")=="cancel" {return 2}
             if !live_accept(mut c,answers,body) {
                 std.sys.Stdio.write_out("{\"type\":\"rejected\",\"id\":${c.id}}\n") ?? return 2
             }

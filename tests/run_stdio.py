@@ -5,11 +5,43 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from threading import Timer
+from time import sleep
 
 cli = Path(sys.argv[1]).resolve()
 # Isolate all notes and approvals from the developer's account.
 home = tempfile.TemporaryDirectory()
 os.environ["BRAKI_HOME"] = home.name
+
+
+def attach(root, args, replies, env=None):
+    # Keep stdin open during execution, as an attached editor does.
+    events = []
+    answers = iter(replies)
+    with subprocess.Popen([cli, "run", *args, "--stdio"], cwd=root, env=env,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True) as proc:
+        timeout = Timer(10, proc.kill)
+        timeout.start()
+        try:
+            for line in proc.stdout:
+                event = json.loads(line)
+                events.append(event)
+                if event["type"] in ("question", "rejected"):
+                    item = next(answers, None)
+                    if item is None:
+                        proc.stdin.close()
+                    else:
+                        i, answer = item
+                        proc.stdin.write(json.dumps(dict(id=i, answer=answer)) + "\n")
+                        proc.stdin.flush()
+            code = proc.wait()
+            assert code >= 0
+            return code, events
+        finally:
+            timeout.cancel()
+
+
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     (root / "job.braki").write_text("""diagram[Parallel](down)
@@ -21,15 +53,11 @@ join = run("Join", "echo joined")
 """)
 
     def run(*answers):
-        proc = subprocess.run([cli, "run", "job.braki", "--stdio", "--allow", "echo left",
-                               "--allow", "echo right"], cwd=root, capture_output=True, text=True,
-                              timeout=10, input="".join(json.dumps(dict(id=i, answer=a)) + "\n"
-                                                        for i, a in answers))
-        events = [json.loads(line) for line in proc.stdout.splitlines()]
+        code, events = attach(root, ["job.braki", "--allow", "echo left", "--allow", "echo right"], answers)
         assert events[0] == {"type": "hello", "version": 1}
         assert events[1]["edges"] == [[0, 2], [1, 2]]
         assert events[2]["kind"] == "permission" and not events[2]["always"]
-        return proc.returncode, events
+        return code, events
 
     yes = (1, "yes")
     code, events = run(yes, yes, (2, "yes"))
@@ -60,13 +88,44 @@ exit 7
     agent.chmod(0o755)
     (root / "agent.braki").write_text('diagram[Review](down)\na = gpt("Inspect", "Read the tests")\n{a} > [End]\n')
     for choice in ("no", "yes"):
-        proc = subprocess.run([cli, "run", "agent.braki", "--stdio"], cwd=root,
-                              env=dict(os.environ, PATH=folder + ":" + os.environ["PATH"]),
-                              capture_output=True, text=True, timeout=8,
-                              input='{"id":1,"answer":"yes"}\n{"id":2,"answer":"' + choice + '"}\n')
-        events = [json.loads(line) for line in proc.stdout.splitlines()]
+        code, events = attach(root, ["agent.braki"], [(1, "yes"), (2, choice)],
+                              dict(os.environ, PATH=folder + ":" + os.environ["PATH"]))
         assert any(e.get("agent") == "gpt" and e["prompt"] == "Read the tests" for e in events), events
-        assert not events[-1]["worked"] and proc.returncode
+        assert not events[-1]["worked"] and code
         assert (root / "sent").exists() == (choice == "yes")
         assert not any(e["type"] == "finished" for e in events)
 print("Per-agent refusal and nonzero exit after partial output passed")
+
+if sys.platform.startswith("linux"):
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "slow.braki").write_text('run("Wait", "python3 wait.py")')
+        (root / "wait.py").write_text(
+            "import os,time,pathlib;pathlib.Path('pid').write_text(str(os.getpid()));time.sleep(12)"
+        )
+        for cancel in (True, False):
+            with subprocess.Popen([cli, "run", "slow.braki", "--stdio", "--allow", "python3 wait.py"],
+                                  cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL, text=True) as proc:
+                for line in proc.stdout:
+                    e = json.loads(line)
+                    if e["type"] == "question":
+                        proc.stdin.write(json.dumps(dict(id=e["id"], answer="yes")) + "\n")
+                        proc.stdin.flush()
+                    if e["type"] == "started":
+                        break
+                marker = root / "pid"
+                for _ in range(100):
+                    if marker.exists() and marker.stat().st_size:
+                        break
+                    sleep(.02)
+                pid = int(marker.read_text())
+                marker.unlink()
+                if cancel:
+                    proc.stdin.write('{"type":"cancel"}\n')
+                    proc.stdin.flush()
+                else:
+                    proc.stdin.close()
+                assert proc.wait(timeout=3) == 130
+                assert not Path(f"/proc/{pid}").exists(), "running step outlived Braki"
+    print("Active child cancellation and disconnect passed")

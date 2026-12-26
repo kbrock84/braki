@@ -99,7 +99,9 @@ The usual preflight, including installed CLI version checks, runs before consent
    `ended.worked` and a zero process exit. Check individual results as well,
    since a workflow can route a failed command to a recovery step.
 
-The process owns the run. Cancel it with SIGTERM on Linux and wait for exit.
-EOF at a question stops the run. A broken stream or missing terminal result
+Keep stdin open for the lifetime of the run. On Linux, close stdin or send
+`{"type":"cancel"}` on its own line and wait for exit. This lets the runner
+stop the active child process groups. EOF at a question also stops the run.
+A broken stream or missing terminal result
 does not establish success. No daemon, reattachment or retry is implied.
 For an offline exercise run `python3 tests/run_stdio.py target/blood/braki`.
