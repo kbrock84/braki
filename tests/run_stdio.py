@@ -103,6 +103,17 @@ if sys.platform.startswith("linux"):
         (root / "wait.py").write_text(
             "import os,time,pathlib;pathlib.Path('pid').write_text(str(os.getpid()));time.sleep(12)"
         )
+        # Regression: the cancellation may share one pipe read with approval.
+        (root / "batch.braki").write_text('run("Wait", "sleep 1")')
+        with subprocess.Popen([cli, "run", "batch.braki", "--stdio", "--allow", "sleep 1"],
+                              cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True) as proc:
+            for line in proc.stdout:
+                if json.loads(line)["type"] == "question":
+                    proc.stdin.write('{"id":1,"answer":"yes"}\n{"type":"cancel"}\n')
+                    proc.stdin.flush()
+                    break
+            assert proc.wait(timeout=3) == 130
         for cancel in (True, False):
             with subprocess.Popen([cli, "run", "slow.braki", "--stdio", "--allow", "python3 wait.py"],
                                   cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,

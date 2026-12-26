@@ -1,21 +1,35 @@
 namespace braki_cli
 
-// One run per process. Only the active question can consume a reply.
-// Command output is always inside a JSON field, never read as control data.
+// Consume every complete message from one OS read, including a cancellation
+// sent alongside the last reply. Never retain an answer for a future question.
+priv fn stdio_input(mut buf:std.bytes.Bytes,mut c:Control,answers:std.sync.Channel<str>)->bool needs {std.sys.Stdio} {
+    if (std.sys.Stdio.read_in(mut buf) ?? 0)==0 {return false}
+    let start=0u64
+    for i in 0..buf.len() {
+        if i-start>65536 {return false}
+        if buf.view_of()[i]!=10 {continue}
+        let body=std.text.from_utf8_slice(buf.view_of()[start..i]) ?? return false
+        start=i+1
+        if cli_field(body,"type")=="cancel" {return false}
+        if !live_accept(mut c,answers,body) {
+            std.sys.Stdio.write_out("{\"type\":\"rejected\",\"id\":${c.id}}\n") ?? return false
+        }
+    }
+    buf.consume(start)
+    buf.len()<=65536
+}
+
+// One attached client. Only the active question can consume a reply.
+// Command output stays inside a JSON field, never on the control channel.
 priv fn stdio_events(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,plan:str)->u8 needs {std.sys.Clock,std.sys.Stdio,std.os.Libc} {
     let c=Control {}
-    let reader=std.io.StdinLineReader.new(std.io.Options {})
+    let input=std.bytes.Bytes.new()
     std.sys.Stdio.write_out("{\"type\":\"hello\",\"version\":1}\n$plan") ?? return 2
     while !c.done {
-        // Keep the worker alive long enough to abort its child process
-        // groups. A client disconnect during execution must wake this loop.
+        // Wake on disconnect while a batch runs so Braki can stop its children.
         let raw=if c.running && !(std.os.target() is .Windows) {
             let .Ok(value)=events.recv_timeout(10000000) else {
-                if std.os.term_poll(0i32,1i16,0i32)!=0 {
-                    let body=(reader.next_line() ?? return 2) ?? return 2
-                    if cli_field(body,"type")=="cancel" {return 2}
-                    std.sys.Stdio.write_out("{\"type\":\"rejected\",\"id\":${c.id}}\n") ?? return 2
-                }
+                if std.os.term_poll(0i32,1i16,0i32)!=0 && !stdio_input(mut input,mut c,answers) {return 2}
                 continue
             }
             value
@@ -24,11 +38,7 @@ priv fn stdio_events(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,
         let line=live_message(mut c,raw)
         std.sys.Stdio.write_out(line) ?? return 2
         while c.question!="" {
-            let body=(reader.next_line() ?? return 2) ?? return 2
-            if body.len()>65536 || cli_field(body,"type")=="cancel" {return 2}
-            if !live_accept(mut c,answers,body) {
-                std.sys.Stdio.write_out("{\"type\":\"rejected\",\"id\":${c.id}}\n") ?? return 2
-            }
+            if !stdio_input(mut input,mut c,answers) {return 2}
         }
     }
     0
