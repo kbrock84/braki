@@ -101,15 +101,21 @@ function setGrid(value) {
 const savedGrid=Number(recall('gridVisibility')||header.gridVisibility)
 setGrid(Number.isFinite(savedGrid)?Math.max(0,Math.min(100,savedGrid)):header.gridVisibility)
 const systemLight = matchMedia('(prefers-color-scheme: light)')
+// The shared link previews Neoblood until the visitor changes file or appearance.
+let previewingNeoblood = location.hash === '#example=neoblood'
 function saveAppearance() {
+  previewingNeoblood = false
   systemLight.removeEventListener('change', followSystem)
   // A hover preview only changes the DOM. Save the committed selection.
   remember('style',header.style)
   remember('theme',header.dark?'dark':'light')
 }
-function theme(dark,save=true) {
+function setMode(dark) {
   document.documentElement.dataset.theme=dark?'dark':'light'
   header.dark = dark
+}
+function theme(dark,save=true) {
+  setMode(dark)
   if (save) saveAppearance()
   if (file && model) {
     model.svg=inspect(file.source).svg
@@ -122,7 +128,8 @@ function theme(dark,save=true) {
 }
 const savedStyle = recall('style')
 const savedMode = recall('theme') || recall('technical-mode')
-const initial = initialAppearance(savedStyle,savedMode,systemLight.matches)
+const preferredAppearance = () => initialAppearance(savedStyle,savedMode,systemLight.matches)
+const initial = previewingNeoblood ? {style:'neoblood',dark:true} : preferredAppearance()
 document.documentElement.dataset.style = header.style = initial.style
 // Older versions tied density and flowchart shapes to the theme. Migrate
 // those choices before replacing a retired theme with the default.
@@ -134,8 +141,9 @@ document.documentElement.dataset.reducedMotion=recall('reducedMotion')==='on'?'o
 const geometry = recall('geometry') ?? savedStyle
 document.documentElement.dataset.geometry = geometry === 'flow' ? 'flow' : 'cards'
 if (savedStyle === 'flow') remember('geometry', document.documentElement.dataset.geometry)
-theme(initial.dark, false)
+setMode(initial.dark)
 function followSystem() {
+  if (previewingNeoblood) return
   const next = initialAppearance(null,null,systemLight.matches)
   header.style = next.style
   document.documentElement.dataset.style = next.style
@@ -143,7 +151,7 @@ function followSystem() {
   if (model) drawCanvas()
 }
 if (!savedStyle && !savedMode) systemLight.addEventListener('change', followSystem)
-else if (savedStyle !== initial.style || !savedMode) saveAppearance()
+else if (!previewingNeoblood && (savedStyle !== initial.style || !savedMode)) saveAppearance()
 function canvasPreference(key, value) {
   document.documentElement.dataset[key] = value
   remember(key, value)
@@ -214,6 +222,15 @@ function tree() {
 function setFile(f,rememberChoice=true) {
   if (file?.pending) deselect()
   if (file) saveNow(file)
+  if (file && file !== f && location.hash.startsWith('#example=')) {
+    history.replaceState(null,'',location.pathname+location.search)
+  }
+  if (previewingNeoblood && file && file !== f) {
+    previewingNeoblood = false
+    const preferred = preferredAppearance()
+    document.documentElement.dataset.style = header.style = preferred.style
+    setMode(preferred.dark)
+  }
   focusChanges=true
   allLinks=false
   focusFile=null

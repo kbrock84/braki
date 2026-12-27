@@ -16,6 +16,8 @@ to trace a browser edit, an AI step or a local script.
 or [view its SVG](diagrams/neoblood-stack.braki.svg). Use `#example=` followed
 by the sample name without `.braki`. Only bundled examples are available.
 A link opens the original even when a visitor has edited their own copy.
+The Neoblood link previews the dark Neoblood theme without saving it.
+Switching diagrams restores the visitor's usual theme.
 Keep [the source](diagrams/neoblood-stack.braki) in sync with
 `web/public/stack.braki` in Neoblood.
 
