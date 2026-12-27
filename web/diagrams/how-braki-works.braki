@@ -1,0 +1,22 @@
+diagram[How Braki works](down dark)
+canvas = [Web editor | Blood WebAssembly](round red 218x70)
+compiler = [Braki compiler | Shared Blood library](round purple 218x70)
+drafts = [Browser drafts | IndexedDB](round purple 218x70)
+bridge = [Local CLI bridge | Check the saved version](round red 218x70)
+approval = [Native Blood CLI | Review the run plan](round red 218x70)
+scheduler = [Step runner | Parallel work and decisions](round red 218x70)
+agents = [Agent CLIs | Codex, Claude Code or Grok](round teal 218x70)
+scripts = [Local scripts | Output and exit status](round teal 218x70)
+grid(gap 116x64) {
+  {drafts}, {canvas}, {compiler}
+  ., {bridge}, .
+  ., {approval}, .
+  {agents}, {scheduler}, {scripts}
+}
+{canvas} -Autosave> {drafts}
+{canvas} -Validate> {compiler}
+{canvas} -Request run> {bridge}
+{bridge} -Start CLI> {approval}
+{approval} -Approved plan> {scheduler}
+{scheduler} -Send prompt> {agents}
+{scheduler} -Run script> {scripts}
