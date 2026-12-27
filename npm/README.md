@@ -76,7 +76,7 @@ decide  = ask("Ready to merge?", "Tests passed. Review findings: ${review}")
 ```
 
 Choose an installed, signed-in agent CLI with `--agent`. Use `claude` for
-Claude Code, `gpt` for Codex or `grok` for Grok.
+Claude Code, `gpt` for Codex, `grok` for Grok or `opencode` for OpenCode v2.
 
 ```sh
 braki run review.braki --agent claude --plan

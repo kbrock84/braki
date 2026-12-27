@@ -10,7 +10,7 @@ priv fn tui_role(kind:str)->str {
 priv fn tui_style(kind:str)->(str,u64) {
     match kind {
         "group"=>("▤",9), "if" | "ask" | "approve"=>("◇",12), "user" | "team"=>("@",8),
-        "run" | "api"=>("›_",10), "claude" | "gpt" | "prompt" | "grok"=>("✦",11),
+        "run" | "api"=>("›_",10), "claude" | "gpt" | "prompt" | "grok" | "opencode"=>("✦",11),
         "input"=>("⇥",12), "note"=>("▧",12), "timer" | "wait"=>("◷",12), "db" | "store"=>("≡",8),
         "cloud"=>("⇅",8), "err"=>("×",14), "ok" | "end"=>("✓",13), _=>("▣",8)
     }

@@ -1,4 +1,4 @@
-//! Runs whole diagrams with the real program, and with agents that only pretend to be Claude, Codex and Grok.
+//! Runs whole diagrams with the real program, and with agents that only pretend to be Claude, Codex, Grok and OpenCode.
 
 mod common;
 
@@ -13,6 +13,7 @@ use std::{env, fs};
 const AGENT: &str = r#"
 const fs = require('fs'), path = require('path');
 const [kind, ...args] = process.argv.slice(2);
+if (kind === 'opencode' && args[0] === '--version') console.log('opencode v2.6.7');
 if (args[0] === '--version') process.exit(fs.existsSync(path.join(__dirname, kind + '.broken')) ? 1 : 0);
 const after = name => args[args.indexOf(name) + 1];
 const prompt = args.includes('--prompt-file') ? fs.readFileSync(after('--prompt-file'), 'utf8') : fs.readFileSync(0, 'utf8');
@@ -33,6 +34,14 @@ const text = prompt.startsWith('SAY ') ? prompt.slice(4) : `${kind} was here`;
 const usage = { input_tokens: 10, output_tokens: 5, total_tokens: 15 };
 if (kind === 'claude') console.log('{"type":"system","env":"secret-token-123"}\n' + JSON.stringify({ type: 'result', is_error: false, result: text, structured_output: decides ? data : undefined, usage }));
 if (kind === 'grok') console.log('secret-token-123\n' + JSON.stringify({ type: 'result', is_error: false, result: decides ? JSON.stringify(data) : text, usage }));
+if (kind === 'opencode') {
+  const agent = after('--agent');
+  const rules = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).agents[agent].permissions;
+  if (rules.some(rule => rule.action === 'edit' && rule.effect === 'allow') !== (agent === 'build')) process.exit(1);
+  console.log(JSON.stringify({type:'step_start'}));
+  console.log(JSON.stringify({type:'text', part:{type:'text', text:decides ? JSON.stringify(data) : text}}));
+  console.log(JSON.stringify({type:'step_finish', part:{reason:'stop', tokens:{input:10,output:5}}}));
+}
 if (kind === 'codex') {
   console.log(JSON.stringify({ type: 'servers', env: 'secret-token-123' }));
   console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: decides ? JSON.stringify(data) : text } }));
@@ -66,7 +75,7 @@ impl Place {
                 }
             }
         };
-        for kind in ["claude", "codex", "grok"] {
+        for kind in ["claude", "codex", "grok", "opencode"] {
             program(kind, &format!("agent.js {kind}"));
         }
         fs::write(place.join("bin/show.js"), "console.log(JSON.stringify(process.argv.slice(2)))").unwrap();
@@ -170,6 +179,31 @@ fn interrupting_an_investigation_stops_its_agent() {
 fn last_finished(events: &str) -> serde_json::Value {
     let line = events.lines().rfind(|line| line.contains(r#""event":"finished""#)).unwrap();
     serde_json::from_str(line).unwrap()
+}
+
+#[test]
+#[ignore = "needs Node.js and git"]
+fn opencode_uses_the_selected_model_and_working_copy() {
+    let place = Place::new("opencode");
+    place.git(&["init", "-q"]);
+    place.git(&["commit", "--allow-empty", "-qm", "start"]);
+    let source = r#"
+a = prompt("Review", "REVIEW files")(model localdev/tiny)
+b = opencode("Revise", "WRITE ${a}")(can edit)
+{a:not yet} > {b}
+{a:good} > [Done]
+"#;
+    let (out, said) = place.run(source, &["run", "flow.braki", "--agent", "opencode", "--yes", "--json"]);
+    assert!(out.status.success(), "{said}");
+    let calls = place.calls();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        calls[0]["args"],
+        serde_json::json!(["run", "--standalone", "--format", "json", "--agent", "plan", "--model", "localdev/tiny"])
+    );
+    assert_eq!(calls[1]["args"], serde_json::json!(["run", "--standalone", "--format", "json", "--agent", "build"]));
+    assert_eq!(calls[1]["prompt"], "WRITE round 1");
+    assert!(!place.work().join("made.txt").exists());
 }
 
 const TICKET: &str = r#"

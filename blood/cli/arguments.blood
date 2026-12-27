@@ -41,8 +41,8 @@ priv fn set_value(mut a:Arguments, option:str, value:str) fails { Usage } {
             a.settings.set.insert(key,value[i+1..value.len()].clone())
         },
         "--agent" => {
-            if value!="claude" && value!="gpt" && value!="grok" {
-                fail option_error("unknown agent '$value': use claude, gpt or grok")
+            if value!="claude" && value!="gpt" && value!="grok" && value!="opencode" {
+                fail option_error("unknown agent '$value': use claude, gpt, grok or opencode")
             }
             a.settings.agent=value.clone()
         },

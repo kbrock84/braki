@@ -16,7 +16,7 @@ test "terminal edits preserve instructions, comments and neighbouring styles" {
 }
 
 test "renaming shorthand steps keeps work separate from the new label" {
-    for kind in ["run","claude","prompt","gpt","grok"] {
+    for kind in ["run","claude","prompt","gpt","grok","opencode"] {
         let src="a = $kind(\"echo \\\"hello\\\"\",)(blue) // keep"
         let idx=braki.tui_index(src,Map.new(),"a")
         let renamed=braki.tui_rename(src,idx.items.get("a")?,"Report")

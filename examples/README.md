@@ -21,8 +21,9 @@ These also do what they show. Each asks before starting work.
 
 | File                               | What it does                                                             | What it needs                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| [first-run.braki](first-run.braki) | an agent describes the folder you're in, and you say if that's right      | `claude`, `codex` or `grok`                                                     |
-| [ticket.braki](ticket.braki)       | investigates a ticket, fixes it, tests it, reviews it, and asks you      | all three, and a git repository with Rust code; change `cargo test` for others  |
+| [opencode.braki](opencode.braki) | two read-only reviews join at a human decision ([diagram](opencode.svg)) | OpenCode v2 with a configured model |
+| [first-run.braki](first-run.braki) | an agent describes the folder you're in, and you say if that's right      | `claude`, `codex`, `grok` or `opencode`                                                     |
+| [ticket.braki](ticket.braki)       | investigates a ticket, fixes it, tests it, reviews it, and asks you      | `claude`, `codex`, `grok` and a Git repository with Rust code  |
 | [editor-review.braki](editor-review.braki) | reviews editing, file integrity and run permissions in parallel, then asks for a decision | the Braki repository and one supported agent |
 
 ```sh

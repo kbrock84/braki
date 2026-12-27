@@ -5,7 +5,11 @@ priv fn run_probe(agent:str, folder:str)->str needs {std.sys.Host} {
     if std.sys.which(program,.AllowScripts).is_none() { return "there is no program called '$program'" }
     let problem="'$program' is installed but doesn't start"
     let out=run_process([program.clone(),"--version"],folder,"",1.0,.None) ?? return problem
-    if run_code(out.status)==0 {""} else {problem}
+    if run_code(out.status)!=0 {return problem}
+    if agent=="opencode" && !out.stdout.trim().starts_with("opencode v2.") {
+        return "Braki requires OpenCode v2 for tool permissions"
+    }
+    ""
 }
 
 priv fn run_git(folder:str, args:Vec<str>)->str needs {std.sys.Host} fails {braki.RunError} {
@@ -95,7 +99,7 @@ priv fn run_settings(d:braki.Diagram,options:Settings)->Settings needs {std.sys.
     if settings.agent=="" {
         for step in d.nodes {
             if step.step && step.kind=="prompt" {
-                for agent in ["claude","gpt","grok"] {
+                for agent in ["claude","gpt","grok","opencode"] {
                     if run_probe(agent,cwd)=="" { settings.agent=agent.clone(); break }
                 }
                 break

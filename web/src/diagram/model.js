@@ -106,9 +106,9 @@ export async function compiler(bytes) {
   return inspect
 }
 
-export const steps = ['input','prompt','claude','gpt','grok','run','ask']
+export const steps = ['input','prompt','claude','gpt','grok','opencode','run','ask']
 export const basics = ['input','prompt','run','ask','group','note','node','end']
-const names = {input:'Input', prompt:'AI agent', gpt:'Codex', claude:'Claude', grok:'Grok', run:'Script',
+const names = {input:'Input', prompt:'AI agent', gpt:'Codex', claude:'Claude', grok:'Grok', opencode:'OpenCode', run:'Script',
   ask:'Decision', group:'Sub-diagram', node:'Step', if:'Condition', db:'Database', api:'API', io:'I/O', ok:'Success', err:'Error'}
 export const title = kind => names[kind] || kind[0]?.toUpperCase() + kind.slice(1)
 // A model argument may have the same spelling as a color, icon or shape.

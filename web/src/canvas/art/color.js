@@ -22,7 +22,7 @@ export function accentOf(node) {
 }
 const types={
   input:'orange',io:'orange',queue:'orange',worker:'orange',file:'orange',doc:'orange',
-  prompt:'purple',ai:'purple',claude:'purple',gpt:'purple',grok:'purple',client:'purple',app:'purple',
+  prompt:'purple',ai:'purple',claude:'purple',gpt:'purple',grok:'purple',opencode:'purple',client:'purple',app:'purple',
   ask:'yellow',if:'yellow',note:'yellow',timer:'yellow',wait:'yellow',
   db:'blue',database:'blue',run:'blue',terminal:'blue',cli:'blue',test:'blue',script:'blue',
   end:'green',deploy:'green',ok:'green',start:'green',runtime:'green',

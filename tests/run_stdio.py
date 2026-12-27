@@ -159,3 +159,78 @@ if sys.platform.startswith("linux"):
                 assert proc.wait(timeout=3) == 130
                 assert not Path(f"/proc/{pid}").exists(), "running step outlived Braki"
     print("Active child cancellation and disconnect passed")
+
+# The OpenCode fixture speaks the v2 JSONL protocol. It never uses a provider
+# account and records only the test prompt that reaches stdin after approval.
+with tempfile.TemporaryDirectory() as folder:
+    root = Path(folder)
+    agent = root / "opencode"
+    agent.write_text('''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+case = os.environ["CASE"]
+if sys.argv[1:] == ["--version"]:
+    print("opencode v1.0" if case == "old" else "opencode v2.6.7")
+    sys.exit()
+prompt = sys.stdin.read()
+Path("sent").write_text(prompt)
+args = sys.argv[1:]
+assert args == ["run", "--standalone", "--format", "json", "--agent", "plan", "--model", "localdev/tiny"]
+assert os.environ["OPENCODE_DISABLE_PROJECT_CONFIG"] == "true"
+config = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])
+rules = config["agents"]["plan"]["permissions"]
+assert rules == config["permissions"]
+assert rules[0] == dict(action="*", resource="*", effect="deny")
+assert [r["action"] for r in rules[1:] if r["effect"]=="allow"] == ["read","glob","grep"]
+def send(kind, **part):
+    print(json.dumps(dict(type=kind,part=part)),flush=True)
+send("step_start")
+send("text",type="text",text="Looking")
+send("tool_use",output="private")
+send("step_finish",reason="tool-calls",tokens=dict(input=4,output=3,cache=dict(read=5,write=1)))
+send("step_start")
+send("reasoning",text="private")
+if "schema" in prompt:
+    answer = '{"answer":"ok","result":"Ready"}'
+    if case=="unknown": answer = '{"answer":"skip","result":"Ready"}'
+    if case=="incomplete": answer = '{"answer":"ok"}'
+    if case=="broken": answer += "junk"
+    send("text",type="text",text=answer)
+elif case!="empty":
+    send("text",type="text",text="All ")
+    send("text",type="text",text="done")
+if case=="truncated": sys.exit()
+send("step_finish",reason="length" if case=="length" else "stop",tokens=dict(input=7,output=5))
+if case=="error": send("error",message="private")
+if case=="exit": sys.exit(7)
+''')
+    agent.chmod(0o755)
+    for case in ("old", "decline", "run", "default", "error", "truncated", "empty", "exit", "length",
+                 "decision", "unknown", "incomplete", "broken"):
+        (root / "sent").unlink(missing_ok=True)
+        provider = "prompt" if case == "default" else "opencode"
+        branch = case in ("decision", "unknown", "incomplete", "broken")
+        edges = "{a:ok} > [Proceed]\n{a:no} > [Stop]" if branch else "{a} > [End]"
+        (root / "job.braki").write_text(
+            f'diagram[Review](down)\na = {provider}("Check", "Read tests")(model localdev/tiny)\n{edges}\n')
+        args = ["job.braki", "--agent", "opencode" if case == "default" else "gpt"]
+        env = dict(os.environ, CASE=case, PATH=folder + ":" + os.environ["PATH"],
+                   OPENCODE_CONFIG_CONTENT='{"permissions":[]}', OPENCODE_DISABLE_PROJECT_CONFIG="false")
+        code, events = attach(root, args, [yes, (2, "no" if case == "decline" else "yes")], env)
+        assert (root / "sent").exists() == (case not in ("old", "decline")), (case, events)
+        if case != "old":
+            assert any(e.get("agent") == "opencode" and e["model"] == "localdev/tiny"
+                       and e["prompt"] == "Read tests" and e["edits"] is False for e in events), events
+        assert "private" not in str(events)
+        done = [e for e in events if e["type"] == "finished"]
+        if case in ("run", "default", "decision"):
+            assert code == 0 and len(done) == 1 and done[0]["tokens"] == 25, (case, events)
+            assert done[0]["result"] == ("Ready" if branch else "All done")
+            if branch:
+                assert done[0]["answer"] == "ok"
+                assert all(e["text"] == "Ready" for e in events if e["type"] == "line")
+            else:
+                assert (root / "sent").read_text() == "Read tests"
+        else:
+            assert code and not done, (case, events)
+print("OpenCode selection, permissions, decisions, tokens and failures passed")

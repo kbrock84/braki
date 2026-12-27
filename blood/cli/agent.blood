@@ -1,7 +1,7 @@
 namespace braki_cli
 
 priv fn agent_program(agent:str)->str {
-    match agent { "claude"=>"claude", "gpt"=>"codex", "grok"=>"grok", _=>"" }
+    match agent { "claude"=>"claude", "gpt"=>"codex", "grok"=>"grok", "opencode"=>"opencode", _=>"" }
 }
 
 priv fn run_note(path:str, text:str) needs {std.sys.Fs} fails {braki.RunError} {
@@ -20,6 +20,8 @@ priv fn agent_command(agent:str, edit:bool, model:str, schema:str, prefix:str)->
         args=["codex","exec","--json","--ephemeral","--skip-git-repo-check","--color","never",
             "--sandbox",if edit {"workspace-write"} else {"read-only"},"--ignore-user-config",
             "--ignore-rules","--config","web_search=\"disabled\""]
+    } else if agent=="opencode" {
+        args=["opencode","run","--standalone","--format","json","--agent",opencode_agent(edit)]
     } else if agent=="grok" {
         args=["grok","--output-format","streaming-messages-json","--no-auto-update","--no-subagents",
             "--disable-web-search","--tools",if edit {"read_file,grep,list_dir,search_replace"} else {"read_file,grep,list_dir"},
@@ -29,7 +31,7 @@ priv fn agent_command(agent:str, edit:bool, model:str, schema:str, prefix:str)->
         args.push("--prompt-file")
         args.push("$prefix.prompt.txt")
     } else { fail braki.RunError {message:"unknown agent '$agent'"} }
-    if !schema.is_empty() {
+    if !schema.is_empty() && agent!="opencode" {
         if agent=="gpt" {
             run_note("$prefix.schema.json",schema)?
             args.push("--output-schema")
@@ -45,8 +47,33 @@ priv fn agent_command(agent:str, edit:bool, model:str, schema:str, prefix:str)->
 
 // Only retain the assistant's answer, never startup logs, tool events or raw stderr.
 priv fn agent_reply(agent:str, bytes:str, choices:Vec<str>, other:bool)->braki.RunValue fails {braki.RunError} {
+    let title=if agent=="gpt" {"Codex"} else if agent=="claude" {"Claude"} else if agent=="opencode" {"OpenCode"} else {"Grok"}
+    let (result,data)=if agent=="opencode" {(opencode_reply(bytes)?,"")} else {agent_messages(agent,title,bytes)?}
+    if !choices.is_empty() {
+        if data=="" { data=result.result.trim() }
+        let answer=""
+        if agent=="opencode" {
+            let invalid=braki.RunError {message:"OpenCode returned an invalid decision"}
+            let decision=std.json.decode<Map<str,str>>(data) ?? fail invalid
+            if decision.len()!=2 {fail invalid}
+            answer=decision.get("answer") ?? fail invalid
+            result.result=decision.get("result") ?? fail invalid
+        } else {
+            let json=std.json.Cursor.new(data)
+            answer=(json.field("answer") ?? fail braki.RunError {message:"$title didn't decide"}).as_str() ?? fail braki.RunError {message:"$title didn't decide"}
+            result.result=json.str_or("result","") ?? ""
+        }
+        result.answer=braki.run_same(choices,answer)
+        if result.answer.is_none() && !(other && answer.trim().lower()=="none of these") {
+            fail braki.RunError {message:"$title chose '$answer', which is none of the answers"}
+        }
+    }
+    result.result=result.result.trim()
+    result
+}
+
+priv fn agent_messages(agent:str,title:str,bytes:str)->(braki.RunValue,str) fails {braki.RunError} {
     let codex=agent=="gpt"
-    let title=if codex {"Codex"} else if agent=="claude" {"Claude"} else {"Grok"}
     let result=braki.RunValue {}
     let problem=""
     let got=false
@@ -88,18 +115,7 @@ priv fn agent_reply(agent:str, bytes:str, choices:Vec<str>, other:bool)->braki.R
         if problem=="" { problem="it gave no answer; check ${agent_program(agent)}" }
         fail braki.RunError {message:"$title stopped: $problem"}
     }
-    if !choices.is_empty() {
-        if data=="" { data=result.result.trim() }
-        let json=std.json.Cursor.new(data)
-        let answer=(json.field("answer") ?? fail braki.RunError {message:"$title didn't decide"}).as_str() ?? fail braki.RunError {message:"$title didn't decide"}
-        result.answer=braki.run_same(choices,answer)
-        if result.answer.is_none() && !(other && answer.trim().lower()=="none of these") {
-            fail braki.RunError {message:"$title chose '$answer', which is none of the answers"}
-        }
-        result.result=json.str_or("result","") ?? ""
-    }
-    result.result=result.result.trim()
-    result
+    (result,data)
 }
 
 priv struct AgentTask {
@@ -118,6 +134,9 @@ priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>,events:st
         let list=std.text.join(quoted,", ")
         prompt.push("\n\nWhen you are done, decide. `answer` is exactly one of: $list. `result` is what you found, for whoever carries on from here.")
         schema="{\"type\":\"object\",\"properties\":{\"answer\":{\"type\":\"string\",\"enum\":${std.json.encode(options)}},\"result\":{\"type\":\"string\"}},\"required\":[\"answer\",\"result\"],\"additionalProperties\":false}"
+        if task.agent=="opencode" {
+            prompt.push("\nReturn only one JSON object matching this schema, without Markdown:\n$schema")
+        }
     }
     run_note("${task.prefix}.prompt.txt",prompt)?
     if task.stream {
@@ -137,7 +156,7 @@ priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>,events:st
 }
 
 pub fn agent_report(agent:str, folder:str, prompt:str, notes:str, minutes:f64)->Result<str,str> needs { std.sys.Host, std.tasks.Tasks } {
-    let task=AgentTask {env:run_environment(agent=="grok"),agent:agent.clone(),folder:folder.clone(),prefix:"$notes/1-report-1",minutes}
+    let task=AgentTask {env:run_environment(agent,false),agent:agent.clone(),folder:folder.clone(),prefix:"$notes/1-report-1",minutes}
     let job=RunJob {i:0,round:1,step:braki.RunStep {node:braki.Node {},kind:agent.clone(),label:"Report",text:""},
         folder:folder.clone(),minutes,prefix:task.prefix,env:task.env,input:prompt.clone()}
     let outcomes=run_batch([move job]) catch {braki.RunError {message}=>return .Err(braki.run_clean(message))}

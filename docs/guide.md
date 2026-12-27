@@ -38,7 +38,7 @@ Names use letters, digits and `_`. Labels are free text; quote one that contains
 | For                       | Types |
 | ------------------------- | ----- |
 | Steps                     | `start` `end` `if` `ok` `err` `io` `process` `approve` `wait` `timer` `goal` |
-| Steps that can run        | `input` `prompt` `claude` `gpt` `grok` `run` `ask` |
+| Steps that can run        | `input` `prompt` `claude` `gpt` `grok` `opencode` `run` `ask` |
 | Writing                   | `note` `text` `table` |
 | People and places         | `user` `team` `bot` `store` `office` `home` `place` `truck` |
 | Devices                   | `phone` `tablet` `laptop` `desktop` `watch` `tv` `printer` `camera` `sensor` `device` |
@@ -208,6 +208,7 @@ tests  = run("Run the tests", "cargo test")
 | -------------------------------- | -------------------------------------------------------------------- |
 | `input("Question?", "default")`  | asks for a value before anything runs; the default is optional       |
 | `claude("Label", "what to do")`  | asks Claude; `gpt` and `grok` ask those, and `prompt` the usual one  |
+| `opencode("Label", "what to do")` | asks OpenCode v2 using its configured provider and model              |
 | `run("Label", "command")`        | runs a program, after asking                                         |
 | `ask("Question?", "details")`    | lets a person choose; `yes` or `no` unless the arrows say otherwise  |
 
@@ -216,6 +217,31 @@ tests  = run("Run the tests", "cargo test")
 - **Arrows set the order.** Two arrows out of a step start both at once, and a step waits for everything on its way to it.
 - **Outcomes decide.** `{tests:ok}` is followed only if that was the answer, and a plain `{tests} >` means otherwise. An agent or a person has to pick one of the outcomes you wrote. Labels on arrows decide nothing.
 - Words after a step: `can edit` lets an agent change files, `model gpt-6-luna` picks a model, and `up to 5` allows that many rounds of a loop instead of 3. Looks work too: `(can edit, red)`.
+
+### OpenCode
+
+Install OpenCode v2 and sign in to your provider with `opencode`. Use
+`opencode("Review", "Read the tests and flag a missing case.")` for its default
+model or choose a model per step using the ID from `opencode models`.
+
+```braki
+look = opencode("Review", "Find a missing test.")(model provider/model)
+{look} > ask("Add it?", "${look}")
+```
+
+Replace `provider/model` with a configured ID. For steps written as `prompt`,
+run `braki run file.braki --agent opencode`. A named step always keeps its agent.
+
+Braki sends the prompt over stdin to a standalone OpenCode process. By default
+the plan agent can read and search files. `(can edit)` selects the build agent
+and enables OpenCode's edit permission in the usual Braki working copy.
+Braki disables project configuration and supplies its own `OPENCODE_CONFIG_CONTENT`
+for the child. Keep provider configuration in your user settings. Use trusted
+settings and plugins. Tool permissions provide no OS isolation. OpenCode v2.6.7
+also advertises a worktree removal tool when edit permission is enabled.
+OpenCode can send file contents to its provider, incur charges and keep local
+session history. For branches, Braki asks for JSON and checks the decision
+before following an arrow.
 
 ### Scripts
 

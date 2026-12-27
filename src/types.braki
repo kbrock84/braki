@@ -24,6 +24,7 @@ prompt = (ai teal)
 claude = (ai orange)
 gpt    = (ai green)
 grok   = (ai gray)
+opencode = (ai purple)
 run    = (terminal gray)
 ask    = (help yellow)
 

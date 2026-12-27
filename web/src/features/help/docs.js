@@ -67,7 +67,7 @@ To start from an existing flow, select a block and choose **Upstream** or **Down
 Open **Codebase map** and choose **Explore Braki** to try an investigation of this editor. Choose **Architecture overview** for the system’s purpose, responsibilities, open questions and flows. Select **Run an AI step** to follow a request across process boundaries. **Validate a diagram** opens the two components inside the editor.
 
 ## Generate a report
-Run these commands at the repository root. The first prints the instructions. The second asks before starting an installed agent. Choose ¦gpt¦ for Codex, ¦claude¦ or ¦grok¦.
+Run these commands at the repository root. The first prints the instructions. The second asks before starting an installed agent. Choose ¦gpt¦ for Codex, ¦claude¦, ¦grok¦ or ¦opencode¦.
 
 ~~~sh
 braki architecture . --agent gpt --plan

@@ -108,7 +108,7 @@ fn problem<T>(span: Span, message: impl Into<String>, hint: impl Into<String>) -
 }
 
 /// What `braki run` can do. Each is written like a function: `run("Test it", "cargo test")`.
-pub const STEPS: [&str; 7] = ["input", "prompt", "claude", "gpt", "grok", "run", "ask"];
+pub const STEPS: [&str; 8] = ["input", "prompt", "claude", "gpt", "grok", "opencode", "run", "ask"];
 
 /// Far deeper than any readable diagram, but shallow enough never to exhaust the stack.
 const MAX_DEPTH: usize = 50;

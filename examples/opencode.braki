@@ -1,0 +1,10 @@
+// Run from a trusted checkout with OpenCode v2 configured.
+// To choose a model, append (model provider/model) to either review.
+diagram[OpenCode   /   Parallel review](down dark)
+risk = opencode("Correctness", "Read the tests. Name one missing edge case and cite a file, or say none.")
+fit = opencode("Design", "Read the README and source. Name one mismatch, or say none.")
+review = ask("Ready to proceed?", "Correctness: ${risk}\nDesign: ${fit}")
+{risk} > {review}
+{fit} > {review}
+{review:yes} > ok[Ready]
+{review:no} > [Revise]
