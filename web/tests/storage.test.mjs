@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { add, byId, compiler, replace } from '../src/diagram/model.js'
-import { draft, receiveDisk, save, serialize } from '../src/storage/storage.js'
+import { draft, linkedExample, receiveDisk, save, serialize } from '../src/storage/storage.js'
 
 const inspect = await compiler(await readFile(new URL('../dist/braki.wasm', import.meta.url)))
 const hash = text => createHash('sha256').update(text).digest('hex')
@@ -67,4 +67,24 @@ test('a disk update cannot replace unsaved local changes', () => {
   assert.equal(f.pending,null)
   assert.equal(f.version,'v1')
   assert.equal(serialize(f),raw+'d = [Local]\r\n')
+})
+
+test('a named link reopens the bundled architecture without replacing a saved draft', async () => {
+  const source=await readFile(new URL('../diagrams/neoblood-stack.braki',import.meta.url),'utf8')
+  const samples={'neoblood.braki':source}
+  const saved=draft('neoblood.braki','[My copy]',3)
+  const files=[saved]
+  for (const hash of ['#example=missing','#example=../neoblood','#example=https://example.com','#docs']) {
+    assert.equal(linkedExample(hash,samples,files),undefined)
+  }
+  assert.deepEqual(files,[saved])
+  const linked=linkedExample('#example=neoblood',samples,files)
+  assert.equal(linked.name,'neoblood-2.braki')
+  assert.equal(saved.source,'[My copy]')
+  assert.equal(linkedExample('#example=neoblood',samples,files),linked)
+  assert.equal(files.length,2)
+  const graph=inspect(linked.name,linked.source)
+  assert.ok(graph.valid && !graph.hasSteps)
+  assert.deepEqual(graph.nodes.filter(n=>n.kind!=='layout').map(n=>n.id).sort(),['agent','blood','editor','render','worker','workflow'])
+  assert.equal(graph.edges.length,6)
 })
