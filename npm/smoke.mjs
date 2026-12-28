@@ -1,8 +1,9 @@
 // Run the real binary on a matching host, including the Arm targets.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 const [target, executable] = process.argv.slice(2);
 const arch = { x64: 'x86_64', arm64: 'aarch64' }[process.arch];
@@ -26,3 +27,16 @@ const run = (...args) => execFileSync(resolve(executable), args, {
 });
 assert.equal(run('--version').trim(), `braki ${version}`);
 assert.match(run('-', '--safe', '-o', '-'), /<svg[\s\S]*start[\s\S]*done/);
+
+// Exercise the native process adapter with no provider, network or existing approvals.
+const cwd = mkdtempSync(join(tmpdir(), 'braki-smoke-'));
+try {
+  writeFileSync(join(cwd, 'offline.braki'), 'run("First", "node -p 123") > run("Second", "node -p 456")\n');
+  const events = execFileSync(resolve(executable), [
+    'run', 'offline.braki', '--yes', '--json', '--allow', 'node -p 123', '--allow', 'node -p 456',
+  ], { cwd, encoding: 'utf8', timeout: 30000, env: { ...process.env, BRAKI_HOME: cwd } });
+  const results = events.trim().split('\n').map(line => JSON.parse(line)).filter(e => e.event === 'finished');
+  assert.deepEqual(results.map(e => [e.code, e.result]), [[0, '123'], [0, '456']]);
+} finally {
+  rmSync(cwd, { recursive: true, force: true });
+}
