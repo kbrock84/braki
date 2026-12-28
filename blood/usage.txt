@@ -13,6 +13,7 @@ braki - diagrams from brackets
       --browser                connect the folder to braki.dev instead
       --discover               include diagrams recursively under the chosen folder
   braki review <patch>         open a change graph from a patch, e.g. git diff | braki review -
+      --json                   emit change locations and possible code links, without a browser
   braki architecture [folder]  investigate the architecture with a read-only agent
       --context <file>         include notes on external systems in the investigation
       --plan                   print the investigation prompt without contacting an agent

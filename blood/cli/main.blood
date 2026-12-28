@@ -104,7 +104,7 @@ priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.os.Libc, TuiWin, std
             "architecture" => return investigate(arg,a),
             "review" => {
                 if n==1 {return cli_error("supply a patch file or pipe a diff with git diff | braki review -")}
-                return review_patch(arg,a.settings.open)
+                return review_patch(arg,a.settings.open,a.settings.json)
             },
             "check" | "run" => {
                 if n==1 {return cli_error(if cmd=="run" {"which file should be run?"} else {"which file should be checked?"})}

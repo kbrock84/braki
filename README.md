@@ -225,7 +225,11 @@ The first command previews the [investigation prompt](docs/architecture-prompt.t
 
 **Change graph** accepts Git and unified patches. Select **Open diff** in a changed file or the review guide. The graph retains paths, change counts, a patch fingerprint and annotations. Patch bodies stay in tab memory. Reopen the matching patch to see lines after reloading. Add a matching source folder to estimate potential impact on importers.
 
-The review and architecture commands each offer one snapshot through a private, single-use link. Neither grants filesystem access or permission to start a workflow. Use `--no-open` to print the link without launching a browser.
+For a [local change graph](docs/diagrams/review.braki.svg), run `git -c core.quotePath=false diff main...HEAD | braki review - --json`. This reads a Git patch without opening files from it, contacting an agent or starting a browser. The version 1 report contains `files` in patch order, `symbols` and `links`. Every `file` and `to` is a zero-based file index. Lines are one-based. A link joins a changed call at `file/line` to a possible declaration at `to/target` on the same side (`LEFT` before, `RIGHT` after). Use both anchors to inspect the evidence.
+
+The scanner matches ASCII names immediately before `(` or `{` against visible declarations such as `fn`, `def` and `class`. It skips ambiguous names. Comments can match and definitions outside the patch are unknown. Input needs unquoted Git headers, at most 3,000 files and 8 MiB. `limited` indicates skipped long lines or a symbol, call or link limit. No source bodies are included in the report.
+
+The interactive review and architecture commands each offer one snapshot through a private, single-use link. Neither grants filesystem access or permission to start a workflow. Use `--no-open` to print the link without launching a browser.
 
 ### Build with Blood
 

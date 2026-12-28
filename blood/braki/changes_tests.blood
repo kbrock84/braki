@@ -1,0 +1,17 @@
+namespace braki
+
+test "change graph distinguishes before and after and links line evidence" {
+    let patch="diff --git a/a b/a\n@@ -3,2 +7,2 @@\n def shared():\n-oldCall()\n+newCall()\ndiff --git a/b b/b\n@@ -11 +14 @@\n-fn oldCall()\n+fn newCall()\n"
+    let graph=change_graph(patch) ?? {assert false;return}
+    assert graph.files.len()==2 && graph.files[0].added==1 && graph.files[1].removed==1
+    assert graph.links.len()==2
+    assert graph.links[0].side=="LEFT" && graph.links[0].target==11 && graph.links[0].line==4
+    assert graph.links[1].side=="RIGHT" && graph.links[1].target==14 && graph.links[1].line==8
+    assert graph.links[1].file==0 && graph.links[1].to==1 && graph.links[1].name=="newCall"
+}
+
+test "duplicate declarations and calls across revisions cannot imply a link" {
+    let graph=change_graph("diff --git a/name x b/name x\n@@ -1 +1 @@\n-before()\n+after()\ndiff --git a/a b/a\n@@ -0,0 +1,2 @@\n+fn before()\n+fn after()\ndiff --git a/b b/b\n@@ -0,0 +1 @@\n+fn after()") ?? {assert false;return}
+    assert graph.links.is_empty() && graph.files[0].path=="name x"
+    if change_graph("diff --git a/a b/a\n@@ -bogus +1 @@") is .Some(_) {assert false}
+}
