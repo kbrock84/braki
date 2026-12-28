@@ -3,7 +3,7 @@ import { editableDocks } from '../../diagram/layout.js'
 import { annotate, anchor, hex, sides, wireStyle, setBend } from '../../diagram/studio.js'
 import {render} from '../../blood.js'
 import { $ } from '../../ui/ui.js'
-import { byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
+import { agents, agentOptions, byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
 import { sprite } from '../../canvas/art/art.js'
 import { bindColor, colorPanel, isColor, resolvedColor } from '../../canvas/art/color.js'
 import { shapes, isShape } from '../../canvas/art/cards.js'
@@ -18,16 +18,17 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
   const group=kind==='group'
   const kinds = s.step ? steps : [...new Set([kind,...types.filter(t=>!steps.includes(t)&&t!=='group')])]
   const chips = model.nodes.filter(a=>a.source.step && a.id!==id && named(a))
-  const canEdit=s.looks.join(' ').includes('can edit')
+  const agent=agents.includes(kind)
+  const fields=agent ? agentOptions(s.looks) : { model:'', writable:false, looks:s.looks }
   const note=kind==='note'
   const dimensions=note&&noteSize(n)
   const styled=visual(w=>isColor(w)||isShape(w)||(note&&isNoteSize(w)))
-  const looks=s.looks.filter((w,i)=>!styled(w,i,s.looks)).join(' ').replace(/\bcan edit\b/,'').trim()
+  const looks=fields.looks.filter((w,i)=>!styled(w,i,fields.looks)).join(' ')
   panel.hidden=false
   const selected=s.looks.findLast(visual(isShape))
   const html=render('inspector',{
     view:'node',title:title(n.file?'group':kind),kind,id:named(n)?id:'',linked:!!n.file,
-    step:!!s.step,writable:canEdit,expanded:expanded===undefined?'':expanded?'yes':'no',
+    step:!!s.step,agent,model:fields.model,writable:fields.writable,expanded:expanded===undefined?'':expanded?'yes':'no',
     label:s.label??'',looks,work:s.work??'',details:(s.details||[]).join('\n'),
     chips:chips.map(a=>a.id),shapes:Object.entries(shapes).map(([key,text])=>({key,text})),
     shape:selected||'',kinds:optionsOf(kinds),roles:system?Object.entries(roles).map(([key,[text]])=>({key,text})):[],
@@ -50,6 +51,9 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
   panel.querySelector('#shape').onchange=e=>look(e.target.value,true)
   const form=panel.querySelector('form')
   const font=note?bindNoteFont(form,n,typography.saved,typography.preview):null
+  if (s.step && form.elements.kind) form.elements.kind.onchange=event=>{
+    form.querySelector('.agentOptions').hidden=!agents.includes(event.target.value)
+  }
   form.onclick=event=>{
     const key=event.target.dataset.result
     if (key) {
@@ -85,7 +89,12 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
     }
     if (!options.some(visual(isColor))) options.push(...s.looks.filter(visual(isColor)))
     if (!options.some(visual(isShape))) options.push(...s.looks.filter(visual(isShape)))
-    if (data.write) options.push('can','edit')
+    if (agents.includes(nextKind)) {
+      const model=data.model.trim()
+      if (model && !/^[a-z0-9][a-z0-9_./@-]*$/i.test(model)) return $('.formError').textContent='Enter a single model ID.'
+      if (model) options.push('model',model)
+      if (data.write) options.push('can','edit')
+    }
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'
     const text=expression(nextKind,name,data.work,options,s.step,data.details?.trim()?data.details.split('\n'):[])
     apply(source=>{

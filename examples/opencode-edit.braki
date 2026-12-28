@@ -1,0 +1,12 @@
+// Run from a trusted Git checkout with OpenCode v2 configured.
+// Each step can use its own model. For example, (can edit, model provider/model).
+diagram[OpenCode   /   Approve a change](down dark)
+request = input("What should change?")
+plan = opencode("Plan", "Read the relevant files. Propose a minimal plan for this request: ${request}")
+approve = ask("Apply this plan?", "${plan}")
+patch = opencode("Implement", "Make only the approved change. Request: ${request}\nPlan: ${plan}\nList the files changed.")(can edit)
+review = opencode("Review", "Read the changed files. Compare them with the request and flag gaps. Request: ${request}\nChanges: ${patch}")
+
+{request} > {plan} > {approve}
+{approve:yes} > {patch} > {review}
+{approve:no} > end[No changes]

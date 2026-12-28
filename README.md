@@ -350,7 +350,11 @@ The first only needs one of the agents. The ticket example needs all three, and 
 
 <img src="examples/ticket.svg" alt="An agent workflow that investigates, fixes, tests and reviews" height="620">
 
-It uses the command lines you already have and are signed in to: `claude`, `codex`, `grok` and `opencode` (v2). See the [OpenCode workflow](examples/opencode.braki) and [model selection](docs/guide.md#opencode). [The guide](docs/guide.md#steps-that-run) covers the steps, and what a script can return.
+Braki uses the installed `claude`, `codex`, `grok` and `opencode` (v2) CLIs.
+Each agent step can [choose its own model and edit permission](docs/guide.md#opencode).
+Try the OpenCode [parallel review](examples/opencode.braki) or
+[approve a change](examples/opencode-edit.braki) in a separate Git worktree.
+[The guide](docs/guide.md#steps-that-run) covers the steps and what a script can return.
 
 ### Watch it live
 
