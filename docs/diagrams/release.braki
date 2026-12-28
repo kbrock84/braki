@@ -4,7 +4,7 @@ linux = [Static musl | Linux x64 + arm64](round teal)
 ir = [Blood LLVM IR | Native C sources](round)
 mac = [Clang + Apple SDK | macOS x64 + arm64](round teal)
 win = [Clang + Windows SDK | Windows x64 + arm64](round teal)
-smoke = [Native checks | CPU, version and SVG](round)
+smoke = [Native checks | CPU, SVG and workflow](round)
 pack = [npm rehearsal | Pack seven, install and run](round)
 publish = [Approved version tag | Publish CLI last](round orange)
 {cli} > {linux}, {ir}
