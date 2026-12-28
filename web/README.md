@@ -2,6 +2,14 @@
 
 The editor ships as a static site. The browser and native Blood CLI share the [Braki package](../blood/README.md). Editing a diagram must never start a workflow.
 
+## How Braki works
+
+[![How Braki works](diagrams/how-braki-works.braki.svg)](diagrams/how-braki-works.braki)
+
+Open **Codebase map → Explore Braki** on [braki.dev](https://braki.dev/) for the
+[interactive example](public/braki-architecture.json). Choose **Architecture overview**
+to trace a browser edit, an AI step or a local script.
+
 ## Local checks
 
 Use Node 22.12+, Clang, LLD and [Blood 0.0.20](https://github.com/anomalyco/blood/releases/tag/v0.0.20).

@@ -32,6 +32,13 @@ test('Braki report opens at system level with drillable components, evidence and
   assert.match(render(expanded),/Run approval/)
 })
 
+test('the public example traces browser checks and native runs to Blood sources',()=>{
+  const {architecture:{nodes},stories}=studio(architecture(sample))
+  assert.ok(nodes.compiler.evidence.some(ref=>ref.startsWith('blood/wasm/')))
+  assert.ok(nodes.scheduler.evidence.some(ref=>ref.startsWith('blood/cli/')))
+  assert.ok(stories.some(story=>story.edges.at(-1)==='scheduler>scripts'))
+})
+
 test('calls from different components are bundled at system level and separate when expanded',()=>{
   const report=structuredClone(sample)
   report.links.unshift({from:'compiler',to:'bridge',action:'Check status',confidence:'inferred'})

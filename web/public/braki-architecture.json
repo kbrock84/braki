@@ -1,39 +1,41 @@
 {
   "version": 1,
   "title": "How Braki works",
-  "summary": "Braki edits and validates diagrams in the browser. A draft can stay in IndexedDB without a CLI. For live runs the editor sends a saved file’s name and version to a local bridge. The CLI checks the version, asks for approval and dispatches steps to local processes. AI steps cross a separate boundary into the selected agent’s CLI.",
+  "summary": "The web editor uses two Blood WebAssembly modules to draw the interface and check diagrams. Drafts stay in your browser. Connect the native Blood CLI to run a saved workflow. It checks the file version, asks for approval and runs independent steps in parallel. A decision pauses the run for your input.",
   "nodes": [
     {
       "id": "editor",
       "type": "client",
-      "name": "Browser editor",
-      "description": "Builds diagrams and runs validation locally. Live execution is optional.",
+      "name": "Web editor · Blood WASM",
+      "description": "Two Blood WebAssembly modules render the interface and compile diagrams. JavaScript connects them to browser controls and storage.",
       "confidence": "observed",
       "evidence": [
-        "web/src/app.js:169",
-        "web/src/app.js:898"
+        "web/build.mjs:11",
+        "web/build.mjs:32",
+        "web/src/app.js:1128"
       ],
       "components": [
         {
           "id": "canvas",
           "type": "module",
-          "name": "Diagram workspace",
-          "description": "Edits source and draws the graph.",
+          "name": "Diagram canvas",
+          "description": "Edit as a diagram or as code",
           "confidence": "observed",
           "evidence": [
-            "web/src/app.js:169",
-            "web/src/canvas/canvas.js:74"
+            "web/blood/shell.blood:4",
+            "web/blood/canvas.blood:25",
+            "web/src/app.js:251"
           ]
         },
         {
           "id": "compiler",
           "type": "runtime",
-          "name": "Rust compiler",
-          "description": "Checks diagrams in WebAssembly.",
+          "name": "Braki compiler",
+          "description": "Checks diagrams in Blood WASM",
           "confidence": "observed",
           "evidence": [
-            "web/src/diagram/model.js:69",
-            "src/editor.rs:181"
+            "blood/wasm/editor_wasm.blood:43",
+            "blood/braki/resolve.blood:198"
           ]
         }
       ]
@@ -42,52 +44,58 @@
       "id": "drafts",
       "type": "database",
       "name": "Browser drafts",
-      "description": "Keeps local drafts in IndexedDB.",
+      "description": "Drafts saved in IndexedDB",
       "confidence": "observed",
       "evidence": [
-        "web/src/storage/storage.js:45"
+        "web/src/storage/storage.js:50",
+        "web/src/storage/storage.js:71"
       ]
     },
     {
       "id": "bridge",
       "type": "api",
-      "name": "Local editor bridge",
-      "description": "Checks versions before a run.",
+      "name": "Local CLI bridge",
+      "description": "Checks the saved file version",
       "confidence": "observed",
       "evidence": [
-        "src/running/editor.rs:79",
-        "src/running/editor.rs:139"
+        "blood/cli/service.blood:41",
+        "blood/cli/service.blood:65",
+        "blood/cli/service.blood:106"
       ]
     },
     {
       "id": "run",
       "type": "cli",
-      "name": "Workflow engine",
-      "description": "Prepares a working directory, requests approval and executes the approved plan.",
+      "name": "Native Blood CLI",
+      "description": "The CLI builds the run plan and manages approvals, working files and step results. You can also start a run directly in the terminal.",
       "confidence": "observed",
       "evidence": [
-        "src/running/mod.rs:76",
-        "src/workflow/runner.rs:154"
+        "blood/cli/workflow.blood:111",
+        "blood/cli/workflow.blood:153",
+        "blood/cli/workflow.blood:154"
       ],
       "components": [
         {
           "id": "approval",
           "type": "gateway",
           "name": "Run approval",
-          "description": "Asks before a browser starts work.",
+          "description": "Review the plan and folder",
           "confidence": "observed",
           "evidence": [
-            "src/running/mod.rs:133"
+            "blood/cli/workflow.blood:129",
+            "blood/cli/workflow.blood:133"
           ]
         },
         {
           "id": "scheduler",
           "type": "worker",
           "name": "Step runner",
-          "description": "Dispatches ready steps to workers.",
+          "description": "Runs ready steps in parallel",
           "confidence": "observed",
           "evidence": [
-            "src/workflow/runner.rs:250"
+            "blood/cli/run_engine.blood:126",
+            "blood/cli/run_engine.blood:138",
+            "blood/cli/run_engine.blood:185"
           ]
         }
       ]
@@ -96,11 +104,22 @@
       "id": "agents",
       "type": "external",
       "name": "Agent CLIs",
-      "description": "Run prompts in local processes.",
+      "description": "Codex, Claude Code or Grok",
       "confidence": "observed",
       "evidence": [
-        "src/workflow/agents.rs:106",
-        "src/workflow/agents.rs:166"
+        "blood/cli/agent.blood:14",
+        "blood/cli/agent.blood:128"
+      ]
+    },
+    {
+      "id": "scripts",
+      "type": "worker",
+      "name": "Local scripts",
+      "description": "Runs commands and reads output",
+      "confidence": "observed",
+      "evidence": [
+        "blood/cli/run_values.blood:92",
+        "blood/cli/run_process.blood:18"
       ]
     }
   ],
@@ -109,11 +128,12 @@
       "from": "canvas",
       "to": "compiler",
       "action": "Validate",
-      "protocol": "WebAssembly",
+      "protocol": "WebAssembly · braki.wasm",
       "confidence": "observed",
       "evidence": [
-        "web/src/app.js:37",
-        "src/editor.rs:181"
+        "web/src/app.js:253",
+        "web/src/diagram/model.js:70",
+        "blood/wasm/editor_wasm.blood:43"
       ]
     },
     {
@@ -123,8 +143,8 @@
       "protocol": "IndexedDB",
       "confidence": "observed",
       "evidence": [
-        "web/src/app.js:102",
-        "web/src/storage/storage.js:47"
+        "web/src/app.js:174",
+        "web/src/storage/storage.js:71"
       ]
     },
     {
@@ -134,30 +154,32 @@
       "protocol": "HTTP POST /run · loopback",
       "confidence": "observed",
       "evidence": [
-        "web/src/app.js:615",
-        "web/src/storage/storage.js:79"
+        "web/src/app.js:764",
+        "web/src/storage/storage.js:105",
+        "blood/cli/service.blood:106"
       ]
     },
     {
       "from": "bridge",
       "to": "approval",
       "action": "Start CLI",
-      "protocol": "Child process · braki run",
+      "protocol": "Child process · braki run --from-editor",
       "confidence": "observed",
       "evidence": [
-        "src/running/editor.rs:144",
-        "src/running/mod.rs:133"
+        "blood/cli/service.blood:24",
+        "blood/cli/service.blood:109",
+        "blood/cli/workflow.blood:129"
       ]
     },
     {
       "from": "approval",
       "to": "scheduler",
       "action": "Approved plan",
-      "protocol": "Rust call",
+      "protocol": "Native Blood · run_loop",
       "confidence": "observed",
       "evidence": [
-        "src/running/mod.rs:183",
-        "src/workflow/runner.rs:154"
+        "blood/cli/workflow.blood:154",
+        "blood/cli/run_engine.blood:121"
       ]
     },
     {
@@ -167,8 +189,20 @@
       "protocol": "Child process · stdin or prompt file",
       "confidence": "observed",
       "evidence": [
-        "src/workflow/runner.rs:250",
-        "src/workflow/agents.rs:138"
+        "blood/cli/run_engine.blood:61",
+        "blood/cli/agent.blood:29",
+        "blood/cli/agent.blood:131"
+      ]
+    },
+    {
+      "from": "scheduler",
+      "to": "scripts",
+      "action": "Run script",
+      "protocol": "Child process · argv and stdin",
+      "confidence": "observed",
+      "evidence": [
+        "blood/cli/run_engine.blood:60",
+        "blood/cli/run_values.blood:92"
       ]
     }
   ],
@@ -195,6 +229,16 @@
       "steps": [
         "canvas",
         "compiler"
+      ]
+    },
+    {
+      "name": "Run a script",
+      "steps": [
+        "canvas",
+        "bridge",
+        "approval",
+        "scheduler",
+        "scripts"
       ]
     }
   ],
