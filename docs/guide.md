@@ -225,12 +225,26 @@ Install OpenCode v2 and sign in to your provider with `opencode`. Use
 model or choose a model per step using the ID from `opencode models`.
 
 ```braki
-look = opencode("Review", "Find a missing test.")(model provider/model)
-{look} > ask("Add it?", "${look}")
+look = opencode("Review", "Find one missing test.")(model provider/model)
+approve = ask("Add the test?", "${look}")
+add = opencode("Add test", "Write only this test: ${look}")(can edit, model provider/model)
+{look} > {approve}
+{approve:yes} > {add}
+{approve:no} > end[No changes]
 ```
 
-Replace `provider/model` with a configured ID. For steps written as `prompt`,
-run `braki run file.braki --agent opencode`. A named step always keeps its agent.
+Replace `provider/model` with a configured ID or omit `model` and its value
+to use your default. Each step can select a different model. In the browser,
+open block properties, choose **OpenCode**, enter a **Model** if needed
+and check **Allow agent to edit files** on the steps that should write.
+
+From a trusted Braki checkout, preview a change with
+`braki run examples/opencode-edit.braki --plan`. Omit `--plan` to run it.
+You can decline the proposal before the edit step starts.
+`examples/opencode.braki` keeps the default permissions for both reviewers.
+
+For steps written as `prompt`, run `braki run file.braki --agent opencode`.
+A named step always keeps its agent.
 
 Braki sends the prompt over stdin to a standalone OpenCode process. By default
 the plan agent can read and search files. `(can edit)` selects the build agent

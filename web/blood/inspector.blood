@@ -27,7 +27,7 @@ fn finish_form()->str {
 
 @derive(std.Json)
 struct NodePanel {
-    title:str, kind:str, id:str, linked:bool, step:bool, writable:bool,
+    title:str, kind:str, id:str, linked:bool, step:bool, agent:bool, model:str, writable:bool,
     expanded:str, label:str, looks:str, work:str, details:str, chips:Vec<str>,
     shapes:Vec<Choice>, shape:str, kinds:Vec<Choice>, roles:Vec<Choice>, role:str, description:str,
     width:str, height:str, minWidth:str, minHeight:str, maxSize:str
@@ -54,9 +54,8 @@ fn node_panel(n:NodePanel)->str {
         html.push("<label>Responsibility<textarea name='responsibility' maxlength='1000' rows='3'>${esc(n.description)}</textarea></label>")
     } else if !group && !n.linked {html.push(dropdown("Type","kind",n.kinds,n.kind))}
     if n.step {
-        let agent=n.kind=="claude" || n.kind=="gpt" || n.kind=="grok" || n.kind=="prompt"
         let label=match n.kind {"run"=>"Command","input"=>"Default value","ask"=>"Question details",_=>"Instructions"}
-        let hint=if n.kind=="run" {"git status"} else if agent {"Use the label as instructions"} else {"Optional"}
+        let hint=if n.kind=="run" {"git status"} else if n.agent {"Use the label as instructions"} else {"Optional"}
         html.push("<label>$label<textarea name='work' rows='5' placeholder='$hint'>${esc(n.work)}</textarea></label>")
         if n.kind!="input" && !n.chips.is_empty() {
             html.push("<small>Insert a result</small><div class='chips'>")
@@ -66,10 +65,10 @@ fn node_panel(n:NodePanel)->str {
             }
             html.push("</div>")
         }
-        if agent {
-            let check=if n.writable {"checked"} else {""}
-            html.push("<label class='check'><input type='checkbox' name='write' $check> Allow agent to edit files</label>")
-        }
+        let hide=if n.agent {""} else {"hidden"}
+        let check=if n.writable {"checked"} else {""}
+        html.push("<div class='agentOptions' $hide><label>Model<input name='model' value='${esc(n.model)}' placeholder='Agent default'></label>")
+        html.push("<label class='check'><input type='checkbox' name='write' $check> Allow agent to edit files</label></div>")
     } else if !group {
         html.push("<label>Details<textarea name='details' rows='2' placeholder='One detail per line'>${esc(n.details)}</textarea></label>")
     }
