@@ -10,6 +10,17 @@ Open **Codebase map → Explore Braki** on [braki.dev](https://braki.dev/) for t
 [interactive example](public/braki-architecture.json). Choose **Architecture overview**
 to trace a browser edit, an AI step or a local script.
 
+## Link to a built-in diagram
+
+[Open the Neoblood architecture in Braki](https://braki.dev/#example=neoblood)
+or [view its SVG](diagrams/neoblood-stack.braki.svg). Use `#example=` followed
+by the sample name without `.braki`. Only bundled examples are available.
+A link opens the original even when a visitor has edited their own copy.
+The Neoblood link previews the dark Neoblood theme without saving it.
+Switching diagrams restores the visitor's usual theme.
+Keep [the source](diagrams/neoblood-stack.braki) in sync with
+`web/public/stack.braki` in Neoblood.
+
 ## Local checks
 
 Use Node 22.12+, Clang, LLD and [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25).
