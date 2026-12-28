@@ -11,3 +11,4 @@ web/blood/.blood/
 web/blood/icons.blood
 blood/.blood/
 blood/cli/assets.blood
+__pycache__/

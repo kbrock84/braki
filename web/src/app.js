@@ -642,9 +642,7 @@ function connectionDialog() {
   }
   modal('Connect CLI',`<p>Work on local diagrams with your agent and run workflows on this machine.</p>
     ${previewOrigin ? `<p>For this preview, set <code>BRAKI_EDITOR_ORIGIN</code> to <code>${esc(previewOrigin)}</code> in a new terminal.</p>` : ''}
-    <p>In your project folder, use the command for your CLI.</p>
-    <p>Rust release</p><pre>braki edit</pre>
-    <p>Blood build</p><pre>braki edit --browser</pre>
+    <p>Run this command in your project folder.</p><pre>braki edit --browser</pre>
     <p>Keep the terminal open. Press Ctrl+C to disconnect.</p>
     <p>To connect this tab, add <code>--no-open</code> and paste the private link below.</p>
     <form id="pair"><label>Private link from the terminal<input autofocus type="password" name="link" required autocomplete="off" placeholder="Paste the link here"></label>

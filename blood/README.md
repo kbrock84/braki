@@ -38,7 +38,7 @@ Use [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25), Cla
 ```sh
 node blood/assets.mjs
 mkdir -p target/blood
-(cd blood && blood pkg fetch && blood check && blood --frozen test && blood --frozen build braki_cli.main -o ../target/blood/braki)
+(cd blood && blood pkg fetch && blood check && blood --frozen test && blood --frozen build braki_cli.main --release -o ../target/blood/braki)
 target/blood/braki check examples/checkout.braki
 target/blood/braki view examples/checkout.braki --plain
 target/blood/braki run examples/first-run.braki --plan
@@ -54,7 +54,7 @@ The build embeds the guide, CLI help, investigation prompt, TSX helper and live 
 
 ## Edit .braki files
 
-Point the editor's language client at the Blood binary built above with the single argument `lsp`. For example, from the repository root run `target/blood/braki lsp`. The server exchanges LSP messages over standard input and output. The Rust release binary does not include this command.
+Point the editor's language client at the Blood binary built above with the single argument `lsp`. For example, from the repository root run `target/blood/braki lsp`. The server exchanges LSP messages over standard input and output.
 
 Use language ID `braki` for `*.braki` and send full document text on open and change. The server reports versioned diagnostics using UTF-16 positions, lists inputs and nodes via `textDocument/documentSymbol`, and clears diagnostics on close. Workflow errors without a source span appear at the beginning of the document.
 
@@ -62,18 +62,18 @@ Checks use the standalone compiler on the editor's buffer. They never open files
 
 Run `python3 tests/lsp.py target/blood/braki` to exercise the protocol against the built binary.
 
-## Compare with the existing release
+## Test the executable
 
-The Rust implementation remains the compatibility reference and supplies current release binaries. The Blood CLI and WebAssembly builds compile without Rust. With the Rust test toolchain installed, run the same end-to-end tests against the Blood binary.
+Run the same CLI that you plan to ship. These integration tests use local provider fixtures and temporary Git repositories.
 
 ```sh
-npm --prefix examples ci
-BRAKI_TEST_BIN="$PWD/target/blood/braki" cargo test --locked --test preview --test run -- --include-ignored --test-threads=1
-npm --prefix web ci
-npm --prefix web test
+export BRAKI_BIN="$PWD/target/blood/braki"
+python3 tests/cli.py
+python3 tests/live.py
+python3 benches/speed.py
 ```
 
-The CLI tests use fake agents. Layout coordinates can differ on complex diagrams. Invalid sources can stop at the first fatal diagnostic. Saved command approvals may require confirmation again. Agent output reaches the live view at step boundaries. Keep the release matrix on the existing binaries until all native targets pass their platform checks.
+The [legacy branch](https://github.com/kbrock84/braki/tree/legacy/rust) preserves the old library and reference tests. Port extensions to the Blood [Plugin](braki/plugin.blood) API. Layout coordinates can differ on complex diagrams. Invalid sources can stop at the first fatal diagnostic. Saved command approvals may require confirmation again. Agent output reaches the live view at step boundaries.
 
 ## Attach an editor to a workflow
 

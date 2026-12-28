@@ -1,4 +1,4 @@
-// An agent workflow. Draw it with `braki ticket.braki`, or run it with `braki run ticket.braki`.
+// Run from the Braki repository root. For other projects, replace the test command below.
 diagram[Fix a ticket](down)
 
 ticket      = input("Which ticket?")
@@ -13,7 +13,7 @@ fix         = gpt("Fix it", "
   ${tests.out}
   ${review}
 ")(can edit, up to 4)
-tests       = run("Run the tests", "cargo test")(up to 4)
+tests       = run("Run the tests", "node blood/test.mjs")(up to 4)
 changes     = run("Show the changes", "git diff")(up to 4)
 review      = grok("Review", "
   Do these changes fix the problem, and nothing else?

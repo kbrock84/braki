@@ -197,7 +197,7 @@ With `" "` in parentheses instead of `[ ]`, a step does something. `braki flow.b
 ticket = input("Which ticket?")
 find   = claude("Investigate", "Investigate ticket ${ticket} and summarize the cause")
 fix    = gpt("Fix it", "Fix only this: ${find}")(can edit)
-tests  = run("Run the tests", "cargo test")
+tests  = run("Run the tests", "blood test")
 
 {find} > {fix} > {tests}
 {tests:ok} > ask("Ship it?")

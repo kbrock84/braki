@@ -6,58 +6,25 @@ If you find a way around one of the [safety rules](README.md#what-keeps-it-safe)
 
 ## Set up
 
-You need [Rust](https://rustup.rs) 1.88 or newer. Some tests also need [Node.js](https://nodejs.org) 22 and git.
+Follow the [Blood build](blood/README.md) on Linux or WSL with Node 22.12+, Python 3 and Git. Run the checks from the repository root.
 
 ```sh
-git clone https://github.com/kbrock84/braki
-cd braki
-cargo run -- examples/checkout.braki
+npm --prefix examples ci
+node blood/test.mjs
+export BRAKI_BIN="$PWD/target/blood/braki"
+python3 tests/cli.py
+python3 tests/live.py
+python3 benches/speed.py
 ```
 
-## Test
+The [complete CI workflow](docs/github.md#run-this-repositorys-checks) also exercises the browser, image renderer, language server and terminal. Review its commands before running it.
 
-```sh
-cargo test                           # the quick ones; also draws every example, and every one in the docs
-cargo fmt --check
-cargo clippy --all-targets
-```
+## Where things live
 
-The rest covers TSX templates and `braki run`. It uses pretend agents, so it needs no accounts and costs nothing:
-
-```sh
-npm ci --prefix examples
-cargo test -- --include-ignored
-cargo bench                          # fails if anything gets much slower
-```
-
-Pull requests run all of these on Windows, macOS and Linux, except for `fmt` and `clippy`.
-
-If you change how a real agent is started, also try it with that agent, on a cheap model and in a scratch folder. Check that it can read, that it can't write without `can edit`, and that with `can edit` it can't write outside its folder. Pretend agents can't show that.
-
-## How it fits together
-
-Drawing goes through these, in order:
-
-| File                                                      | What it does                                             |
-| --------------------------------------------------------- | -------------------------------------------------------- |
-| [parse.rs](src/parse.rs)                                  | turns text into brackets and arrows                      |
-| [resolve.rs](src/resolve.rs)                              | works out names, types and looks                         |
-| [arrange.rs](src/arrange.rs), [layout.rs](src/layout.rs)  | places the boxes, from the inside out                    |
-| [route.rs](src/route.rs)                                  | finds a way for the arrows and their labels              |
-| [render.rs](src/render.rs)                                | writes SVG or HTML                                       |
-
-Running a diagram is separate, and drawing never goes there:
-
-| File                                                                                | What it does                                  |
-| ----------------------------------------------------------------------------------- | --------------------------------------------- |
-| [workflow/plan.rs](src/workflow/plan.rs)                                            | turns the diagram into steps                  |
-| [workflow/runner.rs](src/workflow/runner.rs)                                        | decides what goes next                        |
-| [workflow/agents.rs](src/workflow/agents.rs)                                        | starts agents and scripts                     |
-| [running/approvals.rs](src/running/approvals.rs)                                    | remembers what was allowed                    |
-| [running/terminal.rs](src/running/terminal.rs), [running/live.rs](src/running/live.rs) | ask and show, in the terminal or on the page |
-| [running/server.rs](src/running/server.rs)                                          | serves that page                              |
-
-The built-in types are written in braki, in [types.braki](src/types.braki), and most new ones only need a line there. Their icons are in [icons.rs](src/icons.rs). Text is measured by estimate, so no browser is involved.
+- [Blood library](blood/braki) holds the language, rendering, workflow planning and execution.
+- [Native CLI](blood/cli) owns the terminal, local files, provider processes and browser bridge.
+- [Wasm](blood/wasm) and [preview](blood/preview) expose the library to browser and image clients.
+- [Built-in types](src/types.braki) and [icons](blood/braki/icons.blood) define the standard vocabulary. The CLI embeds [components](src/components.js) and the [live page](src/running/page).
 
 ## What to aim for
 
@@ -68,19 +35,11 @@ The built-in types are written in braki, in [types.braki](src/types.braki), and 
 
 ## Dependencies
 
-Braki has few, and each should earn its place. Their licenses must be permissive, such as MIT, Apache 2.0, BSD or Zlib. Nothing under the GPL, AGPL, LGPL or another copyleft license can go in, unless it also offers a permissive one. This lists them all:
-
-```sh
-cargo tree --target all --prefix none -f "{p}: {l}"
-```
-
-The tests on GitHub fail if a license isn't one of those. Icons and other art have to be your own work, or come with a license that permissive too.
+Keep dependencies small and permissively licensed. Review new origins and licenses in `blood/package.lock`. Update [the notice collector](npm/notices.sh) when adding a dependency. Include the license for any third-party artwork.
 
 ## Release
 
-The editor site isn't online yet, and the README and `braki --help` say so. Before removing those notes, deploy `web/dist` to [braki.dev](https://braki.dev) over HTTPS. Check that the public editor loads, pairs with a local CLI in a disposable folder and asks for approval on each run. The CLI opens that origin by default.
-
-For local checks, follow the [frontend setup and structure plan](web/README.md). In a second terminal set `BRAKI_EDITOR_ORIGIN` to `http://127.0.0.1:4173` and run `cargo run -- edit path/to/folder`. Build the deployable site with `npm --prefix web run build`.
+For local checks, follow the [frontend setup and structure plan](web/README.md). In a second terminal set `BRAKI_EDITOR_ORIGIN` to `http://127.0.0.1:4173` and run `target/blood/braki edit --browser path/to/folder`. Build the deployable site with `npm --prefix web run build`.
 
 [![Blood release builds and native checks](docs/diagrams/release.braki.svg)](docs/diagrams/release.braki)
 

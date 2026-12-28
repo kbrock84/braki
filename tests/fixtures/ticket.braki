@@ -1,0 +1,7 @@
+ticket      = input("Which ticket?")
+investigate = claude("Investigate", "Look at ${ticket}")
+fix         = gpt("Fix it", "Fix: ${investigate} / ${review}")(model gpt-6-luna)
+review      = grok("Review", "REVIEW ${fix}")
+{investigate} > {fix} > {review}
+{review:not yet} > {fix}
+{review:good} > run("Show", "show ${review} ${fix}")

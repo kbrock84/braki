@@ -87,22 +87,20 @@ For agents that can generate a complete image URL, the [local renderer](../previ
 
 [GitHub Actions](../.github/workflows/release.yml) prepares each runner and builds the CLI. [The launcher](../.github/ci.mjs) then runs the [workflow shown in the README](../.github/ci.braki) with a fresh approval directory, `--yes` and one exact `--allow` per command. A failed command stops the graph. The launcher checks the JSON events for every required step and groups the logs by step.
 
-All three runners start the Rust and GitHub tests in parallel and finish with benchmarks. Linux runs the graph with the Blood CLI, checks the committed SVGs, runs the Blood unit and CLI integration tests, builds and tests the local image renderer, then installs and tests the editor. Windows and macOS run the graph with the Rust release implementation. Packaging and publishing stay in separate Actions jobs.
+Linux x64 runs the full graph against the static Blood CLI. The release workflow also checks the other five binaries natively and installs the packaged CLI on Linux before any tag can publish.
 
-To reproduce the full run, use Linux or WSL with Rust, Node 22.12+, Blood 0.0.20, Clang and LLD. Start in a trusted checkout and review the plan and the programs it calls before running the launcher.
+To reproduce the graph, use Linux or WSL with Python 3, Git, Node 22.12+, Blood 0.0.25, Clang and LLD. Review the graph in a trusted checkout first.
 
 ```sh
 npm --prefix examples ci
 node blood/assets.mjs
 mkdir -p target/blood
-(cd blood && blood pkg fetch && blood check && blood build braki_cli.main -o ../target/blood/braki)
+(cd blood && blood pkg fetch && blood check && blood --frozen build braki_cli.main --release -o ../target/blood/braki)
 target/blood/braki run .github/ci.braki --plan
 node .github/ci.mjs
 ```
 
-To run the Windows or macOS checks locally, install the example dependencies, run `cargo build --locked`, inspect `cargo run --locked -- run .github/ci.braki --plan`, and run `node .github/ci.mjs`.
-
-Use the same Blood build as Linux CI to refresh the repository previews. The two renderers can choose different coordinates.
+Use the same Blood build as Linux CI to refresh the repository previews.
 
 ```sh
 export BRAKI_BIN="$PWD/target/blood/braki"

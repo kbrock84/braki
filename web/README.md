@@ -17,8 +17,7 @@ On Windows, use Ubuntu in WSL for the entire build. On Ubuntu install
 `clang` and `lld` through apt. Download the matching Blood release archive,
 verify it against the release checksums and extract it into its own directory.
 Add that directory to `PATH` so `blood` can find the adjacent standard library.
-CI pins the Linux x86-64 archive by digest. Building the Rust CLI alone
-does not require Blood.
+CI pins the Linux x86-64 archive by digest.
 
 Run from the repository root.
 

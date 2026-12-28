@@ -67,6 +67,10 @@ priv fn shared_lane(routes:Vec<Vec<XY>>,k:u64,path:Vec<XY>)->bool {
 pub fn route_links(d:Diagram,mut p:DrawingPlan,spread:bool=false) {
     let bounds=svg_bounds(p)
     let pairs=Set.new<u64>()
+    // All links share the same box geometry. Sort each clearance grid only
+    // when a detour actually needs it and reuse it for subsequent links.
+    let normal=RouteGrid {}
+    let tight=RouteGrid {}
     for k in 0..p.src.len() {
         let i=p.src[k]
         let j=p.dst[k]
@@ -164,8 +168,8 @@ pub fn route_links(d:Diagram,mut p:DrawingPlan,spread:bool=false) {
             }
         }
         if cost>=1000000.0 && i!=j && i<d.nodes.len() && j<d.nodes.len() {
-            let searched=route_search(d,p,i,j,18.0)
-            if searched.is_empty() {searched=route_search(d,p,i,j,5.0)}
+            let searched=route_search(d,p,i,j,18.0,mut normal)
+            if searched.is_empty() {searched=route_search(d,p,i,j,5.0,mut tight)}
             if !searched.is_empty() {path=move searched}
         }
         let best=std.f64.NEG_INFINITY
@@ -217,9 +221,21 @@ priv fn route_trace(mut path:Vec<XY>,q:XY) {
     path.push(q)
 }
 
-priv fn route_search(d:Diagram,p:DrawingPlan,from:u64,to:u64,margin:f64)->Vec<XY> {
-    let xs=route_axis_values(p.boxes,true,margin)
-    let ys=route_axis_values(p.boxes,false,margin)
+priv struct RouteGrid {
+    xs:Vec<i64> = []
+    ys:Vec<i64> = []
+    prev:Vec<u64> = []
+    queue:Vec<u64> = []
+    used:u64=0
+}
+
+priv fn route_search(d:Diagram,p:DrawingPlan,from:u64,to:u64,margin:f64,mut grid:RouteGrid)->Vec<XY> {
+    if grid.xs.is_empty() {
+        grid.xs=route_axis_values(p.boxes,true,margin)
+        grid.ys=route_axis_values(p.boxes,false,margin)
+    }
+    let xs=grid.xs
+    let ys=grid.ys
     let w=xs.len()
     let count=w*ys.len()
     if count==0 || count>150000 {return []}
@@ -244,36 +260,43 @@ priv fn route_search(d:Diagram,p:DrawingPlan,from:u64,to:u64,margin:f64)->Vec<XY
     let b=p.boxes[to]
     let start=(ys.binary_search(route_coord(mid_y(a))) ?? return [])*w+(xs.binary_search(route_coord(mid_x(a))) ?? return [])
     let goal=(ys.binary_search(route_coord(mid_y(b))) ?? return [])*w+(xs.binary_search(route_coord(mid_x(b))) ?? return [])
-    let prev=Vec.filled<u64>(count,count)
-    let queue:Vec<u64> = [goal]
-    prev[goal]=goal
+    // Only visited cells need resetting between searches.
+    if grid.prev.is_empty() {
+        grid.prev=Vec.filled<u64>(count,count)
+        grid.queue=Vec.filled<u64>(count,0)
+    }
+    for index in 0..grid.used {grid.prev[grid.queue[index]]=count}
+    grid.used=1
+    grid.queue[0]=goal
+    grid.prev[goal]=goal
     let step:u64=0
     let directions:Vec<i64> = [-1,1,-w.to_i64(),w.to_i64()]
-    while step<queue.len() && prev[start]==count {
-        let at=queue[step]
+    while step<grid.used && grid.prev[start]==count {
+        let at=grid.queue[step]
         step+=1
         for delta in directions {
             if (delta==1 && at%w+1==w) || (delta== -1 && at%w==0) {continue}
             let next=at.to_i64()+delta
             if next<0 || next>=count.to_i64() {continue}
             let i=next.to_u64()
-            if walls[i] || prev[i]!=count {continue}
+            if walls[i] || grid.prev[i]!=count {continue}
             let x=xs[i%w].to_f64()/1000.0
             let y=ys[i/w].to_f64()/1000.0
             // Leave each endpoint on its centerline, turning only beyond its perimeter.
             if (x>a.x-margin+0.01 && x<a.x+a.w+margin-0.01 && y>a.y-margin+0.01 && y<a.y+a.h+margin-0.01 && std.f64.abs(x-mid_x(a))>0.01 && std.f64.abs(y-mid_y(a))>0.01)
                 || (x>b.x-margin+0.01 && x<b.x+b.w+margin-0.01 && y>b.y-margin+0.01 && y<b.y+b.h+margin-0.01 && std.f64.abs(x-mid_x(b))>0.01 && std.f64.abs(y-mid_y(b))>0.01) {continue}
-            prev[i]=at
-            queue.push(i)
+            grid.prev[i]=at
+            grid.queue[grid.used]=i
+            grid.used+=1
         }
     }
-    if prev[start]==count {return []}
+    if grid.prev[start]==count {return []}
     let path:Vec<XY> = []
     let current=start
     while true {
         route_trace(mut path,pt(xs[current%w].to_f64()/1000.0,ys[current/w].to_f64()/1000.0))
         if current==goal {break}
-        current=prev[current]
+        current=grid.prev[current]
     }
     let last=path.len()-1
     if last<1 {return []}
