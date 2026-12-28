@@ -51,7 +51,7 @@ Use `--check` in CI to catch missing or stale images without writing files. Try 
 
 Put [the preview workflow](../.github/workflows/braki-previews.yml) on your default branch. When copying it to another repository, pin the Braki checkout to a reviewed commit that contains the workflow and renderer. GitHub Actions builds the Blood CLI on Linux. There is no service to deploy or API key to configure.
 
-On an open PR, a repository owner, member or collaborator can paste this block into the description or a **Conversation** comment and save. The workflow checks the post author's association with the repository before it starts a job with write access.
+On an open PR, a repository owner, member or collaborator can paste this block into a **Conversation** comment and save. For branches in the same repository, previews also work directly in the PR description. For a PR from a fork, use a comment. The workflow checks the post author's association with the repository before it starts a job with write access.
 
 ````markdown
 ```braki
