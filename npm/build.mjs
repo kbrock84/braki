@@ -1,11 +1,10 @@
 // Lays out the npm packages in npm/dist: one per platform holding its binary,
 // and the `@braki/cli` launcher, which installs the `braki` command.
 //
-//   node npm/build.mjs             just this machine, from target/release
-//   node npm/build.mjs <folder>    every platform, from <folder>/<rust target>/
-import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+//   node npm/build.mjs             just this machine, from target/blood
+//   node npm/build.mjs <folder>    every platform, from <folder>/<target>/
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // Keep in step with .github/workflows/release.yml.
 const PLATFORMS = {
@@ -20,21 +19,20 @@ const PLATFORMS = {
 // npm turns away some names that end in a platform, unless they're in a scope.
 const SCOPE = '@braki';
 
-// These crates leave out the license text that their repository has, so it's kept here.
-const LEFT_OUT = { 'https://github.com/madsmtm/objc2': 'objc2-MIT.txt' };
-
 const root = join(import.meta.dirname, '..');
 const dist = join(import.meta.dirname, 'dist');
 const artifacts = process.argv[2];
 
-const manifest = readFileSync(join(root, 'Cargo.toml'), 'utf8');
-const field = (name) => new RegExp(`^${name} = "(.*)"`, 'm').exec(manifest)[1];
+const manifest = readFileSync(join(root, 'blood/cli/package.blood'), 'utf8');
 const common = {
-  version: field('version'),
-  description: field('description'),
-  license: field('license'),
-  repository: { type: 'git', url: `git+${field('repository')}.git` },
+  version: /^\s*version: "([^"]+)"/m.exec(manifest)[1],
+  description: 'A small, bracket-driven diagramming language that renders to SVG or HTML.',
+  license: 'Apache-2.0',
+  repository: { type: 'git', url: 'git+https://github.com/kbrock84/braki.git' },
 };
+if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== `v${common.version}`) {
+  throw new Error('Release tag must match blood/cli/package.blood');
+}
 const license = [join(root, 'LICENSE'), 'LICENSE'];
 
 function writePackage(name, files, details) {
@@ -46,45 +44,22 @@ function writePackage(name, files, details) {
   return folder;
 }
 
-/** The licenses of everything that is built into a binary. They ask to be passed on with it. */
-function notices(target) {
-  const call = ['metadata', '--format-version', '1', '--locked', '--filter-platform', target];
-  const { packages, resolve } = JSON.parse(execFileSync('cargo', call, { cwd: root, maxBuffer: 1 << 28 }));
-  const nodes = new Map(resolve.nodes.map((node) => [node.id, node]));
-  const used = new Set();
-  const visit = (id) => {
-    if (used.has(id)) return;
-    used.add(id);
-    for (const { pkg, dep_kinds } of nodes.get(id).deps) if (dep_kinds.some(({ kind }) => kind === null)) visit(pkg);
-  };
-  visit(resolve.root);
-  used.delete(resolve.root);
-  const parts = packages.filter(({ id }) => used.has(id)).map(({ name, version, license, repository, manifest_path }) => {
-    const folder = dirname(manifest_path);
-    const files = readdirSync(folder)
-      .filter((file) => /^(licen[sc]e|copying|copyright|notice|unlicense)/i.test(file))
-      .map((file) => join(folder, file));
-    if (!files.length && LEFT_OUT[repository]) files.push(join(import.meta.dirname, LEFT_OUT[repository]));
-    if (!files.length) throw new Error(`${name} comes without the text of its license`);
-    const texts = files.map((file) => readFileSync(file, 'utf8').trim());
-    return [`${name} ${version} (${license})`, ...texts].join('\n\n');
-  });
-  return ['braki is built with these.', ...parts].join(`\n\n${'-'.repeat(80)}\n\n`) + '\n';
-}
-
 rmSync(dist, { recursive: true, force: true });
 const here = `${process.platform}-${process.arch}`;
 const names = artifacts ? Object.keys(PLATFORMS) : [here];
 for (const platform of names) {
   const [os, cpu] = platform.split('-');
   const binary = os === 'win32' ? 'braki.exe' : 'braki';
-  const from = artifacts ? join(artifacts, PLATFORMS[platform]) : join(root, 'target', 'release');
+  const from = artifacts ? join(artifacts, PLATFORMS[platform]) : join(root, 'target', 'blood');
   const folder = writePackage(`${SCOPE}/${platform}`, [[join(from, binary), binary], license], {
     os: [os],
     cpu: [cpu],
     files: [binary, 'THIRD-PARTY.txt'],
   });
-  writeFileSync(join(folder, 'THIRD-PARTY.txt'), notices(PLATFORMS[platform]));
+  const notices = join(artifacts || join(root, 'target'), 'notices');
+  const parts = ['blood.txt'];
+  if (os === 'linux') parts.push('musl.txt');
+  writeFileSync(join(folder, 'THIRD-PARTY.txt'), parts.map(file => readFileSync(join(notices, file), 'utf8')).join('\n'));
   // Uploading build artifacts loses the executable bit.
   chmodSync(join(folder, binary), 0o755);
 }

@@ -12,7 +12,7 @@ to trace a browser edit, an AI step or a local script.
 
 ## Local checks
 
-Use Node 22.12+, Clang, LLD and [Blood 0.0.20](https://github.com/anomalyco/blood/releases/tag/v0.0.20).
+Use Node 22.12+, Clang, LLD and [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25).
 On Windows, use Ubuntu in WSL for the entire build. On Ubuntu install
 `clang` and `lld` through apt. Download the matching Blood release archive,
 verify it against the release checksums and extract it into its own directory.
