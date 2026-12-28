@@ -45,7 +45,7 @@ priv fn run_prepare(bus:LiveBus,desk:RunDesk, step:braki.RunStep, i:u64, round:u
         if desk.tokens>=desk.settings.tokens {
             fail braki.RunError {message:"the run has used ${desk.tokens} tokens; --tokens allows more"}
         }
-        job.env=run_environment(step.kind=="grok")
+        job.env=run_environment(step.kind,step.node.can_edit)
         job.input=run_fill(step.text,desk.results)?
         if desk.settings.stdio {
             let reply=live_ask(bus,"{\"kind\":\"permission\",\"step\":$i,\"agent\":${std.json.encode(step.kind)},\"model\":${std.json.encode(step.node.model)},\"edits\":${step.node.can_edit},\"prompt\":${std.json.encode(job.input)},\"question\":\"Send this task?\"}")
@@ -67,7 +67,7 @@ priv fn run_single(job:RunJob,stop:std.sync.Atomic<u64>,events:std.sync.Channel<
     let start=std.sys.Clock.now()
     // Structured decisions must pass agent_reply before anything is displayed.
     let kind=job.step.kind
-    let enabled=notify && (kind=="run" || ((kind=="claude" || kind=="gpt") && job.step.answers.is_empty()))
+    let enabled=notify && (kind=="run" || ((kind=="claude" || kind=="gpt" || kind=="opencode") && job.step.answers.is_empty()))
     let feed=RunFeed {index:job.i,kind:if enabled {kind.clone()} else {""}}
     let value=run_task(job,stop,events,feed) catch { braki.RunError {message}=>{
         if message!="cancelled" { stop.store(1,.Release) }

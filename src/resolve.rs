@@ -603,8 +603,9 @@ impl Resolver<'_> {
             self.lines.push((Some(id.clone()), lines));
         } else {
             let mut details: Vec<String> = literal.details.iter().map(|d| self.text(d, &entry, &[])).collect();
-            let agent =
-                [("claude", "Claude"), ("gpt", "GPT"), ("grok", "Grok")].into_iter().find(|(name, _)| *name == kind);
+            let agent = [("claude", "Claude"), ("gpt", "GPT"), ("grok", "Grok"), ("opencode", "OpenCode")]
+                .into_iter()
+                .find(|(name, _)| *name == kind);
             details.extend(agent.filter(|_| step.is_some()).map(|(_, name)| name.to_string()));
             self.diagram.nodes.push(Node {
                 id: id.clone(),
@@ -627,14 +628,14 @@ impl Resolver<'_> {
         let mut text = Vec::new();
         self.expand(given.0.as_ref().unwrap_or(&literal.label), &entry, &[], &mut text);
         let mut step = Step { text, has_text: given.0.is_some(), can_edit: false, model: None, times: None };
-        let is_agent = matches!(kind, "prompt" | "claude" | "gpt" | "grok");
+        let is_agent = matches!(kind, "prompt" | "claude" | "gpt" | "grok" | "opencode");
         let mut looks = Vec::new();
         let mut all = std::mem::take(words).into_iter().peekable();
         while let Some(word) = all.next() {
             let start = word.span.start;
             let problem = match word.value.as_str() {
                 "can" | "model" if !is_agent => {
-                    Some(("only a step for an agent can have this", "prompt, claude, gpt or grok"))
+                    Some(("only a step for an agent can have this", "prompt, claude, gpt, grok or opencode"))
                 }
                 "can" => match all.next_if(|next| next.value == "edit") {
                     Some(_) => {

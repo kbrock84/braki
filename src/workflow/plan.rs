@@ -14,16 +14,18 @@ pub enum Agent {
     Claude,
     Gpt,
     Grok,
+    OpenCode,
 }
 
 impl Agent {
-    pub const ALL: [Agent; 3] = [Agent::Claude, Agent::Gpt, Agent::Grok];
+    pub const ALL: [Agent; 4] = [Agent::Claude, Agent::Gpt, Agent::Grok, Agent::OpenCode];
 
     pub fn name(self) -> &'static str {
         match self {
             Agent::Claude => "claude",
             Agent::Gpt => "gpt",
             Agent::Grok => "grok",
+            Agent::OpenCode => "opencode",
         }
     }
 
@@ -33,6 +35,7 @@ impl Agent {
             Agent::Claude => "claude",
             Agent::Gpt => "codex",
             Agent::Grok => "grok",
+            Agent::OpenCode => "opencode",
         }
     }
 }
@@ -292,6 +295,7 @@ fn action(node: &Node, default: Agent) -> Result<Action, (String, String)> {
         "claude" => Agent::Claude,
         "gpt" => Agent::Gpt,
         "grok" => Agent::Grok,
+        "opencode" => Agent::OpenCode,
         _ => default,
     };
     if blank {

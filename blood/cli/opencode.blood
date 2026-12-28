@@ -1,0 +1,69 @@
+namespace braki_cli
+
+// V2 permissions are ordered. Keep the user's provider setup, but set tool
+// permissions for just this child and ignore project-supplied OpenCode config.
+priv fn opencode_agent(edit:bool)->str {if edit {"build"} else {"plan"}}
+
+priv fn opencode_env(edit:bool)->Vec<str> needs {std.sys.Env} {
+    let env:Vec<str> = []
+    for (name,value) in std.sys.Env.vars() {
+        if name!="OPENCODE_CONFIG_CONTENT" && name!="OPENCODE_DISABLE_PROJECT_CONFIG" {
+            env.push("$name=$value")
+        }
+    }
+    let rules="{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"deny\"}"
+    let tools:Vec<str> = ["read","glob","grep"]
+    if edit {tools.push("edit")}
+    for tool in tools {
+        rules.push(",{\"action\":\"$tool\",\"resource\":\"*\",\"effect\":\"allow\"}")
+    }
+    // Agent-level rules take priority over top-level permissions.
+    let agent=opencode_agent(edit)
+    env.push("OPENCODE_CONFIG_CONTENT={\"permissions\":[$rules],\"agents\":{\"$agent\":{\"permissions\":[$rules]}}}")
+    env.push("OPENCODE_DISABLE_PROJECT_CONFIG=true")
+    env
+}
+
+// A tool call may end a step, but only a final stop completes a turn.
+// Never return reasoning, tool inputs, error payloads, or an earlier answer.
+priv fn opencode_reply(bytes:str)->braki.RunValue fails {braki.RunError} {
+    let result=braki.RunValue {}
+    let active=false
+    let done=false
+    let invalid=braki.RunError {message:"OpenCode returned an incomplete or invalid response"}
+    for line in bytes.lines() {
+        if line.trim()=="" {continue}
+        let event=std.json.Cursor.new(line)
+        let kind=event.str_or("type","") ?? fail invalid
+        if kind=="" {fail invalid}
+        if kind=="error" {fail braki.RunError {message:"OpenCode failed. Check the model and sign-in with opencode."}}
+        if kind=="step_start" {
+            if active || done {fail invalid}
+            active=true
+            result.result=""
+        } else if kind=="text" {
+            let part=event.field("part") ?? fail invalid
+            if !active || (part.str_or("type","") ?? "")!="text" {fail invalid}
+            result.result.push((part.field("text") ?? fail invalid).as_str() ?? fail invalid)
+        } else if kind=="step_finish" {
+            if !active {fail invalid}
+            let part=event.field("part") ?? fail invalid
+            let reason=part.str_or("reason","") ?? fail invalid
+            done=reason=="stop"
+            if !done && reason!="tool-calls" {fail invalid}
+            active=false
+            if (part.get_field("tokens") ?? .None) is .Some(tokens) {
+                for key in ["input","output","reasoning"] {
+                    result.tokens+=std.num.min<u64>(tokens.u64_or(key,0) ?? 0,std.u64.MAX-result.tokens)
+                }
+                if (tokens.get_field("cache") ?? .None) is .Some(cache) {
+                    for key in ["read","write"] {
+                        result.tokens+=std.num.min<u64>(cache.u64_or(key,0) ?? 0,std.u64.MAX-result.tokens)
+                    }
+                }
+            }
+        }
+    }
+    if !done || result.result.trim()=="" {fail invalid}
+    result
+}

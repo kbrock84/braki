@@ -72,8 +72,9 @@ priv fn run_code(status:std.sys.Exit)->i64 {
 priv fn run_cwd()->str needs {std.sys.Host} {
     std.sys.Fs.resolve(".") ?? ""
 }
-priv fn run_environment(grok:bool)->Option<Vec<str>> needs {std.sys.Env} {
-    if grok {
+priv fn run_environment(agent:str, edit:bool)->Option<Vec<str>> needs {std.sys.Env} {
+    if agent=="opencode" {return .Some(opencode_env(edit))}
+    if agent=="grok" {
         let env:Vec<str> = []
         for (name,value) in std.sys.Env.vars() {
             if name!="GROK_CLAUDE_MCPS_ENABLED" && name!="GROK_CURSOR_MCPS_ENABLED" { env.push("$name=$value") }

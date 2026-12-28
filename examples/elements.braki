@@ -7,7 +7,7 @@ group[Steps](grid gap 18x16) {
 }
 
 group[Steps that braki can run](grid gap 18x16) {
-  input[input], prompt[prompt], claude[claude], gpt[gpt], grok[grok], run[run], ask[ask]
+  input[input], prompt[prompt], claude[claude], gpt[gpt], grok[grok], opencode[opencode], run[run], ask[ask]
 }
 
 group[Writing](grid gap 18x16) {

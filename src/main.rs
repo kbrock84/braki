@@ -40,7 +40,7 @@ When running:
       --no-open         print the address instead of opening it (also for edit, review and architecture)
       --plan            only show what would run
       --set name=value  answer an input or a question, instead of being asked
-      --agent <name>    claude, gpt or grok, for steps that say prompt
+      --agent <name>    claude, gpt, grok or opencode, for steps that say prompt
       --here            let agents that can edit change this folder, not a copy of the repository
       --minutes <n>     the most time for one step (default: 30)
       --tokens <n>      start no more agents after this many (default: 5000000)
@@ -135,7 +135,7 @@ fn read_arguments() -> Result<Arguments, lexopt::Error> {
                 let name = parser.value()?.string()?;
                 let agent = Agent::ALL.into_iter().find(|agent| agent.name() == name);
                 arguments.agent =
-                    Some(agent.ok_or_else(|| format!("unknown agent '{name}': use claude, gpt or grok"))?);
+                    Some(agent.ok_or_else(|| format!("unknown agent '{name}': use claude, gpt, grok or opencode"))?);
             }
             Long("minutes") => {
                 let minutes: f64 = parser.value()?.parse()?;

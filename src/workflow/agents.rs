@@ -2,7 +2,7 @@
 //!
 //! Agents may read, and with `can edit` they may also change files in their folder. Nothing that they are given here
 //! lets them do more, whatever a prompt says. How well that holds is up to each of them: Codex has the operating
-//! system enforce it, while Claude and Grok go without the tools for anything else.
+//! system enforce it, while Claude, OpenCode and Grok go without the tools for anything else.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -55,6 +55,11 @@ pub fn check_agent(agent: Agent, folder: &Path) -> Result<(), String> {
     let mut command = Command::new(found);
     command.arg("--version").current_dir(folder);
     match Processes::default().run(command, String::new(), Duration::from_secs(60), None) {
+        Ok(Output { code: Some(0), out, .. })
+            if agent == Agent::OpenCode && !out.trim().starts_with("opencode v2.") =>
+        {
+            Err("Braki requires OpenCode v2 for tool permissions".into())
+        }
         Ok(Output { code: Some(0), .. }) => Ok(()),
         _ => Err(format!("'{program}' is installed but doesn't start; run `{program} --version` to see why")),
     }
@@ -131,6 +136,9 @@ impl Programs {
             })
             .to_string()
         });
+        if let (Agent::OpenCode, Some(schema)) = (agent, &schema) {
+            prompt += &format!("\nReturn only one JSON object matching this schema, without Markdown:\n{schema}");
+        }
         let asked = self.note(job, "prompt.txt", &prompt)?;
         let mut command = self.command(agent.program()).map_err(|_| {
             format!("{} isn't installed: can't find a program called '{}'", title(agent), agent.program())
@@ -141,6 +149,7 @@ impl Programs {
                 let schema = schema.as_deref().map(|schema| self.note(job, "schema.json", schema)).transpose()?;
                 codex(&mut command, can_edit, schema.as_deref());
             }
+            Agent::OpenCode => opencode(&mut command, can_edit),
             Agent::Grok => {
                 grok(&mut command, can_edit, schema.as_deref());
                 command.arg("--prompt-file").arg(asked);
@@ -153,9 +162,13 @@ impl Programs {
         let (step, time) = (job.step, job.time);
         let folder = self.folder.display().to_string();
         let inside = format!("{folder}{}", std::path::MAIN_SEPARATOR);
+        let deciding = schema.is_some();
         let seen = self.watch.clone().map(|watch| {
             let show = move |line: &str, is_error: bool| {
                 let event = if is_error { Value::Null } else { serde_json::from_str(line).unwrap_or(Value::Null) };
+                if agent == Agent::OpenCode && deciding {
+                    return;
+                }
                 for said in doing(agent, &event) {
                     // What is in its folder doesn't need the whole path.
                     watch(step, time, &said.replace(&inside, "").replace(&folder, "."));
@@ -166,6 +179,8 @@ impl Programs {
         let output = self.processes.run(command, prompt, self.limit, seen)?;
         // Agents can list the keys they use when they start, so nothing but their answer is kept or shown.
         let Reply { text, data, tokens } = match agent {
+            Agent::OpenCode if output.code != Some(0) => Err("the process did not exit successfully".into()),
+            Agent::OpenCode => read_opencode(&output.out),
             Agent::Gpt => read_codex(&output.out),
             Agent::Claude | Agent::Grok => read_messages(&output.out),
         }
@@ -178,6 +193,13 @@ impl Programs {
             Some(_) => {
                 let data = data.or_else(|| serde_json::from_str(text.trim()).ok()).unwrap_or(Value::Null);
                 let field = |name: &str| data[name].as_str().map(str::to_string);
+                if agent == Agent::OpenCode
+                    && (field("answer").is_none()
+                        || field("result").is_none()
+                        || data.as_object().is_none_or(|d| d.len() != 2))
+                {
+                    return Err("OpenCode returned an invalid decision".into());
+                }
                 let answer = field("answer").ok_or_else(|| format!("{} didn't decide: {text}", title(agent)))?;
                 let known = job.answers.iter().find(|known| same(known, &answer)).cloned();
                 if known.is_none() && !(job.otherwise && same(&answer, NONE)) {
@@ -196,6 +218,7 @@ fn title(agent: Agent) -> &'static str {
         Agent::Claude => "Claude",
         Agent::Gpt => "Codex",
         Agent::Grok => "Grok",
+        Agent::OpenCode => "OpenCode",
     }
 }
 
@@ -252,6 +275,20 @@ fn windows_sandbox() -> &'static str {
     "unelevated"
 }
 
+fn opencode(command: &mut Command, can_edit: bool) {
+    let mut permissions = vec![json!({"action":"*", "resource":"*", "effect":"deny"})];
+    for tool in ["read", "glob", "grep"].into_iter().chain(can_edit.then_some("edit")) {
+        permissions.push(json!({"action":tool, "resource":"*", "effect":"allow"}));
+    }
+    let agent = if can_edit { "build" } else { "plan" };
+    command.args(["run", "--standalone", "--format", "json", "--agent", agent]);
+    command.env("OPENCODE_DISABLE_PROJECT_CONFIG", "true");
+    command.env(
+        "OPENCODE_CONFIG_CONTENT",
+        json!({"permissions":permissions, "agents":{(agent):{"permissions":permissions}}}).to_string(),
+    );
+}
+
 fn grok(command: &mut Command, can_edit: bool, schema: Option<&str>) {
     command.args([
         "--output-format",
@@ -298,6 +335,12 @@ fn doing(agent: Agent, event: &Value) -> Vec<String> {
         let text = text.as_str().unwrap_or_default().trim();
         (!text.is_empty() && !text.starts_with('{')).then(|| text.to_string())
     };
+    if agent == Agent::OpenCode {
+        if event["type"] == "text" && event["part"]["type"] == "text" {
+            return spoken(&event["part"]["text"]).into_iter().collect();
+        }
+        return vec![];
+    }
     if agent == Agent::Gpt {
         let item = &event["item"];
         return match (event["type"].as_str(), item["type"].as_str()) {
@@ -352,6 +395,42 @@ fn read_messages(out: &str) -> Result<Reply, String> {
     Err(problem)
 }
 
+fn read_opencode(out: &str) -> Result<Reply, String> {
+    let invalid = "incomplete or invalid response";
+    let (mut active, mut done) = (false, false);
+    let mut reply = Reply { text: String::new(), data: None, tokens: 0 };
+    for line in out.lines().filter(|l| !l.trim().is_empty()) {
+        let event: Value = serde_json::from_str(line).map_err(|_| invalid)?;
+        let part = &event["part"];
+        match event["type"].as_str().ok_or(invalid)? {
+            "error" => return Err("check the model and sign-in with opencode".into()),
+            "step_start" if !active && !done => {
+                active = true;
+                reply.text.clear();
+            }
+            "text" if active && part["type"] == "text" => reply.text.push_str(part["text"].as_str().ok_or(invalid)?),
+            "step_finish" if active => {
+                done = match part["reason"].as_str() {
+                    Some("stop") => true,
+                    Some("tool-calls") => false,
+                    _ => return Err(invalid.into()),
+                };
+                active = false;
+                let t = &part["tokens"];
+                for n in [&t["input"], &t["output"], &t["reasoning"], &t["cache"]["read"], &t["cache"]["write"]] {
+                    reply.tokens = reply.tokens.saturating_add(n.as_u64().unwrap_or(0));
+                }
+            }
+            "step_start" | "step_finish" | "text" => return Err(invalid.into()),
+            _ => (),
+        }
+    }
+    if !done || reply.text.trim().is_empty() {
+        return Err(invalid.into());
+    }
+    Ok(reply)
+}
+
 fn read_codex(out: &str) -> Result<Reply, String> {
     let (mut text, mut tokens, mut problem) = (None, 0, String::new());
     for event in events(out) {
@@ -375,6 +454,23 @@ fn read_codex(out: &str) -> Result<Reply, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opencode_only_accepts_a_complete_final_turn() {
+        let first = r#"{"type":"step_start"}
+{"type":"text","part":{"type":"text","text":"Looking"}}
+{"type":"step_finish","part":{"reason":"tool-calls","tokens":{"input":5,"cache":{"read":7}}}}
+{"type":"step_start"}
+{"type":"reasoning","part":{"text":"private"}}
+{"type":"text","part":{"type":"text","text":"Ready"}}"#;
+        assert!(read_opencode(first).is_err());
+        let last = r#"{"type":"step_finish","part":{"reason":"stop","tokens":{"output":3}}}"#;
+        let out = format!("{first}\n{last}");
+        let reply = read_opencode(&out).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!((reply.text.as_str(), reply.tokens), ("Ready", 15));
+        assert!(read_opencode(&format!("{out}\n{{\"type\":\"error\"}}")).is_err());
+        assert!(read_opencode(&out.replace("stop", "length")).is_err());
+    }
 
     #[test]
     fn reads_what_agents_answer() {

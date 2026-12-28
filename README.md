@@ -237,7 +237,7 @@ braki architecture . --agent gpt --context systems.md -o report.json
 git diff main...HEAD | braki review -
 ```
 
-The first command previews the [investigation prompt](docs/architecture-prompt.txt). The next asks an installed agent to investigate the repository in read-only mode. Choose `gpt`, `claude` or `grok`. Optional context notes can explain external ownership and integrations. The agent can send files and notes to its provider. Braki saves run notes locally. Use `-o` for a new JSON file to import later or omit it to open the report in the editor.
+The first command previews the [investigation prompt](docs/architecture-prompt.txt). The next asks an installed agent to investigate the repository in read-only mode. Choose `gpt`, `claude`, `grok` or `opencode`. Optional context notes can explain external ownership and integrations. The agent can send files and notes to its provider. Braki saves run notes locally. Use `-o` for a new JSON file to import later or omit it to open the report in the editor.
 
 **Change graph** accepts Git and unified patches. Select **Open diff** in a changed file or the review guide. The graph retains paths, change counts, a patch fingerprint and annotations. Patch bodies stay in tab memory. Reopen the matching patch to see lines after reloading. Add a matching source folder to estimate potential impact on importers.
 
@@ -360,7 +360,7 @@ The first only needs one of the agents. The ticket example needs all three, and 
 
 <img src="examples/ticket.svg" alt="An agent workflow that investigates, fixes, tests and reviews" height="620">
 
-It uses the command lines you already have and are signed in to: `claude`, `codex` and `grok`. [The guide](docs/guide.md#steps-that-run) covers the steps, and what a script can return.
+It uses the command lines you already have and are signed in to: `claude`, `codex`, `grok` and `opencode` (v2). See the [OpenCode workflow](examples/opencode.braki) and [model selection](docs/guide.md#opencode). [The guide](docs/guide.md#steps-that-run) covers the steps, and what a script can return.
 
 ### Watch it live
 
@@ -381,7 +381,7 @@ Know what it doesn't do:
 - A script you allow can do anything you can. Braki asks; it doesn't sandbox. "Always" also doesn't notice changes in files that a script loads by itself, so `npm test` may run something new tomorrow.
 - Agents can read files outside the folder, and send what they read to their provider.
 - An agent can be talked into things by what it reads. Keep an `ask` in front of anything you can't undo.
-- Codex is held to its permissions by the operating system. Claude, and Grok on Windows, are held to them only by the tools they're given.
+- Codex is held to its permissions by the operating system. Claude, OpenCode, and Grok on Windows, are held to them only by the tools they're given.
 
 Without anyone there to answer, such as in CI, pass `--yes` for the plan and `--allow "cargo test"` for each script. `--json` prints what happens as JSON lines. Everything the steps said is kept in `~/.braki/runs`.
 
