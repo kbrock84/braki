@@ -3,6 +3,7 @@ import { $, $$, icon, button, esc, menu, modal, toast, download, inspectorDelay 
 import { add, append, byId, compiler, connection, ident, label, named, position, quoted, removeRanges,
   replace, samples as examples, title, view } from './diagram/model.js'
 import factory from './diagram/software-factory.braki?raw'
+import neoblood from '../diagrams/neoblood-stack.braki?raw'
 import { sprite, registerIcons } from './canvas/art/art.js'
 import { canvas } from './canvas/canvas.js'
 import { isNoteSize, sizeLook } from './diagram/notes.js'
@@ -16,7 +17,7 @@ import { mountSidebar } from './features/workspace/mountSidebar.ts'
 import { blockTypes, roleFor } from './features/blocks/catalog.ts'
 import { openPicker } from './features/blocks/openPicker.ts'
 import { inspectNode, inspectEdge } from './features/inspector/inspect.js'
-import { openDrafts, draft, bridge, fileName, directory, unique, save, receiveDisk, serialize } from './storage/storage.js'
+import { openDrafts, linkedExample, draft, bridge, fileName, directory, unique, save, receiveDisk, serialize } from './storage/storage.js'
 import { docs, keys, previewOrigin } from './features/help/docs.js'
 import { initialAppearance, isDark, reducedMotion } from './canvas/art/themes.js'
 import { isShape } from './canvas/art/cards.js'
@@ -34,7 +35,7 @@ import { codebaseDialog, evidence, summary, connections } from './features/archi
 import { impactCount } from './features/review/codebase.js'
 
 const starter='software-factory.braki'
-const samples={[starter]:factory,...examples}
+const samples={[starter]:factory,...examples,'neoblood.braki':neoblood}
 // Renaming a copy and moving or expanding groups do not change what runs.
 const workflowBody=source=>source.replace(/^diagram\[[^\n]*?\]\(down\)\r?\n/,'')
   .replace(/^\/\/ @(studio|position) .*$/gm,'').trim()
@@ -100,15 +101,21 @@ function setGrid(value) {
 const savedGrid=Number(recall('gridVisibility')||header.gridVisibility)
 setGrid(Number.isFinite(savedGrid)?Math.max(0,Math.min(100,savedGrid)):header.gridVisibility)
 const systemLight = matchMedia('(prefers-color-scheme: light)')
+// The shared link previews Neoblood until the visitor changes file or appearance.
+let previewingNeoblood = location.hash === '#example=neoblood'
 function saveAppearance() {
+  previewingNeoblood = false
   systemLight.removeEventListener('change', followSystem)
   // A hover preview only changes the DOM. Save the committed selection.
   remember('style',header.style)
   remember('theme',header.dark?'dark':'light')
 }
-function theme(dark,save=true) {
+function setMode(dark) {
   document.documentElement.dataset.theme=dark?'dark':'light'
   header.dark = dark
+}
+function theme(dark,save=true) {
+  setMode(dark)
   if (save) saveAppearance()
   if (file && model) {
     model.svg=inspect(file.source).svg
@@ -121,7 +128,8 @@ function theme(dark,save=true) {
 }
 const savedStyle = recall('style')
 const savedMode = recall('theme') || recall('technical-mode')
-const initial = initialAppearance(savedStyle,savedMode,systemLight.matches)
+const preferredAppearance = () => initialAppearance(savedStyle,savedMode,systemLight.matches)
+const initial = previewingNeoblood ? {style:'neoblood',dark:true} : preferredAppearance()
 document.documentElement.dataset.style = header.style = initial.style
 // Older versions tied density and flowchart shapes to the theme. Migrate
 // those choices before replacing a retired theme with the default.
@@ -133,8 +141,9 @@ document.documentElement.dataset.reducedMotion=recall('reducedMotion')==='on'?'o
 const geometry = recall('geometry') ?? savedStyle
 document.documentElement.dataset.geometry = geometry === 'flow' ? 'flow' : 'cards'
 if (savedStyle === 'flow') remember('geometry', document.documentElement.dataset.geometry)
-theme(initial.dark, false)
+setMode(initial.dark)
 function followSystem() {
+  if (previewingNeoblood) return
   const next = initialAppearance(null,null,systemLight.matches)
   header.style = next.style
   document.documentElement.dataset.style = next.style
@@ -142,7 +151,7 @@ function followSystem() {
   if (model) drawCanvas()
 }
 if (!savedStyle && !savedMode) systemLight.addEventListener('change', followSystem)
-else if (savedStyle !== initial.style || !savedMode) saveAppearance()
+else if (!previewingNeoblood && (savedStyle !== initial.style || !savedMode)) saveAppearance()
 function canvasPreference(key, value) {
   document.documentElement.dataset[key] = value
   remember(key, value)
@@ -210,16 +219,25 @@ function tree() {
   codeState.filename = file.name
   status()
 }
-function setFile(f) {
+function setFile(f,rememberChoice=true) {
   if (file?.pending) deselect()
   if (file) saveNow(file)
+  if (file && file !== f && location.hash.startsWith('#example=')) {
+    history.replaceState(null,'',location.pathname+location.search)
+  }
+  if (previewingNeoblood && file && file !== f) {
+    previewingNeoblood = false
+    const preferred = preferredAppearance()
+    document.documentElement.dataset.style = header.style = preferred.style
+    setMode(preferred.dark)
+  }
   focusChanges=true
   allLinks=false
   focusFile=null
   trace=null
   file=f; scope=null
   endTyping(file)
-  if (!file.disk) remember('diagram',file.name)
+  if (rememberChoice && !file.disk) remember('diagram',file.name)
   codePane.resetScroll()
   board.setTool('select')
   deselect()
@@ -1134,7 +1152,9 @@ async function init() {
     browser={files:Object.entries(samples).map(([name,text])=>draft(name,text)),offline:true,write:async()=>{throw Error('Browser storage unavailable. Download your draft.')}}
   }
   sidebar.hidden=small()
-  if (!browser.files.length) create('untitled.braki','diagram[Untitled]\n')
+  const example=linkedExample(location.hash,samples,browser.files)
+  if (example) setFile(example,false)
+  else if (!browser.files.length) create('untitled.braki','diagram[Untitled]\n')
   else setFile(browser.files.find(f=>f.name===(recall('diagram')||starter)) || browser.files[0])
   let previous
   try {previous=sessionStorage.getItem('cli')}catch{}
@@ -1144,7 +1164,7 @@ async function init() {
   }else if(review){
     try {openMap(true,await readPatch(await bridge(review).patch()))}
     catch(error){modal('Could not load the patch','<p>'+esc(error.message)+'</p>'+button('changes','folder','Import a patch'))}
-  }else if (link || previous) {
+  }else if (!example && (link || previous)) {
     try {await pair(link||previous,true)} catch (e) {toast(e.message,6000)}
   }
   if (location.hash==='#docs') docs()

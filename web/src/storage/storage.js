@@ -45,6 +45,21 @@ export function unique(name, files) {
   return result
 }
 
+// Links select bundled examples only. A visitor may already have edited
+// the seeded draft. Keep that copy and save the new one only if changed.
+export function linkedExample(hash,samples,files) {
+  const match=/^#example=([a-z0-9-]+)$/.exec(hash)
+  if (!match) return
+  const name=match[1]+'.braki'
+  if (!Object.hasOwn(samples,name)) return
+  const source=samples[name]
+  const existing=files.find(f=>!f.disk && f.source===source)
+  if (existing) return existing
+  const example=draft(unique(name,files),source)
+  files.unshift(example)
+  return example
+}
+
 export async function openDrafts(samples) {
   return new Promise((resolve,reject)=>{
     const request = indexedDB.open('braki',1)
