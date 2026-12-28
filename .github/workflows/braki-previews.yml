@@ -1,7 +1,7 @@
 name: Braki previews
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited]
   issue_comment:
     types: [created, edited]
@@ -11,7 +11,8 @@ permissions: {}
 jobs:
   preview:
     if: >-
-      (github.event_name == 'pull_request_target' || github.event.issue.pull_request) &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'issue_comment' && github.event.issue.pull_request)) &&
       (github.event.issue.state || github.event.pull_request.state) == 'open' &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
         github.event.comment.author_association || github.event.pull_request.author_association) &&
