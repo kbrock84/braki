@@ -273,9 +273,15 @@ tests       = run("Run the tests", "blood test")
 ```sh
 braki run examples/first-run.braki --live    # a small one to try first, on a page in your browser
 braki run examples/terminal.braki --tui      # watch a local rehearsal in the terminal
-braki run examples/ticket.braki --plan       # only show what it would do
-braki run examples/ticket.braki              # ask and answer in the terminal
+braki run examples/ticket.braki --plan       # preview the ticket workflow
 ```
+
+After [setting up Blood](blood/README.md#build-the-native-cli), run
+`braki run examples/ticket.braki` from the repository root. Claude Code,
+Codex and Grok work on the ticket in a separate Git worktree. The
+[test script](blood/test.mjs) rebuilds the CLI assets there and runs the
+Blood tests in `blood/`. For another project, replace `node blood/test.mjs`
+with its test command.
 
 Try the [release rehearsal](examples/terminal.braki) with Node.js installed. It checks
 the runtime and computes a checksum in parallel. It never publishes anything.

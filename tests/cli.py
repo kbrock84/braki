@@ -16,8 +16,8 @@ CLI = Path(sys.argv.pop(1) if len(sys.argv) > 1 else os.environ["BRAKI_BIN"]).re
 TICKET = (FIXTURES / "ticket.braki").read_text()
 
 
-def invoke(*args, source="", cwd=ROOT, env=None, code=0):
-    output = subprocess.run([CLI, *args], input=source, cwd=cwd, env=env, timeout=15,
+def invoke(*args, source="", cwd=ROOT, env=None, code=0, timeout=15):
+    output = subprocess.run([CLI, *args], input=source, cwd=cwd, env=env, timeout=timeout,
                             text=True, encoding="utf8", capture_output=True)
     if (output.returncode == 0 if code is None else output.returncode != code):
         raise AssertionError(f"{args} exited {output.returncode}: {output.stderr}")
@@ -192,6 +192,21 @@ b = opencode("Revise", "WRITE ${a}")(can edit)
         self.assertEqual(build["args"], common + ["build"])
         self.assertEqual(build["prompt"], "WRITE round 1")
         self.assertFalse((self.work / "made.txt").exists())
+
+    def test_ticket_example(self):
+        # Exercise the real workflow in a fresh worktree without generated files.
+        for folder in ("blood", "docs", "src"):
+            shutil.copytree(ROOT / folder, self.work / folder, ignore=shutil.ignore_patterns(".blood", "assets.blood"))
+        (self.work / "examples").mkdir()
+        shutil.copy(ROOT / "examples/ticket.braki", self.work / "examples")
+        self.init_repo()
+        out = invoke("run", "examples/ticket.braki", "--yes", "--json", "--set", "ticket=T-1", "--set", "ship=no",
+                     "--allow", "node blood/test.mjs", "--allow", "git diff", cwd=self.work, env=self.env, timeout=120)
+        events = [json.loads(line) for line in out.stdout.splitlines()]
+        tests = [e for e in events if e["event"] == "finished" and e["step"] == "tests"]
+        self.assertEqual([e["code"] for e in tests], [0])
+        self.assertRegex(tests[0]["result"] + tests[0]["errors"], r"passed=[1-9]\d* failed=0")
+        self.assertEqual([c["kind"] for c in self.calls()], ["claude", "codex", "grok"])
 
     def test_provider_loop(self):
         out = self.flow(TICKET, "--set", "ticket=T-1", "--json", "--allow", "show ${review} ${fix}")

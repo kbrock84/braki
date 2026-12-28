@@ -10,7 +10,7 @@ Follow the [Blood build](blood/README.md) on Linux or WSL with Node 22.12+, Pyth
 
 ```sh
 npm --prefix examples ci
-(cd blood && blood test)
+node blood/test.mjs
 export BRAKI_BIN="$PWD/target/blood/braki"
 python3 tests/cli.py
 python3 tests/live.py

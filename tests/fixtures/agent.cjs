@@ -15,7 +15,7 @@ if (prompt.includes('HANG')) { setInterval(() => {}, 1000); return; }
 if (prompt.includes('WRITE')) fs.writeFileSync('made.txt', 'by the agent');
 if (prompt.includes('RELINK')) { const f = fs.openSync('.git', 'r+'); fs.writeSync(f, 'gitdir: elsewhere'); fs.closeSync(f); };
 const decides = prompt.includes('`answer` is exactly one of');
-const answer = prompt.includes('LIE') ? 'whatever' : rounds > 1 ? 'good' : 'not yet';
+const answer = prompt.includes('LIE') ? 'whatever' : rounds === 1 ? 'not yet' : 'good';
 const data = { answer, result: 'round ' + rounds };
 const text = prompt.startsWith('SAY ') ? prompt.slice(4) : `${kind} was here`;
 const usage = { input_tokens: 10, output_tokens: 5, total_tokens: 15 };
