@@ -12,7 +12,7 @@ try {
 } catch {
   console.error(
     `braki: the package ${name} is missing. Either there is no build for this machine, or\n` +
-      'npm skipped optional dependencies; reinstall without --omit=optional, or use cargo install.',
+      'npm skipped optional dependencies; reinstall without --omit=optional.',
   );
   process.exit(2);
 }

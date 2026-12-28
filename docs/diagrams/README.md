@@ -18,6 +18,12 @@ The Blood library receives file contents from its caller. Rendering, workflow va
 
 [Full-size SVG](stdio.braki.svg)
 
+## Distribution
+
+[![Blood compiles two Linux binaries and emits IR for four native linkers. Each architecture must pass before npm packaging.](release.braki.svg)](release.braki)
+
+[Full-size SVG](release.braki.svg) · [Release instructions](../../CONTRIBUTING.md)
+
 ## Updating diagrams
 
 For each change, review the affected diagram. Update the source when ownership, data flow, behavior or recovery changes. Cover new paths here and link the relevant diagram in the pull request. Describe a proposed integration separately from a working one.

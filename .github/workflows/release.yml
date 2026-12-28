@@ -1,6 +1,4 @@
-# Tests every push. Pushing a tag such as v0.1.0 also builds every platform and,
-# once approved in the `release` environment, publishes to npm and crates.io.
-# Started by hand, it does all of that except publishing.
+# Build and exercise the six npm targets on every PR. Only approved tags publish.
 name: release
 
 on:
@@ -14,93 +12,132 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  linux:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            host: x86_64
+            sha: 0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            host: arm64
+            sha: 68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249
+    env:
+      BLOOD_CPU: generic
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - run: npm ci
-        working-directory: examples
-      - name: Check that every license is permissive
-        if: runner.os == 'Linux'
-        run: |
-          cargo tree --locked --target all -e normal,build,dev --prefix none -f '{l}' | sed 's/ (\*)$//' | sort -u > licenses.txt
-          cat licenses.txt
-          if grep -vE '\b(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Zlib)\b' licenses.txt; then exit 1; fi
-          if grep -E 'AND .*(GPL|MPL|EPL|CDDL)|(GPL|MPL|EPL|CDDL)[^ ]* AND' licenses.txt; then exit 1; fi
-      - name: Build the Rust CLI for the Windows and macOS runners
-        if: runner.os != 'Linux'
-        run: cargo build --locked
-      - name: Install Blood 0.0.20 for the CLI and editor
-        if: runner.os == 'Linux'
+          node-version: 24
+      - name: Install Blood and the static C runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld
+          sudo apt-get install -y --no-install-recommends clang lld musl-dev
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.20/blood-0.0.20-linux-x86_64.tar.gz
-          echo '84c56ebaf9043debfb346ecb1e1463bfe58f95ad533884f2b26b890d7d7d91c7  blood.tar.gz' | sha256sum -c -
+          curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-${{ matrix.host }}.tar.gz
+          echo '${{ matrix.sha }}  blood.tar.gz' | sha256sum -c -
           mkdir blood-toolchain
           tar -xzf blood.tar.gz -C blood-toolchain
           echo "$RUNNER_TEMP/blood-toolchain" >> "$GITHUB_PATH"
-      - name: Build the Blood CLI for the Linux runner
-        if: runner.os == 'Linux'
+      - name: Compile the static CLI
         run: |
           node blood/assets.mjs
           mkdir -p target/blood
-          (cd blood && blood pkg fetch && blood check && blood build braki_cli.main -o ../target/blood/braki)
-      - name: Run the Braki CI workflow
-        run: node .github/ci.mjs
-
-  build:
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    needs: test
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        # Keep in step with npm/build.mjs. `cross` ones can't run where they're built.
-        include:
-          - { os: windows-latest, target: x86_64-pc-windows-msvc }
-          - { os: windows-latest, target: aarch64-pc-windows-msvc, cross: true }
-          - { os: macos-latest, target: x86_64-apple-darwin, cross: true }
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup target add ${{ matrix.target }}
-      - run: cargo build --release --locked --target ${{ matrix.target }}
-      - if: ${{ !matrix.cross }}
-        run: target/${{ matrix.target }}/release/braki --version
+          cd blood
+          blood pkg fetch
+          blood check
+          BLOOD_MUSL_SYSROOT=/ blood --frozen build braki_cli.main --target ${{ matrix.target }} --release -o ../target/blood/braki
+      - run: node npm/smoke.mjs ${{ matrix.target }} target/blood/braki
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
-          path: |
-            target/${{ matrix.target }}/release/braki
-            target/${{ matrix.target }}/release/braki.exe
+          path: target/blood/braki
+          if-no-files-found: error
+      - name: Emit Blood IR for native macOS and Windows linkers
+        if: matrix.host == 'x86_64'
+        working-directory: blood
+        run: |
+          mkdir -p ../target/ir
+          for triple in {x86_64,aarch64}-{apple-darwin,pc-windows-msvc}; do
+            blood --frozen build braki_cli.main --target "$triple" --release --emit ir -o "../target/ir/$triple"
+          done
+      - uses: actions/upload-artifact@v4
+        if: matrix.host == 'x86_64'
+        with:
+          name: ir
+          path: target/ir
+          if-no-files-found: error
+      - if: matrix.host == 'x86_64'
+        run: bash npm/notices.sh
+      - uses: actions/upload-artifact@v4
+        if: matrix.host == 'x86_64'
+        with:
+          name: notices
+          path: target/notices
+          if-no-files-found: error
+      - name: Run the Braki CI workflow
+        if: matrix.host == 'x86_64'
+        run: |
+          npm --prefix examples ci
+          node .github/ci.mjs
+
+  native:
+    needs: linux
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: braki.exe }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc, exe: braki.exe }
+          - { os: macos-15-intel, target: x86_64-apple-darwin, exe: braki }
+          - { os: macos-15, target: aarch64-apple-darwin, exe: braki }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: ir
+          path: target/ir
+      - if: runner.os == 'macOS'
+        working-directory: target/ir/${{ matrix.target }}
+        run: |
+          bash bootstrap.sh
+          mv blood0 braki
+      - if: runner.os == 'Windows'
+        working-directory: target/ir/${{ matrix.target }}
+        shell: pwsh
+        run: |
+          & ./bootstrap.ps1
+          Rename-Item -LiteralPath blood0.exe -NewName braki.exe
+      - run: node npm/smoke.mjs ${{ matrix.target }} target/ir/${{ matrix.target }}/${{ matrix.exe }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: target/ir/${{ matrix.target }}/${{ matrix.exe }}
           if-no-files-found: error
 
   package:
-    needs: build
+    needs: native
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Check that the tag matches Cargo.toml
-        if: github.ref_type == 'tag'
-        run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
-      - run: cargo package --locked
       - uses: actions/download-artifact@v4
         with:
+          pattern: "{x86_64-*,aarch64-*,notices}"
           path: artifacts
       - run: node npm/build.mjs artifacts
       # Packed here, because uploading loose files loses the executable bit.
@@ -111,7 +148,7 @@ jobs:
           done
       - name: Install the packages and run them
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          version=$(node -p "require('./npm/dist/@braki/cli/package.json').version")
           tarballs="$GITHUB_WORKSPACE/tarballs"
           cd "$(mktemp -d)"
           npm init -y > /dev/null
@@ -161,13 +198,3 @@ jobs:
               npm publish "./tarballs/braki-$package-$version.tgz" --access public --tag "$tag" --provenance
             fi
           done
-      # The package job has built this already, so no dependency's code runs beside the token.
-      - name: Publish to crates.io
-        run: |
-          if curl -fs https://index.crates.io/br/ak/braki | grep -F "\"vers\":\"${GITHUB_REF_NAME#v}\"" > /dev/null; then
-            echo "braki ${GITHUB_REF_NAME#v} is already there"
-          else
-            cargo publish --locked --no-verify
-          fi
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

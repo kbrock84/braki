@@ -9,8 +9,8 @@ runs:
         set -euo pipefail
         mkdir -p "$RUNNER_TEMP/braki-bin"
         cd "$RUNNER_TEMP/braki-bin"
-        curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.20/blood-0.0.20-linux-x86_64.tar.gz
-        echo '84c56ebaf9043debfb346ecb1e1463bfe58f95ad533884f2b26b890d7d7d91c7  blood.tar.gz' | sha256sum -c -
+        curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
+        echo '0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84  blood.tar.gz' | sha256sum -c -
         tar -xzf blood.tar.gz
         export PATH="$PWD:$PATH"
         cd "$GITHUB_ACTION_PATH/../.."
