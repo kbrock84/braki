@@ -13,7 +13,7 @@ fix         = gpt("Fix it", "
   ${tests.out}
   ${review}
 ")(can edit, up to 4)
-tests       = run("Run the tests", "cargo test")(up to 4)
+tests       = run("Run the tests", "blood test")(up to 4)
 changes     = run("Show the changes", "git diff")(up to 4)
 review      = grok("Review", "
   Do these changes fix the problem, and nothing else?

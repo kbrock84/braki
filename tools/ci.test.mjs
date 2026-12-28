@@ -13,7 +13,7 @@ test('CI rejects failures, unapproved commands and skipped checks', t => {
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   mkdirSync(join(cwd, '.github'))
   mkdirSync(join(cwd, 'tools'))
-  const build = process.platform === 'linux' ? 'target/blood' : 'target/debug'
+  const build = 'target/blood'
   mkdirSync(join(cwd, build), { recursive: true })
   const exe = process.platform === 'win32' ? 'braki.exe' : 'braki'
   copyFileSync(process.env.BRAKI_BIN || join(build, exe), join(cwd, build, exe))
@@ -22,7 +22,7 @@ test('CI rejects failures, unapproved commands and skipped checks', t => {
   writeFileSync(join(cwd, 'tools/ci.test.mjs'), '')
   writeFileSync(join(cwd, 'tools/pr-previews.test.mjs'), '')
 
-  const env = { ...process.env, CARGO_TARGET_DIR: 'target', GITHUB_STEP_SUMMARY: '', TEMP: cwd, TMPDIR: cwd }
+  const env = { ...process.env, GITHUB_STEP_SUMMARY: '', TEMP: cwd, TMPDIR: cwd }
   delete env.NODE_TEST_CONTEXT // Allow the fixture's nested test runner to execute.
   function reject(source, message) {
     writeFileSync(join(cwd, '.github/ci.braki'), source)

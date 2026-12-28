@@ -1,3 +1,0 @@
-# Windows builds carry their own C runtime, so they run on a bare machine.
-[target.'cfg(all(windows, target_env = "msvc"))']
-rustflags = ["-C", "target-feature=+crt-static"]

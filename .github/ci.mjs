@@ -1,5 +1,4 @@
-// Run the reviewed graph with a fresh approval store. Use a copy so cargo test
-// can rebuild target/debug/braki.exe on Windows while the graph is running.
+// Run the reviewed graph with the built CLI and a fresh approval store.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,14 +8,14 @@ const home = mkdtempSync(join(tmpdir(), 'braki-ci-'))
 const exe = process.platform === 'win32' ? 'braki.exe' : 'braki'
 const cli = join(home, exe)
 const linux = process.platform === 'linux'
-const build = linux ? 'target/blood' : join(process.env.CARGO_TARGET_DIR || 'target', 'debug')
+const build = 'target/blood'
 copyFileSync(join(build, exe), cli)
 
 const commands = {
-  tests: 'cargo test --locked -- --include-ignored',
+  tests: 'python3 tests/cli.py',
   markdown: 'node --test tools/markdown.test.mjs tools/ci.test.mjs tools/pr-previews.test.mjs',
   os: 'node -p process.platform',
-  bench: 'cargo bench --locked',
+  bench: 'python3 benches/speed.py',
 }
 if (linux) {
   commands.previews = 'node tools/markdown.mjs --check README.md docs/github.md'
@@ -29,7 +28,6 @@ if (linux) {
 
 const allow = Object.values(commands).flatMap(command => ['--allow', command])
 const env = { ...process.env, BRAKI_HOME: home, BRAKI_BIN: cli }
-delete env.BRAKI_TEST_BIN
 const result = spawnSync(cli, ['run', '.github/ci.braki', '--yes', '--json', ...allow], {
   env,
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024,
