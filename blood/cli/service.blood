@@ -134,9 +134,13 @@ pub fn serve_editor(folder:str,discover:bool,open:bool)->u8 needs {std.sys.Host}
     editor_loop("connect",mut p,open,"")
 }
 
-pub fn review_patch(file:str,open:bool)->u8 needs {std.sys.Host} {
+pub fn review_patch(file:str,open:bool,json:bool)->u8 needs {std.sys.Host} {
     let patch=cli_read(file) catch {Usage {message}=>return cli_error(message)}
     if patch.len()>8388608 {return cli_error("choose a patch up to 8 MiB")}
+    if json {
+        let graph=braki.change_graph(patch) ?? return cli_error("expected a Git diff with unquoted paths and up to 3000 files")
+        return cli_print(std.json.encode(graph))
+    }
     for line in patch.lines() {
         if line.starts_with("diff --git ") || line.starts_with("--- ") {
             let p=Project {root:""}

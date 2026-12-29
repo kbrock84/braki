@@ -1,0 +1,18 @@
+diagram[Braki   /   Change graph](down dark)
+
+input = [Git patch | braki review -](round red 226x72)
+local = [JSON report | Add --json](round purple 226x72)
+browser = [Interactive review | One snapshot](round teal 226x72)
+old = [Before | Removed calls](round red 226x72)
+new = [After | Added calls](round teal 226x72)
+links = [Candidate links | File and line evidence](round purple 226x72)
+
+grid(gap 50x48) {
+ ., {input}, .
+ {local}, ., {browser}
+ {old}, {new}, .
+ {links}, ., .
+}
+{input} > {local}, {browser}
+{local} > {old}, {new}
+{old}, {new} > {links}

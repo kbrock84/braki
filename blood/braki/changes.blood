@@ -1,0 +1,187 @@
+namespace braki
+
+// An edge is evidence from a patch, not a resolved call. Both endpoints
+// belong to the same side. Never connect a removed call to a new declaration.
+@derive(std.Json)
+pub struct ChangedFile {
+    pub path:str, pub added:u64=0, pub removed:u64=0, pub hunks:u64=0
+}
+@derive(std.Json)
+pub struct ChangeSymbol {
+    pub file:u64, pub name:str, pub line:u64, pub side:str
+}
+@derive(std.Json)
+pub struct ChangeLink {
+    pub file:u64, pub to:u64, pub name:str, pub line:u64, pub target:u64, pub side:str
+}
+@derive(std.Json)
+pub struct ChangeGraph {
+    pub version:u64=1, pub files:Vec<ChangedFile> = [], pub symbols:Vec<ChangeSymbol> = []
+    pub links:Vec<ChangeLink> = [], pub limited:bool=false
+}
+
+priv struct CallSite { file:u64, side:str, line:u64, name:str, key:str }
+
+priv struct ChangeIndex {
+    definitions:Map<str,u64> = Map.new()
+    uses:Vec<CallSite> = []
+    family:str="", module:str=""
+    imports:Map<str,str> = Map.new()
+}
+
+priv fn begin_file(mut ix:ChangeIndex,path:str) {
+    let pieces=path.split("/")
+    let parts=pieces[pieces.len()-1].split(".")
+    let ext=if parts.len()>1 {parts[parts.len()-1].clone()} else {""}
+    ix.family=match ext {
+        "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" => "js",
+        "c" | "h" | "cc" | "cpp" | "hpp" | "cxx" => "c",
+        _ => if ext.len()<=32 {ext.clone()} else {"unknown"},
+    }
+    ix.module=if ext=="py" && parts[0].len()<=96 {parts[0].clone()} else {""}
+    ix.imports=Map.new()
+}
+
+// Python modules can export identically named functions. Require a matching
+// module qualifier or a simple import visible on this side of the patch.
+priv fn python_import(mut ix:ChangeIndex,side:str,text:str) {
+    let statement=text.trim()
+    let words=statement.split(" ")
+    if words.len()<4 || words[1].len()>96 || words[3].len()>96 {return}
+    if words[0]=="import" && words[2]=="as" {
+        ix.imports.insert("$side/${words[3]}",words[1].clone())
+    } else if words[0]=="from" && words[2]=="import" {
+        // Only a bare name creates a binding of that name. Skip aliased
+        // entries independently so later ordinary imports still count.
+        let start=(statement.find(" import ") ?? return)+8
+        let names=statement[start..statement.len()].clone().split("#")[0].clone()
+        for entry in names.split(",") {
+            let name=entry.trim()
+            if name.is_empty() || name.len()>96 || name.contains(" ") || name.contains("\t") {continue}
+            ix.imports.insert("$side/.$name",words[1].clone())
+        }
+    }
+}
+
+priv fn python_module(ix:ChangeIndex,side:str,text:str,start:u64,word:str)->Option<str> {
+    if start==0 || text.byte(start-1)!=46 {
+        let owner=ix.imports.get("$side/.$word") ?? return .None
+        return .Some(owner.clone())
+    }
+    let a=start-1
+    while a>0 && identifier_byte(text.byte(a-1)) {a-=1}
+    if a==start-1 || start-a>97 || (a>0 && text.byte(a-1)==46) {return .None}
+    let prefix=text[a..start-1].clone()
+    let owner=ix.imports.get("$side/$prefix") ?? prefix.clone()
+    .Some(owner.clone())
+}
+
+priv fn identifier_byte(c:u8)->bool {
+    (c>=65 && c<=90) || (c>=97 && c<=122) || c==95 || digit(c)
+}
+
+priv fn scan_change(mut graph:ChangeGraph,mut ix:ChangeIndex,file:u64,side:str,line:u64,text:str,context:bool) {
+    if text.len()>8192 {graph.limited=true;return}
+    if ix.family=="py" && (text.trim().starts_with("import ") || text.trim().starts_with("from ")) {
+        if ix.imports.len()>=4096 {graph.limited=true;return}
+        python_import(mut ix,side,text)
+        return
+    }
+    let i=0u64
+    let declaration=false
+    while i<text.len() {
+        if !identifier_byte(text.byte(i)) {i+=1;continue}
+        let start=i
+        while i<text.len() && identifier_byte(text.byte(i)) {i+=1}
+        if i-start>96 || digit(text.byte(start)) {declaration=false;continue}
+        let word=text[start..i].clone()
+        if declaration {
+            if graph.symbols.len()>=8192 {graph.limited=true;return}
+            let key="${ix.family}/${ix.module}/$side/$word"
+            let n=graph.symbols.len()
+            // Ambiguous names have no inferred target.
+            let prior=ix.definitions.get(key) ?? n
+            if prior==n || prior==8192 || graph.symbols[prior].file!=file || graph.symbols[prior].line!=line {
+                ix.definitions.insert(key,if prior==n {n} else {8192u64})
+                graph.symbols.push(.{file,side:side.clone(),line,name:word.clone()})
+            }
+            declaration=false
+        } else if word=="fn" || word=="def" || word=="func" || word=="function" ||
+                word=="class" || word=="struct" || word=="interface" || word=="enum" || word=="type" {
+            declaration=true
+        } else if !context && i<text.len() && (text.byte(i)==40 || text.byte(i)==123) {
+            if ix.uses.len()>=65536 {graph.limited=true;return}
+            let owner=if ix.family=="py" {python_module(ix,side,text,start,word) ?? continue} else {""}
+            let key="${ix.family}/$owner/$side/$word"
+            ix.uses.push(.{file,side:side.clone(),line,name:word.clone(),key})
+        }
+    }
+}
+
+priv fn change_range(field:str)->Option<u64> {
+    if field.len()<2 {return .None}
+    let start=std.num.parse_u64(field[1..field.len()].clone().split(",")[0]) ?? return .None
+    if start>4294967295 {return .None}
+    .Some(start)
+}
+
+// File order matches git diff. Paths are display data and are never opened.
+pub fn change_graph(patch:str)->Option<ChangeGraph> {
+    if patch.len()>8388608 {return .None}
+    let graph=ChangeGraph {}
+    let ix=ChangeIndex {}
+    let hunk=false
+    let old=0u64
+    let next=0u64
+    for raw in patch.lines() {
+        if raw.starts_with("diff --git ") {
+            if raw.len()>8220 || !raw.starts_with("diff --git a/") || graph.files.len()>=3000 {return .None}
+            let tail=raw[13..raw.len()].clone()
+            let split=tail.find(" b/") ?? return .None
+            let path=tail[split+3..tail.len()].clone()
+            if path.is_empty() || path.len()>4096 {return .None}
+            graph.files.push(.{path})
+            hunk=false
+            continue
+        }
+        if graph.files.is_empty() {continue}
+        let file=graph.files.len()-1
+        if raw.starts_with("@@ ") {
+            if raw.len()>8192 {return .None}
+            let parts=raw.split(" ")
+            if parts.len()<4 || parts[3]!="@@" || !parts[1].starts_with("-") || !parts[2].starts_with("+") {return .None}
+            old=change_range(parts[1]) ?? return .None
+            next=change_range(parts[2]) ?? return .None
+            if !hunk {begin_file(mut ix,graph.files[file].path)}
+            graph.files[file].hunks+=1
+            hunk=true
+        } else if !hunk {
+            if raw.len()>8192 {return .None}
+            if raw.starts_with("+++ b/") {graph.files[file].path=raw[6..raw.len()].clone().split("\t")[0].clone()}
+            if raw.starts_with("rename to ") {graph.files[file].path=raw[10..raw.len()].clone()}
+        } else if !raw.is_empty() {
+            let context=raw.byte(0)==32
+            if context || raw.byte(0)==45 {
+                scan_change(mut graph,mut ix,file,"LEFT",old,raw[1..raw.len()],context)
+                old+=1
+                if !context {graph.files[file].removed+=1}
+            }
+            if context || raw.byte(0)==43 {
+                scan_change(mut graph,mut ix,file,"RIGHT",next,raw[1..raw.len()],context)
+                next+=1
+                if !context {graph.files[file].added+=1}
+            }
+        }
+    }
+    if graph.files.is_empty() {return .None}
+    let seen=Set.new<str>()
+    for ref in ix.uses {
+        let n=ix.definitions.get(ref.key) ?? continue
+        if n>=graph.symbols.len() {continue}
+        let def=graph.symbols[n]
+        if def.file==ref.file || !seen.insert("${ref.file}/$n") {continue}
+        if graph.links.len()>=4096 {graph.limited=true;break}
+        graph.links.push(.{file:ref.file,to:def.file,name:ref.name.clone(),line:ref.line,target:def.line,side:ref.side.clone()})
+    }
+    .Some(move graph)
+}

@@ -37,3 +37,7 @@ for f in docs/diagrams/*.braki; do
   braki - --safe -o - < "$f" > "$f.svg" || exit 1
 done
 ```
+
+## Change graph
+
+[![Explore a patch in the browser or use the local change graph in another tool.](review.braki.svg)](review.braki)
