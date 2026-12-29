@@ -15,3 +15,9 @@ test "duplicate declarations and calls across revisions cannot imply a link" {
     assert graph.links.is_empty() && graph.files[0].path=="name x"
     if change_graph("diff --git a/a b/a\n@@ -bogus +1 @@") is .Some(_) {assert false}
 }
+
+test "matching names across languages or unrelated Python modules do not imply a call" {
+    let patch="diff --git a/t.blood b/t.blood\n@@ -0,0 +1 @@\n+rows.remove(0)\ndiff --git a/tree.py b/tree.py\n@@ -0,0 +1,2 @@\n+def remove():\n+def read():\ndiff --git a/client.py b/client.py\n@@ -0,0 +1,6 @@\n+import tree as api\n+from peer import read\n+read()\n+other.remove()\n+api.remove()\n+make().read()\n"
+    let graph=change_graph(patch) ?? {assert false;return}
+    assert graph.links.len()==1 && graph.links[0].file==2 && graph.links[0].line==5
+}

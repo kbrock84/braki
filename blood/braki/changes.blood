@@ -20,9 +20,56 @@ pub struct ChangeGraph {
     pub links:Vec<ChangeLink> = [], pub limited:bool=false
 }
 
+priv struct CallSite { file:u64, side:str, line:u64, name:str, key:str }
+
 priv struct ChangeIndex {
     definitions:Map<str,u64> = Map.new()
-    uses:Vec<ChangeSymbol> = []
+    uses:Vec<CallSite> = []
+    family:str="", module:str=""
+    imports:Map<str,str> = Map.new()
+}
+
+priv fn begin_file(mut ix:ChangeIndex,path:str) {
+    let pieces=path.split("/")
+    let parts=pieces[pieces.len()-1].split(".")
+    let ext=if parts.len()>1 {parts[parts.len()-1].clone()} else {""}
+    ix.family=match ext {
+        "js" | "jsx" | "ts" | "tsx" | "mjs" | "cjs" => "js",
+        "c" | "h" | "cc" | "cpp" | "hpp" | "cxx" => "c",
+        _ => if ext.len()<=32 {ext.clone()} else {"unknown"},
+    }
+    ix.module=if ext=="py" && parts[0].len()<=96 {parts[0].clone()} else {""}
+    ix.imports=Map.new()
+}
+
+// Python modules can export identically named functions. Require a matching
+// module qualifier or a simple import visible on this side of the patch.
+priv fn python_import(mut ix:ChangeIndex,side:str,text:str) {
+    let words=text.trim().split(" ")
+    if words.len()<4 || words[1].len()>96 || words[3].len()>96 {return}
+    if words[0]=="import" && words[2]=="as" {
+        ix.imports.insert("$side/${words[3]}",words[1].clone())
+    } else if words[0]=="from" && words[2]=="import" {
+        for i in 3..words.len() {
+            let name=words[i].split(",")[0].clone()
+            if name=="as" || name.starts_with("#") || name.len()>96 {break}
+            if name.is_empty() {continue}
+            ix.imports.insert("$side/.$name",words[1].clone())
+        }
+    }
+}
+
+priv fn python_module(ix:ChangeIndex,side:str,text:str,start:u64,word:str)->Option<str> {
+    if start==0 || text.byte(start-1)!=46 {
+        let owner=ix.imports.get("$side/.$word") ?? return .None
+        return .Some(owner.clone())
+    }
+    let a=start-1
+    while a>0 && identifier_byte(text.byte(a-1)) {a-=1}
+    if a==start-1 || start-a>97 {return .None}
+    let prefix=text[a..start-1].clone()
+    let owner=ix.imports.get("$side/$prefix") ?? prefix.clone()
+    .Some(owner.clone())
 }
 
 priv fn identifier_byte(c:u8)->bool {
@@ -31,6 +78,11 @@ priv fn identifier_byte(c:u8)->bool {
 
 priv fn scan_change(mut graph:ChangeGraph,mut ix:ChangeIndex,file:u64,side:str,line:u64,text:str,context:bool) {
     if text.len()>8192 {graph.limited=true;return}
+    if ix.family=="py" && (text.trim().starts_with("import ") || text.trim().starts_with("from ")) {
+        if ix.imports.len()>=4096 {graph.limited=true;return}
+        python_import(mut ix,side,text)
+        return
+    }
     let i=0u64
     let declaration=false
     while i<text.len() {
@@ -41,7 +93,7 @@ priv fn scan_change(mut graph:ChangeGraph,mut ix:ChangeIndex,file:u64,side:str,l
         let word=text[start..i].clone()
         if declaration {
             if graph.symbols.len()>=8192 {graph.limited=true;return}
-            let key="$side/$word"
+            let key="${ix.family}/${ix.module}/$side/$word"
             let n=graph.symbols.len()
             // Ambiguous names have no inferred target.
             let prior=ix.definitions.get(key) ?? n
@@ -55,7 +107,9 @@ priv fn scan_change(mut graph:ChangeGraph,mut ix:ChangeIndex,file:u64,side:str,l
             declaration=true
         } else if !context && i<text.len() && (text.byte(i)==40 || text.byte(i)==123) {
             if ix.uses.len()>=65536 {graph.limited=true;return}
-            ix.uses.push(.{file,side:side.clone(),line,name:word.clone()})
+            let owner=if ix.family=="py" {python_module(ix,side,text,start,word) ?? continue} else {""}
+            let key="${ix.family}/$owner/$side/$word"
+            ix.uses.push(.{file,side:side.clone(),line,name:word.clone(),key})
         }
     }
 }
@@ -94,6 +148,7 @@ pub fn change_graph(patch:str)->Option<ChangeGraph> {
             if parts.len()<4 || parts[3]!="@@" || !parts[1].starts_with("-") || !parts[2].starts_with("+") {return .None}
             old=change_range(parts[1]) ?? return .None
             next=change_range(parts[2]) ?? return .None
+            if !hunk {begin_file(mut ix,graph.files[file].path)}
             graph.files[file].hunks+=1
             hunk=true
         } else if !hunk {
@@ -117,7 +172,7 @@ pub fn change_graph(patch:str)->Option<ChangeGraph> {
     if graph.files.is_empty() {return .None}
     let seen=Set.new<str>()
     for ref in ix.uses {
-        let n=ix.definitions.get("${ref.side}/${ref.name}") ?? continue
+        let n=ix.definitions.get(ref.key) ?? continue
         if n>=graph.symbols.len() {continue}
         let def=graph.symbols[n]
         if def.file==ref.file || !seen.insert("${ref.file}/$n") {continue}
