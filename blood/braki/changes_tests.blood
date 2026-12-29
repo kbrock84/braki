@@ -21,3 +21,9 @@ test "matching names across languages or unrelated Python modules do not imply a
     let graph=change_graph(patch) ?? {assert false;return}
     assert graph.links.len()==1 && graph.links[0].file==2 && graph.links[0].line==5
 }
+
+test "Python aliases and chained attributes do not assert a different call" {
+    let patch="diff --git a/client.py b/client.py\n@@ -0,0 +1,6 @@\n+from tools import pulse as tick, beat\n+pulse()\n+tick()\n+foo.tools.pulse()\n+other.tools.beat()\n+beat()\ndiff --git a/tools.py b/tools.py\n@@ -0,0 +1,2 @@\n+def pulse(): pass\n+def beat(): pass\n"
+    let graph=change_graph(patch) ?? {assert false;return}
+    assert graph.links.len()==1 && graph.links[0].name=="beat" && graph.links[0].line==6
+}

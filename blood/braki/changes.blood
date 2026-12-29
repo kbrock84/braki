@@ -45,15 +45,19 @@ priv fn begin_file(mut ix:ChangeIndex,path:str) {
 // Python modules can export identically named functions. Require a matching
 // module qualifier or a simple import visible on this side of the patch.
 priv fn python_import(mut ix:ChangeIndex,side:str,text:str) {
-    let words=text.trim().split(" ")
+    let statement=text.trim()
+    let words=statement.split(" ")
     if words.len()<4 || words[1].len()>96 || words[3].len()>96 {return}
     if words[0]=="import" && words[2]=="as" {
         ix.imports.insert("$side/${words[3]}",words[1].clone())
     } else if words[0]=="from" && words[2]=="import" {
-        for i in 3..words.len() {
-            let name=words[i].split(",")[0].clone()
-            if name=="as" || name.starts_with("#") || name.len()>96 {break}
-            if name.is_empty() {continue}
+        // Only a bare name creates a binding of that name. Skip aliased
+        // entries independently so later ordinary imports still count.
+        let start=(statement.find(" import ") ?? return)+8
+        let names=statement[start..statement.len()].clone().split("#")[0].clone()
+        for entry in names.split(",") {
+            let name=entry.trim()
+            if name.is_empty() || name.len()>96 || name.contains(" ") || name.contains("\t") {continue}
             ix.imports.insert("$side/.$name",words[1].clone())
         }
     }
@@ -66,7 +70,7 @@ priv fn python_module(ix:ChangeIndex,side:str,text:str,start:u64,word:str)->Opti
     }
     let a=start-1
     while a>0 && identifier_byte(text.byte(a-1)) {a-=1}
-    if a==start-1 || start-a>97 {return .None}
+    if a==start-1 || start-a>97 || (a>0 && text.byte(a-1)==46) {return .None}
     let prefix=text[a..start-1].clone()
     let owner=ix.imports.get("$side/$prefix") ?? prefix.clone()
     .Some(owner.clone())
