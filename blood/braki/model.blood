@@ -16,7 +16,7 @@ pub struct Node {
     pub id:str="", pub name:str="", pub kind:str="", pub label:str="", pub details:Vec<str> = []
     pub look:Look=Look {}, pub group:str="", pub start:u64=0, pub end:u64=0
     pub step:bool=false, pub text:str="", pub has_text:bool=false, pub can_edit:bool=false
-    pub model:str="", pub times:u64=0, pub source:str="null"
+    pub model:str="", pub effort:str="", pub times:u64=0, pub source:str="null"
 }
 @derive(std.Json)
 pub struct Group {

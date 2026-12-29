@@ -19,7 +19,7 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
   const kinds = s.step ? steps : [...new Set([kind,...types.filter(t=>!steps.includes(t)&&t!=='group')])]
   const chips = model.nodes.filter(a=>a.source.step && a.id!==id && named(a))
   const agent=agents.includes(kind)
-  const fields=agent ? agentOptions(s.looks) : { model:'', writable:false, looks:s.looks }
+  const fields=agent ? agentOptions(s.looks) : { model:'', effort:'', writable:false, looks:s.looks }
   const note=kind==='note'
   const dimensions=note&&noteSize(n)
   const styled=visual(w=>isColor(w)||isShape(w)||(note&&isNoteSize(w)))
@@ -28,7 +28,7 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
   const selected=s.looks.findLast(visual(isShape))
   const html=render('inspector',{
     view:'node',title:title(n.file?'group':kind),kind,id:named(n)?id:'',linked:!!n.file,
-    step:!!s.step,agent,model:fields.model,writable:fields.writable,expanded:expanded===undefined?'':expanded?'yes':'no',
+    step:!!s.step,agent,model:fields.model,effort:fields.effort,writable:fields.writable,expanded:expanded===undefined?'':expanded?'yes':'no',
     label:s.label??'',looks,work:s.work??'',details:(s.details||[]).join('\n'),
     chips:chips.map(a=>a.id),shapes:Object.entries(shapes).map(([key,text])=>({key,text})),
     shape:selected||'',kinds:optionsOf(kinds),roles:system?Object.entries(roles).map(([key,[text]])=>({key,text})):[],
@@ -92,7 +92,10 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
     if (agents.includes(nextKind)) {
       const model=data.model.trim()
       if (model && !/^[a-z0-9][a-z0-9_./@-]*$/i.test(model)) return $('.formError').textContent='Enter a single model ID.'
+      const effort=data.effort.trim()
+      if (effort && !/^[a-z0-9][a-z0-9_-]*$/i.test(effort)) return $('.formError').textContent='Enter a single effort level.'
       if (model) options.push('model',model)
+      if (model && effort) options.push('effort',effort)
       if (data.write) options.push('can','edit')
     }
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'

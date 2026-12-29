@@ -218,6 +218,46 @@ tests  = run("Run the tests", "blood test")
 - **Outcomes decide.** `{tests:ok}` is followed only if that was the answer, and a plain `{tests} >` means otherwise. An agent or a person has to pick one of the outcomes you wrote. Labels on arrows decide nothing.
 - Words after a step: `can edit` lets an agent change files, `model gpt-6-luna` picks a model, and `up to 5` allows that many rounds of a loop instead of 3. Looks work too: `(can edit, red)`.
 
+### Choosing a harness, model and effort
+
+When drafting a workflow for someone, start with `braki harnesses --json`.
+Select an installed agent. `gpt` runs Codex, `claude` runs Claude Code,
+`grok` runs Grok and `opencode` runs OpenCode v2. Ask which to use if
+the requested program is missing. Keep the agent writing the workflow
+independent of the agents in its steps.
+
+To use a CLI's defaults, omit both `model` and `effort`. For explicit
+choices, match an exact ID and one of **that model's** listed efforts.
+An empty list means no choices were configured. Never guess IDs or
+silently substitute a model. A person can put their local choices in
+`~/.braki/models.json` (or `$BRAKI_HOME/models.json` with an absolute
+`BRAKI_HOME`). Replace the sample ID with one available to your account.
+
+```json
+{
+  "gpt": [{"id": "my-model", "efforts": ["medium", "high"]}],
+  "opencode": [{"id": "provider/model", "efforts": ["high"]}]
+}
+```
+
+```braki
+scan = gpt("Inspect", "Find a failing test")(model my-model, effort medium)
+fix = opencode("Fix", "Address ${scan}")(model provider/model, effort high, can edit)
+{scan} > {fix}
+```
+
+`effort` requires `model`. It selects `--effort` on Codex and Claude,
+`--reasoning-effort` on Grok and the `#variant` suffix on OpenCode.
+Each provider decides which levels are available. A model can omit
+`efforts` if you only want to select its ID.
+
+Before handing off a draft, run `braki run file.braki --plan --verify`
+in its intended folder. Correct missing programs or mismatched settings
+and repeat after revisions. Braki checks local program availability,
+agent startup with `--version`, editing prerequisites and your catalog.
+It sends no prompt, executes no workflow step and cannot verify account
+access. Ordinary `--plan` and direct runs do not require a catalog.
+
 ### OpenCode
 
 Install OpenCode v2 and sign in to your provider with `opencode`. Use

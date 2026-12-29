@@ -12,7 +12,8 @@ priv fn live_plan(d:braki.Diagram,settings:Settings)->str needs {std.sys.Fs} {
         }
         let what=if step.kind=="run" {"runs a command"} else {step.kind}
         let text=if step.kind=="run" {run_display(step.args)} else {step.text}
-        steps.push("{\"step\":$i,\"label\":${std.json.encode(step.label)},\"what\":${std.json.encode(what)},\"text\":${std.json.encode(text)},\"edits\":${step.node.can_edit},\"next\":${std.json.encode(next)}}")
+        let choice=if step.node.model=="" {""} else {",\"model\":${std.json.encode(step.node.model)},\"effort\":${std.json.encode(step.node.effort)}"}
+        steps.push("{\"step\":$i,\"label\":${std.json.encode(step.label)},\"what\":${std.json.encode(what)},\"text\":${std.json.encode(text)},\"edits\":${step.node.can_edit}${choice},\"next\":${std.json.encode(next)}}")
     }
     let title=if d.title=="" {"This diagram"} else {d.title}
     let folder=std.sys.Fs.resolve(".") ?? "."

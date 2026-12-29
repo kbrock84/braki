@@ -10,10 +10,10 @@ const render = createRenderer(instance)
 
 test('agent controls preserve the model and edit scope for every provider', () => {
   const panel = (kind, words) => {
-    const { model, writable, looks } = agentOptions(words)
+    const { model, effort, writable, looks } = agentOptions(words)
     return render('inspector', {
       view:'node', title:kind, kind, id:'step', linked:false, step:true, agent:agents.includes(kind),
-      model, writable, expanded:'', label:'Step', looks:looks.join(' '), work:'Read', details:'',
+      model, effort, writable, expanded:'', label:'Step', looks:looks.join(' '), work:'Read', details:'',
       chips:[], shapes:[], shape:'', kinds:[], roles:[], role:'', description:'',
       width:'', height:'', minWidth:'', minHeight:'', maxSize:''
     })
@@ -24,9 +24,10 @@ test('agent controls preserve the model and edit scope for every provider', () =
       assert.match(panel(kind, []), /class='agentOptions' hidden/)
       continue
     }
-    const html = panel(kind, ['can','edit','model','localdev/tiny','up','to','4'])
+    const html = panel(kind, ['can','edit','model','localdev/tiny','effort','high','up','to','4'])
     assert.doesNotMatch(html, /class='agentOptions' hidden/, kind)
     assert.match(html, /name='model' value='localdev\/tiny'/, kind)
+    assert.match(html, /name='effort' value='high'/, kind)
     assert.match(html, /name='looks' value='up to 4'/, kind)
     assert.match(html, /name='write' checked/, kind)
     assert.doesNotMatch(panel(kind, ['model','blue']), /name='write' checked/, kind)

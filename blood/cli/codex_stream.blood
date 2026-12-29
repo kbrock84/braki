@@ -54,7 +54,8 @@ priv fn codex_reply(mut child:std.sys.PipeChild,mut turn:CodexTurn,line:str,task
         turn.thread=(result.field("thread") ?? fail bad).str_or("id","") ?? fail bad
         if turn.thread=="" {fail bad}
         let input="[{\"type\":\"text\",\"text\":${std.json.encode(prompt)}}]"
-        codex_request(mut child,4,"turn/start","{\"threadId\":${std.json.encode(turn.thread)},\"input\":$input}")?
+        let effort=if task.effort=="" {""} else {"\"effort\":${std.json.encode(task.effort)},"}
+        codex_request(mut child,4,"turn/start","{${effort}\"threadId\":${std.json.encode(turn.thread)},\"input\":$input}")?
     }
 }
 

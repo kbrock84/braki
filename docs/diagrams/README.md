@@ -10,6 +10,12 @@ The Blood library receives file contents from its caller. Rendering, workflow va
 
 [Full-size SVG](architecture.braki.svg)
 
+## Workflow settings
+
+[![The author inspects local choices and verifies the draft before running approved steps.](harnesses.braki.svg)](harnesses.braki)
+
+[Full-size SVG](harnesses.braki.svg)
+
 ## Attached execution
 
 [Attached execution](https://github.com/kbrock84/braki/pull/76) ends on host disconnect. A separate durable service would need a checkpoint to resume this work.

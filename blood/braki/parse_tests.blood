@@ -45,11 +45,12 @@ test "preview limits apply after expanding row endpoints too" {
 }
 
 test "workflow instructions preserve results, step limits and model options" {
-    let text="task=input(\"Request\")\nship=claude(\"Write\", \"Build $${task}\")(can edit model haiku up to 4)\n{ship} > end[Done]"
+    let text="task=input(\"Request\")\nship=claude(\"Write\", \"Build $${task}\")(can edit, model haiku, effort high, up to 4)\n{ship} > end[Done]"
     let d=compile(text,"work.braki",Map.new(),false)
     assert d.diagnostics.is_empty()
     assert d.inputs[0].name=="task"
     assert d.nodes[0].model=="haiku"
+    assert d.nodes[0].effort=="high"
     assert d.nodes[0].can_edit
     assert d.nodes[0].times==4
     assert d.nodes[0].text=="Build $${task}"
