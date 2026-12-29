@@ -20,6 +20,27 @@ priv fn run_git(folder:str, args:Vec<str>)->str needs {std.sys.Host} fails {brak
     out.stdout.trim()
 }
 
+// Copied runs start in a clean checkout, at the same repository prefix.
+priv fn verify_program(program:str,cwd:str,copied:bool) -> bool needs {std.sys.Host} {
+    let windows=std.os.target() is .Windows
+    if copied && !std.path.is_abs_in(std.path.host_flavor(),program) {
+        // HEAD:./ is relative to the invocation directory. Follow links
+        // inside the committed tree without touching a local replacement.
+        let path=if windows {program.replace("\\","/")} else {program.clone()}
+        let args:Vec<str> = ["git","cat-file","--batch-check=%(objectmode)","--follow-symlinks"]
+        let out=run_process(args,cwd,"HEAD:./$path\n",1.0,.None) ?? return false
+        let mode=out.stdout.trim()
+        return run_code(out.status)==0 && (mode=="100755" || (windows && mode=="100644"))
+    }
+    if windows { return std.sys.which(program,.AllowScripts).is_some() }
+    let st=std.sys.Fs.stat(program) ?? return false
+    if !(st.kind is .File) {return false}
+    // The presence of *any* execute bit does not mean this user can run it.
+    let test_path=if std.sys.Fs.exists("/bin/test") ?? false {"/bin/test"} else {"/usr/bin/test"}
+    let result=run_process([test_path,"-x",program.clone()],cwd,"",1.0,.None) ?? return false
+    run_code(result.status)==0
+}
+
 priv fn run_preflight(plan:braki.RunPlan, settings:Settings, cwd:str) needs {std.sys.Host} fails {braki.RunError} {
     let missing=""
     let probed=Set.new<str>()
@@ -27,7 +48,13 @@ priv fn run_preflight(plan:braki.RunPlan, settings:Settings, cwd:str) needs {std
         let step=plan.steps[i]
         if step.kind=="run" {
             let program=step.args[0].source
-            if !program.contains("/") && !program.contains("\\") && std.sys.which(program,.AllowScripts).is_none() {
+            if program.contains("/") || program.contains("\\") {
+                let copied=plan.editing && !settings.here
+                if settings.verify && !verify_program(program,cwd,copied) {
+                    let where=if copied && !std.path.is_abs_in(std.path.host_flavor(),program) {" in HEAD"} else {""}
+                    missing.push("\n- '${step.label}' needs an executable file at '$program'$where")
+                }
+            } else if std.sys.which(program,.AllowScripts).is_none() {
                 missing.push("\n- '${step.label}' needs a program called '$program', which isn't installed")
             }
         } else if braki.run_act(step.kind) && step.kind!="ask" && probed.insert(step.kind.clone()) {
@@ -82,6 +109,7 @@ priv fn run_remove_copy(folder:str, copy:RunCopy)->bool needs {std.sys.Host} {
 priv fn run_description_key(desk:RunDesk, plan:braki.RunPlan)->str {
     let parts:Vec<str> = ["plan",std.text.show(desk.settings.here)]
     for s in plan.steps {
+        if s.node.effort!="" { parts.push("effort=${s.node.effort}") }
         parts.push(std.json.encode<Vec<str>>([s.node.id.clone(),s.kind.clone(),s.label.clone(),s.text.clone(),
             s.node.model.clone(),std.text.show(s.node.can_edit),std.text.show(s.times),std.text.show(s.node.has_text)]))
     }
@@ -109,6 +137,12 @@ priv fn run_settings(d:braki.Diagram,options:Settings)->Settings needs {std.sys.
     settings
 }
 
+priv fn run_home()->str needs {std.sys.Host} fails {braki.RunError} {
+    let base=std.sys.Env.var("BRAKI_HOME") ?? ""
+    let usual=std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? "")
+    if std.path.is_abs_in(std.path.host_flavor(),base) {base} else if std.path.is_abs_in(std.path.host_flavor(),usual) {"$usual/.braki"} else {fail braki.RunError {message:"can't find your home folder"}}
+}
+
 priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 needs {std.sys.Host,std.tasks.Tasks} fails {braki.RunError} {
     let cwd=run_cwd()
     if cwd=="" { fail braki.RunError {message:"can't find your working directory"} }
@@ -120,13 +154,16 @@ priv fn run_start(bus:LiveBus,d:braki.Diagram, file:str, settings:Settings)->u8 
         shown=braki.run_clean("$title would run in $cwd\n\n${run_plan_text(plan,settings,Map.new())}\n")
         std.sys.Stdio.eprintln(shown)
     }
-    if settings.show_only { return 0 }
+    if settings.show_only && !settings.verify { return 0 }
+    if settings.verify { verify_models(plan)? }
     run_preflight(plan,settings,cwd)?
-    let base=std.sys.Env.var("BRAKI_HOME") ?? ""
-    let usual=std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? "")
-    let home=if std.path.is_abs_in(std.path.host_flavor(),base) {base} else if std.path.is_abs_in(std.path.host_flavor(),usual) {"$usual/.braki"} else {fail braki.RunError {message:"can't find your home folder"}}
+    let home=run_home()?
     if settings.here && plan.editing && std.path.is_under_in(std.path.host_flavor(),home,cwd) {
         fail braki.RunError {message:"agents could change what you agreed to from here; run it in a folder of its own"}
+    }
+    if settings.verify {
+        std.sys.Stdio.eprintln("Local preflight passed. No steps ran. Account access was not checked.")
+        return 0
     }
     let desk=RunDesk {settings:settings.clone(),folder:cwd.clone(),original:cwd.clone(),home:home.clone()}
     if settings.live {live_emit(bus,"ready")}

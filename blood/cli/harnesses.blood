@@ -1,0 +1,82 @@
+namespace braki_cli
+
+@derive(std.Json)
+priv struct HarnessModel {
+    id:str, efforts:Vec<str> = []
+}
+
+@derive(std.Json)
+priv struct Harness {
+    agent:str, program:str, installed:bool, models:Vec<HarnessModel>
+}
+
+// A local inventory, never a model list inferred from a login or network call.
+priv fn model_catalog()->Map<str,Vec<HarnessModel>> needs {std.sys.Host} fails {braki.RunError} {
+    let path="${run_home()?}/models.json"
+    let invalid=braki.RunError {message:"check $path for a map of agents to model lists"}
+    if !(std.sys.Fs.exists(path) ?? fail invalid) {return Map.new()}
+    let raw=std.sys.Fs.read_regular_bounded_nofollow(path,65536) ?? fail invalid
+    let catalog=std.json.decode<Map<str,Vec<HarnessModel>>>(raw.to_str() ?? fail invalid) ?? fail invalid
+    for agent in catalog.keys_view() {
+        if agent_program(agent)=="" {fail braki.RunError {message:"unknown agent '$agent' in $path"}}
+        let ids=Set.new<str>()
+        for model in catalog.get_view(agent) ?? fail invalid {
+            if !braki.valid_agent_setting(model.id,false) || !ids.insert(model.id.clone()) {
+                fail braki.RunError {message:"invalid or duplicate $agent model in $path"}
+            }
+            if agent=="opencode" && (!model.id.contains("/") || model.id.ends_with("/")) {
+                fail braki.RunError {message:"use provider/model for OpenCode in $path"}
+            }
+            let levels=Set.new<str>()
+            for effort in model.efforts {
+                if !braki.valid_agent_setting(effort,true) || !levels.insert(effort.clone()) {
+                    fail braki.RunError {message:"invalid or duplicate effort for ${model.id} in $path"}
+                }
+            }
+        }
+    }
+    catalog
+}
+
+priv fn list_harnesses(json:bool)->u8 needs {std.sys.Host} fails {braki.RunError} {
+    let catalog=model_catalog()?
+    let rows:Vec<Harness> = []
+    let text=""
+    for agent in ["gpt","claude","grok","opencode"] {
+        let program=agent_program(agent)
+        let installed=std.sys.which(program,.AllowScripts).is_some()
+        let models=catalog.lookup(agent) ?? []
+        if !json {
+            let state=if installed {"on PATH"} else {"missing"}
+            text.push("$agent ($program)  $state\n")
+            for model in models {
+                text.push("  ${model.id}")
+                if !model.efforts.is_empty() {text.push("  effort ${std.text.join(model.efforts,", ")}")}
+                text.push("\n")
+            }
+        }
+        rows.push(Harness {agent:agent.clone(),program,installed,models})
+    }
+    if json {return cli_print("{\"harnesses\":${std.json.encode(rows)}}\n")}
+    cli_print(text)
+}
+
+priv fn verify_models(plan:braki.RunPlan) needs {std.sys.Host} fails {braki.RunError} {
+    let catalog=model_catalog()?
+    for i in plan.used {
+        let s=plan.steps[i]
+        if s.node.model=="" {continue}
+        let found=false
+        if catalog.get_view(s.kind) is .Some(models) {
+            for model in models {
+                if model.id!=s.node.model {continue}
+                if s.node.effort!="" && !model.efforts.contains(s.node.effort) {
+                    fail braki.RunError {message:"'${s.label}' uses effort '${s.node.effort}' outside the configured choices for ${s.kind} model ${model.id}. Check braki harnesses --json"}
+                }
+                found=true
+                break
+            }
+        }
+        if !found {fail braki.RunError {message:"'${s.label}' needs ${s.kind} model '${s.node.model}' in models.json. Check braki harnesses --json or omit model and effort for defaults"}}
+    }
+}

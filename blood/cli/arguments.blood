@@ -70,6 +70,7 @@ priv fn flag(mut a:Arguments, option:str)->bool {
         "--discover" => a.discover=true,
         "--no-open" => a.settings.open=false,
         "--plan" => a.settings.show_only=true,
+        "--verify" => a.settings.verify=true,
         "--yes" => a.settings.yes=true,
         "--here" => a.settings.here=true,
         "--json" => a.settings.json=true,
@@ -112,6 +113,9 @@ pub fn arguments(args:Vec<str>)->Arguments fails { Usage } {
 
 pub fn validate_cli(a:Arguments)->str {
     let cmd=if a.words.is_empty() {""} else {a.words[0]}
+    if a.settings.verify && (cmd!="run" || !a.settings.show_only || a.allow_code || a.settings.live) {
+        return "use braki run <file> --plan --verify without --live or --allow-code"
+    }
     if a.browser && cmd!="edit" {return "--browser is only for braki edit"}
     if a.plain && cmd!="view" {return "--plain is only for braki view"}
     if cmd=="view" && (a.allow_code || a.output!="" || a.format!="") {return "view draws in the terminal without code templates or output files"}
@@ -124,7 +128,7 @@ pub fn validate_cli(a:Arguments)->str {
     }
     if a.safe {
         match cmd {
-            "run" | "edit" | "review" | "architecture" | "guide" | "theme" => return "--safe is only for drawing and checking diagrams",
+            "run" | "edit" | "review" | "architecture" | "guide" | "harnesses" | "theme" => return "--safe is only for drawing and checking diagrams",
             _ => {}
         }
         if a.allow_code || !a.root.is_empty() || a.format=="html" || a.output.lower().ends_with(".html") {

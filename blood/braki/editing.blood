@@ -114,7 +114,7 @@ priv fn tui_source_style(src:str,at:u64,value:str,direction:bool,step:bool)->str
         let i=src.find_from(word,cursor) ?? return src.clone()
         cursor=i+word.len()
         if model {model=false;continue}
-        if step && word=="model" {model=true;continue}
+        if step && (word=="model" || word=="effort") {model=true;continue}
         let match_word=if direction {word=="down" || word=="right" || word=="up" || word=="left"} else {
             palette_color(word)!="" || (word.starts_with("#") && hex_color(word)!="")
         }

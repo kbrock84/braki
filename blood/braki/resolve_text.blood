@@ -52,6 +52,15 @@ priv fn expand_value(data:Parsed,s:str,at:u64,path:Vec<str>,runtime:bool)->str f
     result
 }
 
+pub fn valid_agent_setting(value:str, effort:bool)->bool {
+    if value=="" || value.byte(0)==95 || (!letter(value.byte(0)) && !digit(value.byte(0))) {return false}
+    for i in 1..value.len() {
+        let c=value.byte(i)
+        if !letter(c) && !digit(c) && c!=45 && (effort || (c!=46 && c!=47 && c!=64)) {return false}
+    }
+    true
+}
+
 priv fn step_options(mut n:Node, words:Vec<str>)->Vec<str> fails { Fault } {
     let opts:Vec<str> = []
     let i:u64=0
@@ -60,19 +69,21 @@ priv fn step_options(mut n:Node, words:Vec<str>)->Vec<str> fails { Fault } {
     while i<words.len() {
         let word=words[i]
         i+=1
-        if word=="can" || word=="model" {
+        if word=="can" || word=="model" || word=="effort" {
             if !agent {fail Fault {at,message:"only a step for an agent can have this"}}
             let next=words.get(i) ?? ""
             if word=="can" {
                 if next!="edit" {fail Fault {at,message:"'can' needs to say what"}}
                 n.can_edit=true
             } else {
-                if next=="" || next.byte(0)==95 || (!letter(next.byte(0)) && !digit(next.byte(0))) {fail Fault {at,message:"'model' needs the name of one"}}
-                for j in 0..next.len() {
-                    let c=next.byte(j)
-                    if !letter(c) && !digit(c) && c!=46 && c!=45 && c!=47 && c!=64 {fail Fault {at,message:"invalid model name"}}
+                if !valid_agent_setting(next,word=="effort") {fail Fault {at,message:"invalid $word name"}}
+                if word=="model" {
+                    if n.model!="" {fail Fault {at,message:"choose one model per step"}}
+                    n.model=next
+                } else {
+                    if n.effort!="" {fail Fault {at,message:"choose one effort per step"}}
+                    n.effort=next
                 }
-                n.model=next
             }
             i+=1
         } else if word=="up" && (words.get(i) ?? "")=="to" {
@@ -82,5 +93,6 @@ priv fn step_options(mut n:Node, words:Vec<str>)->Vec<str> fails { Fault } {
             i+=2
         } else {opts.push(word.clone())}
     }
+    if n.effort!="" && n.model=="" {fail Fault {at,message:"effort needs a model on the same step"}}
     opts
 }

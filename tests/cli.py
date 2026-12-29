@@ -180,6 +180,100 @@ class Workflows(Workspace):
                 os.kill(int(pid.read_text()), 0)
                 time.sleep(.02)
 
+    def test_harness_catalog_and_verification(self):
+        def inventory(code=0):
+            return invoke("harnesses", "--json", cwd=self.work, env=self.env, code=code)
+
+        rows = {row["agent"]: row for row in json.loads(inventory().stdout)["harnesses"]}
+        self.assertEqual(rows["gpt"], dict(agent="gpt", program="codex", installed=True, models=[]))
+        self.assertFalse(self.home.exists())
+        self.home.mkdir()
+        catalog = self.home / "models.json"
+        for value in ({"unknown": []}, {"gpt": [{"id": "--flag"}]},
+                      {"gpt": [{"id": "one"}, {"id": "one"}]},
+                      {"opencode": [{"id": "no-provider"}]},
+                      {"grok": [{"id": "one", "efforts": ["low", "low"]}]}):
+            catalog.write_text(json.dumps(value))
+            self.assertIn("models.json", inventory(2).stderr)
+        catalog.write_text(json.dumps({"gpt": [{"id": "one", "efforts": ["high"]}]}))
+        self.assertEqual(json.loads(inventory().stdout)["harnesses"][0]["models"],
+                         [dict(id="one", efforts=["high"])])
+        step = 'prompt("Inspect", "Read")(model one, effort high)'
+        check = ("--agent", "gpt", "--plan", "--verify")
+        self.assertIn("effort high", self.flow(step, *check).stderr)
+        self.assertIn("effort", self.flow(step.replace("high", "low"), *check, code=1).stderr)
+        self.assertIn("model", self.flow(step.replace("one", "two"), *check, code=1).stderr)
+        self.assertIn("model", self.flow(step.replace("prompt", "claude"), *check, code=1).stderr)
+        self.flow(step, "--verify", code=2)
+        self.flow(step, *check, "--allow-code", code=2)
+        (self.bin / "codex.broken").touch()
+        self.flow(step, "--agent", "gpt", "--plan")
+        self.assertIn("doesn't start", self.flow(step, *check, code=1).stderr)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse((self.home / "runs").exists())
+
+    def test_agent_effort_arguments(self):
+        for agent, flag in (("claude", "--effort"), ("gpt", "--config"),
+                            ("grok", "--reasoning-effort"), ("opencode", None)):
+            with self.subTest(agent=agent):
+                self.flow(f'{agent}("Read")(model localdev/tiny, effort high)')
+                args = self.calls()[-1]["args"]
+                expected = "localdev/tiny" if flag else "localdev/tiny#high"
+                self.assertEqual(args[args.index("--model") + 1], expected)
+                if agent == "gpt":
+                    self.assertNotIn("--effort", args)
+                    configs = [args[i + 1] for i, arg in enumerate(args) if arg == "--config"]
+                    self.assertIn('model_reasoning_effort="high"', configs)
+                elif flag:
+                    self.assertEqual(args[args.index(flag) + 1], "high")
+                else:
+                    self.assertNotIn("--effort", args)
+
+    @unittest.skipIf(os.name == "nt", "POSIX executable modes")
+    def test_verify_uses_copy_at_head_and_invocation_prefix(self):
+        sub = self.work / "sub"
+        sub.mkdir()
+        check = sub / "checks"
+        check.write_text("#!/bin/sh\nexit 0\n")
+        check.chmod(0o755)
+        (sub / "alias").symlink_to("checks")
+        self.init_repo()
+        graph = sub / "plan.braki"
+        graph.write_text('a = gpt("Edit")(can edit)\nb = run("Test", "./checks")\n{a} > {b}\n')
+
+        def verify(*options, code=0):
+            return invoke("run", graph.name, "--plan", "--verify", *options, cwd=sub, env=self.env, code=code)
+
+        check.rename(sub / "local-only")
+        verify()
+        verify("--here", code=1)
+        graph.write_text(graph.read_text().replace("./checks", "./alias"))
+        verify()
+        graph.write_text(graph.read_text().replace("./alias", "./local-only"))
+        self.assertIn("in HEAD", verify(code=1).stderr)
+        verify("--here")
+        (sub / "local-only").chmod(0o601)
+        if not os.access(sub / "local-only", os.X_OK):
+            verify("--here", code=1)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(self.home.exists())
+
+    def test_verify_checks_paths_and_here(self):
+        for path in ("./missing", str(self.work / "missing")):
+            self.flow(f'run("Check", "{path}")', "--plan", "--verify", code=1)
+        self.init_repo()
+        self.env["BRAKI_HOME"] = str(self.work / "private")
+        out = self.flow('gpt("Edit")(can edit)', "--here", "--plan", "--verify", code=1)
+        self.assertIn("from here", out.stderr)
+        self.assertFalse(self.calls())
+
+    def test_bad_agent_options(self):
+        for step in ('gpt("Check")(effort high)', 'run("echo")(model one, effort high)',
+                     'gpt("Check")(model one, model two)', 'gpt("Check")(model one, effort -v)',
+                     'gpt("Check")(model one, effort high, effort low)'):
+            self.flow(step, "--plan", code=1)
+        self.assertEqual(self.calls(), [])
+
     def test_opencode(self):
         self.init_repo()
         self.flow('''a = prompt("Review", "REVIEW files")(model localdev/tiny)

@@ -175,7 +175,8 @@ if sys.argv[1:] == ["--version"]:
 prompt = sys.stdin.read()
 Path("sent").write_text(prompt)
 args = sys.argv[1:]
-assert args == ["run", "--standalone", "--format", "json", "--agent", "plan", "--model", "localdev/tiny"]
+model = "localdev/tiny#high" if case == "run" else "localdev/tiny"
+assert args == ["run", "--standalone", "--format", "json", "--agent", "plan", "--model", model]
 assert os.environ["OPENCODE_DISABLE_PROJECT_CONFIG"] == "true"
 config = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])
 rules = config["agents"]["plan"]["permissions"]
@@ -211,13 +212,17 @@ if case=="exit": sys.exit(7)
         provider = "prompt" if case == "default" else "opencode"
         branch = case in ("decision", "unknown", "incomplete", "broken")
         edges = "{a:ok} > [Proceed]\n{a:no} > [Stop]" if branch else "{a} > [End]"
+        effort = ", effort high" if case == "run" else ""
         (root / "job.braki").write_text(
-            f'diagram[Review](down)\na = {provider}("Check", "Read tests")(model localdev/tiny)\n{edges}\n')
+            f'diagram[Review](down)\na = {provider}("Check", "Read tests")(model localdev/tiny{effort})\n{edges}\n')
         args = ["job.braki", "--agent", "opencode" if case == "default" else "gpt"]
         env = dict(os.environ, CASE=case, PATH=folder + ":" + os.environ["PATH"],
                    OPENCODE_CONFIG_CONTENT='{"permissions":[]}', OPENCODE_DISABLE_PROJECT_CONFIG="false")
         code, events = attach(root, args, [yes, (2, "no" if case == "decline" else "yes")], env)
         assert (root / "sent").exists() == (case not in ("old", "decline")), (case, events)
+        if case == "run":
+            assert any(e.get("effort") == "high" and e.get("agent") == "opencode" for e in events)
+            assert events[1]["steps"][0]["effort"] == "high"
         if case != "old":
             assert any(e.get("agent") == "opencode" and e["model"] == "localdev/tiny"
                        and e["prompt"] == "Read tests" and e["edits"] is False for e in events), events

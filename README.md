@@ -355,7 +355,9 @@ The first only needs one of the agents. The ticket example needs all three, and 
 <img src="examples/ticket.svg" alt="An agent workflow that investigates, fixes, tests and reviews" height="620">
 
 Braki uses the installed `claude`, `codex`, `grok` and `opencode` (v2) CLIs.
-Each agent step can [choose its own model and edit permission](docs/guide.md#opencode).
+Each agent step can [choose its own model, effort and edit permission](docs/guide.md#choosing-a-harness-model-and-effort).
+List local choices with `braki harnesses --json`, then check a draft with
+`braki run flow.braki --plan --verify` before sending any prompts.
 Try the OpenCode [parallel review](examples/opencode.braki) or
 [approve a change](examples/opencode-edit.braki) in a separate Git worktree.
 [The guide](docs/guide.md#steps-that-run) covers the steps and what a script can return.

@@ -1,0 +1,7 @@
+diagram[Braki   /   Workflow settings](down dark)
+local = [Local catalog | PATH and models.json](round purple 230x72)
+list = terminal[braki harnesses | Program, models and efforts](round teal 270x72)
+draft = [Workflow author | Set choices per agent step](round red 264x72)
+check = terminal[Plan and verify | Check without running steps](round purple 282x72)
+runstep = [Approved run | Send settings to each CLI](round teal 278x72)
+{local} > {list} > {draft} > {check} > {runstep}

@@ -3,7 +3,7 @@ import { editableDocks } from '../../diagram/layout.js'
 import { annotate, anchor, hex, sides, wireStyle, setBend } from '../../diagram/studio.js'
 import {render} from '../../blood.js'
 import { $ } from '../../ui/ui.js'
-import { agents, agentOptions, byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
+import { agents, agentOptions, agentSettingsError, byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
 import { sprite } from '../../canvas/art/art.js'
 import { bindColor, colorPanel, isColor, resolvedColor } from '../../canvas/art/color.js'
 import { shapes, isShape } from '../../canvas/art/cards.js'
@@ -19,7 +19,7 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
   const kinds = s.step ? steps : [...new Set([kind,...types.filter(t=>!steps.includes(t)&&t!=='group')])]
   const chips = model.nodes.filter(a=>a.source.step && a.id!==id && named(a))
   const agent=agents.includes(kind)
-  const fields=agent ? agentOptions(s.looks) : { model:'', writable:false, looks:s.looks }
+  const fields=agent ? agentOptions(s.looks) : { model:'', effort:'', writable:false, looks:s.looks }
   const note=kind==='note'
   const dimensions=note&&noteSize(n)
   const styled=visual(w=>isColor(w)||isShape(w)||(note&&isNoteSize(w)))
@@ -28,7 +28,7 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
   const selected=s.looks.findLast(visual(isShape))
   const html=render('inspector',{
     view:'node',title:title(n.file?'group':kind),kind,id:named(n)?id:'',linked:!!n.file,
-    step:!!s.step,agent,model:fields.model,writable:fields.writable,expanded:expanded===undefined?'':expanded?'yes':'no',
+    step:!!s.step,agent,model:fields.model,effort:fields.effort,writable:fields.writable,expanded:expanded===undefined?'':expanded?'yes':'no',
     label:s.label??'',looks,work:s.work??'',details:(s.details||[]).join('\n'),
     chips:chips.map(a=>a.id),shapes:Object.entries(shapes).map(([key,text])=>({key,text})),
     shape:selected||'',kinds:optionsOf(kinds),roles:system?Object.entries(roles).map(([key,[text]])=>({key,text})):[],
@@ -91,8 +91,11 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
     if (!options.some(visual(isShape))) options.push(...s.looks.filter(visual(isShape)))
     if (agents.includes(nextKind)) {
       const model=data.model.trim()
-      if (model && !/^[a-z0-9][a-z0-9_./@-]*$/i.test(model)) return $('.formError').textContent='Enter a single model ID.'
+      const effort=data.effort.trim()
+      const error=agentSettingsError(model,effort)
+      if (error) return $('.formError').textContent=error
       if (model) options.push('model',model)
+      if (effort) options.push('effort',effort)
       if (data.write) options.push('can','edit')
     }
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'

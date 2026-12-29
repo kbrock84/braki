@@ -8,7 +8,7 @@ priv fn run_note(path:str, text:str) needs {std.sys.Fs} fails {braki.RunError} {
     std.sys.write_text(path,text) ?? fail braki.RunError {message:"can't write $path"}
 }
 
-priv fn agent_command(agent:str, edit:bool, model:str, schema:str, prefix:str)->Vec<str>
+priv fn agent_command(agent:str, edit:bool, model:str, effort:str, schema:str, prefix:str)->Vec<str>
     needs {std.sys.Fs} fails {braki.RunError} {
     let args:Vec<str> = []
     if agent=="claude" {
@@ -41,7 +41,18 @@ priv fn agent_command(agent:str, edit:bool, model:str, schema:str, prefix:str)->
             args.push(schema.clone())
         }
     }
-    if model!="" { args.push("--model"); args.push(model.clone()) }
+    if model!="" {
+        args.push("--model")
+        args.push(if agent=="opencode" && effort!="" {"$model#$effort"} else {model.clone()})
+    }
+    if effort!="" && agent=="gpt" {
+        // Older Codex exec versions support this setting but lack --effort.
+        args.push("--config")
+        args.push("model_reasoning_effort=${std.json.encode(effort)}")
+    } else if effort!="" && agent!="opencode" {
+        args.push(if agent=="grok" {"--reasoning-effort"} else {"--effort"})
+        args.push(effort.clone())
+    }
     args
 }
 
@@ -121,7 +132,7 @@ priv fn agent_messages(agent:str,title:str,bytes:str)->(braki.RunValue,str) fail
 priv struct AgentTask {
     stream:bool=false
     agent:str, folder:str, prefix:str, minutes:f64
-    env:Option<Vec<str>> = .None, edit:bool=false, model:str="", choices:Vec<str> = [], other:bool=false
+    env:Option<Vec<str>> = .None, edit:bool=false, model:str="", effort:str="", choices:Vec<str> = [], other:bool=false
 }
 priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,feed:RunFeed)->braki.RunValue needs { std.sys.Process,std.sys.Fs } fails {braki.RunError} {
     let prompt=text.clone()
@@ -144,7 +155,7 @@ priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>,events:st
         run_note("${task.prefix}.result.txt",result.result)?
         return result
     }
-    let args=agent_command(task.agent,task.edit,task.model,schema,task.prefix)?
+    let args=agent_command(task.agent,task.edit,task.model,task.effort,schema,task.prefix)?
     if feed.kind=="claude" && task.choices.is_empty() {args.push("--include-partial-messages")}
     let grok=task.agent=="grok"
     let output=run_child(args,task.folder,if grok {""} else {prompt},task.minutes,task.env,stop,events,feed)?
