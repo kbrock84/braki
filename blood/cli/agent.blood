@@ -45,7 +45,11 @@ priv fn agent_command(agent:str, edit:bool, model:str, effort:str, schema:str, p
         args.push("--model")
         args.push(if agent=="opencode" && effort!="" {"$model#$effort"} else {model.clone()})
     }
-    if effort!="" && agent!="opencode" {
+    if effort!="" && agent=="gpt" {
+        // Older Codex exec versions support this setting but lack --effort.
+        args.push("--config")
+        args.push("model_reasoning_effort=${std.json.encode(effort)}")
+    } else if effort!="" && agent!="opencode" {
         args.push(if agent=="grok" {"--reasoning-effort"} else {"--effort"})
         args.push(effort.clone())
     }

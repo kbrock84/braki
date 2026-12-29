@@ -3,7 +3,7 @@ import { editableDocks } from '../../diagram/layout.js'
 import { annotate, anchor, hex, sides, wireStyle, setBend } from '../../diagram/studio.js'
 import {render} from '../../blood.js'
 import { $ } from '../../ui/ui.js'
-import { agents, agentOptions, byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
+import { agents, agentOptions, agentSettingsError, byId, connection, expression, label, named, quoted, replace, steps, title, visual } from '../../diagram/model.js'
 import { sprite } from '../../canvas/art/art.js'
 import { bindColor, colorPanel, isColor, resolvedColor } from '../../canvas/art/color.js'
 import { shapes, isShape } from '../../canvas/art/cards.js'
@@ -91,11 +91,11 @@ export function inspectNode(n,model,types,commit,setColor,info,expanded,typograp
     if (!options.some(visual(isShape))) options.push(...s.looks.filter(visual(isShape)))
     if (agents.includes(nextKind)) {
       const model=data.model.trim()
-      if (model && !/^[a-z0-9][a-z0-9_./@-]*$/i.test(model)) return $('.formError').textContent='Enter a single model ID.'
       const effort=data.effort.trim()
-      if (effort && !/^[a-z0-9][a-z0-9_-]*$/i.test(effort)) return $('.formError').textContent='Enter a single effort level.'
+      const error=agentSettingsError(model,effort)
+      if (error) return $('.formError').textContent=error
       if (model) options.push('model',model)
-      if (model && effort) options.push('effort',effort)
+      if (effort) options.push('effort',effort)
       if (data.write) options.push('can','edit')
     }
     if (/[()]/.test(data.looks)) return $('.formError').textContent='Use words without parentheses.'

@@ -110,6 +110,13 @@ export const agents = ['prompt','claude','gpt','grok','opencode']
 export const steps = ['input',...agents,'run','ask']
 
 // Keep the model and permission separate from colors, shapes and retry limits.
+export function agentSettingsError(model, effort) {
+  if (effort && !model) return 'Choose a model before setting effort.'
+  if (model && !/^[a-z0-9][a-z0-9_./@-]*$/i.test(model)) return 'Enter a single model ID.'
+  if (effort && !/^[a-z0-9][a-z0-9_-]*$/i.test(effort)) return 'Enter a single effort level.'
+  return ''
+}
+
 export function agentOptions(words) {
   const looks=[]
   let model='', effort='', writable=false

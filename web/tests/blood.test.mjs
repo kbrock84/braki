@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { agents, agentOptions, steps } from '../src/diagram/model.js'
+import { agents, agentOptions, agentSettingsError, steps } from '../src/diagram/model.js'
 import { createRenderer, loadRenderer } from '../src/renderer.js'
 
 const binary = await readFile(new URL('../.generated/blood-ui.wasm', import.meta.url))
 const { instance } = await WebAssembly.instantiate(binary)
 const render = createRenderer(instance)
+
+test('clearing the model while effort is set requires a choice before saving', () => {
+  assert.match(agentSettingsError('', 'high'), /model/)
+  assert.equal(agentSettingsError('localdev/tiny', 'high'), '')
+  assert.equal(agentSettingsError('', ''), '')
+  assert.match(agentSettingsError('test', 'very high'), /effort/)
+})
 
 test('agent controls preserve the model and edit scope for every provider', () => {
   const panel = (kind, words) => {

@@ -20,6 +20,27 @@ priv fn run_git(folder:str, args:Vec<str>)->str needs {std.sys.Host} fails {brak
     out.stdout.trim()
 }
 
+// Copied runs start in a clean checkout, at the same repository prefix.
+priv fn verify_program(program:str,cwd:str,copied:bool) -> bool needs {std.sys.Host} {
+    let windows=std.os.target() is .Windows
+    if copied && !std.path.is_abs_in(std.path.host_flavor(),program) {
+        // HEAD:./ is relative to the invocation directory. Follow links
+        // inside the committed tree without touching a local replacement.
+        let path=if windows {program.replace("\\","/")} else {program.clone()}
+        let args:Vec<str> = ["git","cat-file","--batch-check=%(objectmode)","--follow-symlinks"]
+        let out=run_process(args,cwd,"HEAD:./$path\n",1.0,.None) ?? return false
+        let mode=out.stdout.trim()
+        return run_code(out.status)==0 && (mode=="100755" || (windows && mode=="100644"))
+    }
+    if windows { return std.sys.which(program,.AllowScripts).is_some() }
+    let st=std.sys.Fs.stat(program) ?? return false
+    if !(st.kind is .File) {return false}
+    // The presence of *any* execute bit does not mean this user can run it.
+    let test_path=if std.sys.Fs.exists("/bin/test") ?? false {"/bin/test"} else {"/usr/bin/test"}
+    let result=run_process([test_path,"-x",program.clone()],cwd,"",1.0,.None) ?? return false
+    run_code(result.status)==0
+}
+
 priv fn run_preflight(plan:braki.RunPlan, settings:Settings, cwd:str) needs {std.sys.Host} fails {braki.RunError} {
     let missing=""
     let probed=Set.new<str>()
@@ -28,14 +49,10 @@ priv fn run_preflight(plan:braki.RunPlan, settings:Settings, cwd:str) needs {std
         if step.kind=="run" {
             let program=step.args[0].source
             if program.contains("/") || program.contains("\\") {
-                if settings.verify {
-                    let st=std.sys.Fs.stat(program) ?? {
-                        missing.push("\n- '${step.label}' cannot find '$program'")
-                        continue
-                    }
-                    if !(st.kind is .File) || (!(std.os.target() is .Windows) && st.mode & 0o111 == 0) {
-                        missing.push("\n- '${step.label}' needs an executable file at '$program'")
-                    }
+                let copied=plan.editing && !settings.here
+                if settings.verify && !verify_program(program,cwd,copied) {
+                    let where=if copied && !std.path.is_abs_in(std.path.host_flavor(),program) {" in HEAD"} else {""}
+                    missing.push("\n- '${step.label}' needs an executable file at '$program'$where")
                 }
             } else if std.sys.which(program,.AllowScripts).is_none() {
                 missing.push("\n- '${step.label}' needs a program called '$program', which isn't installed")

@@ -246,8 +246,9 @@ fix = opencode("Fix", "Address ${scan}")(model provider/model, effort high, can 
 {scan} > {fix}
 ```
 
-`effort` requires `model`. It selects `--effort` on Codex and Claude,
-`--reasoning-effort` on Grok and the `#variant` suffix on OpenCode.
+`effort` requires `model`. It sets `model_reasoning_effort` for Codex exec,
+`--effort` for Claude, `--reasoning-effort` for Grok and the `#variant`
+suffix for OpenCode.
 Each provider decides which levels are available. A model can omit
 `efforts` if you only want to select its ID.
 
@@ -255,7 +256,9 @@ Before handing off a draft, run `braki run file.braki --plan --verify`
 in its intended folder. Correct missing programs or mismatched settings
 and repeat after revisions. Braki checks local program availability,
 agent startup with `--version`, editing prerequisites and your catalog.
-It sends no prompt, executes no workflow step and cannot verify account
+Relative executable paths are checked against `HEAD` for runs in a fresh worktree
+and against the current directory for in-place runs. Verification sends no
+prompt, executes no workflow step and cannot verify account
 access. Ordinary `--plan` and direct runs do not require a catalog.
 
 ### OpenCode

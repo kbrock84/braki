@@ -213,17 +213,50 @@ class Workflows(Workspace):
         self.assertFalse((self.home / "runs").exists())
 
     def test_agent_effort_arguments(self):
-        for agent, flag in (("claude", "--effort"), ("gpt", "--effort"),
+        for agent, flag in (("claude", "--effort"), ("gpt", "--config"),
                             ("grok", "--reasoning-effort"), ("opencode", None)):
             with self.subTest(agent=agent):
                 self.flow(f'{agent}("Read")(model localdev/tiny, effort high)')
                 args = self.calls()[-1]["args"]
                 expected = "localdev/tiny" if flag else "localdev/tiny#high"
                 self.assertEqual(args[args.index("--model") + 1], expected)
-                if flag:
+                if agent == "gpt":
+                    self.assertNotIn("--effort", args)
+                    configs = [args[i + 1] for i, arg in enumerate(args) if arg == "--config"]
+                    self.assertIn('model_reasoning_effort="high"', configs)
+                elif flag:
                     self.assertEqual(args[args.index(flag) + 1], "high")
                 else:
                     self.assertNotIn("--effort", args)
+
+    @unittest.skipIf(os.name == "nt", "POSIX executable modes")
+    def test_verify_uses_copy_at_head_and_invocation_prefix(self):
+        sub = self.work / "sub"
+        sub.mkdir()
+        check = sub / "checks"
+        check.write_text("#!/bin/sh\nexit 0\n")
+        check.chmod(0o755)
+        (sub / "alias").symlink_to("checks")
+        self.init_repo()
+        graph = sub / "plan.braki"
+        graph.write_text('a = gpt("Edit")(can edit)\nb = run("Test", "./checks")\n{a} > {b}\n')
+
+        def verify(*options, code=0):
+            return invoke("run", graph.name, "--plan", "--verify", *options, cwd=sub, env=self.env, code=code)
+
+        check.rename(sub / "local-only")
+        verify()
+        verify("--here", code=1)
+        graph.write_text(graph.read_text().replace("./checks", "./alias"))
+        verify()
+        graph.write_text(graph.read_text().replace("./alias", "./local-only"))
+        self.assertIn("in HEAD", verify(code=1).stderr)
+        verify("--here")
+        (sub / "local-only").chmod(0o601)
+        if not os.access(sub / "local-only", os.X_OK):
+            verify("--here", code=1)
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(self.home.exists())
 
     def test_verify_checks_paths_and_here(self):
         for path in ("./missing", str(self.work / "missing")):
