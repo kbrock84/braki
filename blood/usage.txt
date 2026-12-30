@@ -20,6 +20,7 @@ braki - diagrams from brackets
       -o <file.json>           save the agent's report instead of opening the editor
   braki run <file.braki>       run its steps, after showing you what they do
   braki harnesses [--json]     list local agent programs and configured model choices
+      --sync-grok             refresh Cursor Unified models from grok models
       --sync-agy              refresh Gemini models and efforts from agy models
       --sync-codex            refresh GPT models and efforts from the Codex app server
   braki guide                  print the language guide, e.g. for an LLM's prompt
