@@ -23,7 +23,7 @@ Keep [the source](diagrams/neoblood-stack.braki) in sync with
 
 ## Local checks
 
-Use Node 22.12+, Clang, LLD and [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28).
+Use Node 22.12+, Clang, LLD and [the pinned Blood compiler](../blood/workspace.blood).
 On Windows, use Ubuntu in WSL for the entire build. On Ubuntu install
 `clang` and `lld` through apt. Download the matching Blood release archive,
 verify it against the release checksums and extract it into its own directory.

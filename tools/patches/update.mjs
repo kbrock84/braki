@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { choose, releases } from './versions.mjs'
+import { choose, releases, latest } from './versions.mjs'
 
 const read = file => readFileSync(file, 'utf8')
 const run = (cmd, args, cwd = '.') => execFileSync(cmd, args, { encoding: 'utf8', cwd }).trim()
@@ -96,10 +96,17 @@ if (run('git', ['diff','--name-only','--',manifest,workspace])) {
   if (compiler !== next && existsSync(worker+'/package.blood')) run(bin, ['pkg','update'], worker)
   if (render && field(read(lock), /name: "render.blood"[^}]*?commit: "([a-f0-9]{40})"/) !== render.commit)
     throw Error('Resolved a different render.blood commit')
-  for (const dep of read(lock).split('LockedDep {').slice(1)) {
+  const locks = [lock]
+  if (allowed.has(worker+'/package.lock')) locks.push(worker+'/package.lock')
+  for (const dep of locks.flatMap(path => read(path).split('LockedDep {').slice(1))) {
     if (dep.includes('github.com/anomalyco/blood.git') && !dep.includes('commit: "'+blood.commit+'"'))
       throw Error('Unexpected Blood dependency revision')
   }
+}
+// Optional editor binaries and client packages stay owned by the editor.
+if (existsSync('tools/update-tools.mjs')) {
+  const { update } = await import(resolve('tools/update-tools.mjs'))
+  for (const path of await update(latest)) allowed.add(path)
 }
 const diff = execFileSync('git', ['diff','--no-ext-diff','--no-color','--',...allowed])
 if (diff.length > 64000) throw Error('Patch too large for automatic updates')

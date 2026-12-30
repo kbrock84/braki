@@ -81,7 +81,7 @@ if [[ -n ${DEPENDENCY_PATCH:-} ]]; then
     [[ -z $(git diff --cached --summary "$before") ]] || die "unexpected file or mode change"
     while IFS= read -r path; do
         case "$path" in
-            tools/blood.sha256|blood/cli/package.blood|blood/workspace.blood|blood/package.lock) ;;
+            tools/blood.sha256|web/package.json|web/package-lock.json|examples/package.json|examples/package-lock.json|blood/cli/package.blood|blood/workspace.blood|blood/package.lock) ;;
             *) die "unexpected dependency path: $path" ;;
         esac
     done < <(git diff --cached --name-only "$before")
