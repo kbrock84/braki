@@ -6,8 +6,14 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  schedule:
+    - cron: '23 6 * * *'
   workflow_dispatch:
     inputs:
+      refresh_patches:
+        description: Test and land available dependency patches on main
+        type: boolean
+        default: false
       publish_npm:
         description: Publish a tested version tag to npm after release approval
         required: false
@@ -18,7 +24,26 @@ permissions:
   contents: read
 
 jobs:
+  pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      patch: ${{ steps.resolve.outputs.patch }}
+      refresh: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_patches)) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_patches))
+        with:
+          persist-credentials: false
+      - id: resolve
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_patches))
+        uses: ./tools/patches
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   linux:
+    needs: pins
+    if: needs.pins.outputs.refresh != 'true' || needs.pins.outputs.patch != ''
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -27,47 +52,45 @@ jobs:
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-musl
             host: x86_64
-            sha: 6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
             host: arm64
-            sha: 657610f36a2c0b04148a651f2f1308f58ef304e11f2991a4b7e0ad2207db1bce
     env:
       BLOOD_CPU: generic
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Prepare the development version
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+        if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && !github.event.deleted) || needs.pins.outputs.patch != '')
         shell: bash
+        env:
+          DEPENDENCY_PATCH: ${{ needs.pins.outputs.patch }}
         run: bash tools/dev-release.sh prepare
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Check patch releases against a local Git remote
         if: matrix.host == 'x86_64'
-        run: bash tools/test-dev-release.sh
+        run: |
+          bash tools/test-dev-release.sh
+          node --test tools/patches/*.test.mjs
       - name: Install Blood and the static C runtime
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld musl-dev
-          cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-${{ matrix.host }}.tar.gz
-          echo '${{ matrix.sha }}  blood.tar.gz' | sha256sum -c -
-          mkdir blood-toolchain
-          tar -xzf blood.tar.gz -C blood-toolchain
-          echo "$RUNNER_TEMP/blood-toolchain" >> "$GITHUB_PATH"
+          bash tools/install-blood.sh
       - name: Compile the static CLI
         run: |
           node blood/assets.mjs
           mkdir -p target/blood
           cd blood
           blood pkg fetch
+          git diff --exit-code -- package.lock cli/package.blood workspace.blood
           blood check
           BLOOD_MUSL_SYSROOT=/ blood --frozen build braki_cli.main --target ${{ matrix.target }} --release -o ../target/blood/braki
       - run: node npm/smoke.mjs ${{ matrix.target }} target/blood/braki
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}
           path: target/blood/braki
@@ -80,7 +103,7 @@ jobs:
           for triple in {x86_64,aarch64}-{apple-darwin,pc-windows-msvc}; do
             blood --frozen build braki_cli.main --target "$triple" --release --emit ir -o "../target/ir/$triple"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.host == 'x86_64'
         with:
           name: ir
@@ -88,7 +111,7 @@ jobs:
           if-no-files-found: error
       - if: matrix.host == 'x86_64'
         run: bash npm/notices.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.host == 'x86_64'
         with:
           name: notices
@@ -101,7 +124,7 @@ jobs:
           node .github/ci.mjs
 
   native:
-    needs: linux
+    needs: [pins, linux]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -112,17 +135,19 @@ jobs:
           - { os: macos-15-intel, target: x86_64-apple-darwin, exe: braki }
           - { os: macos-latest, target: aarch64-apple-darwin, exe: braki }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Prepare the development version
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+        if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && !github.event.deleted) || needs.pins.outputs.patch != '')
         shell: bash
+        env:
+          DEPENDENCY_PATCH: ${{ needs.pins.outputs.patch }}
         run: bash tools/dev-release.sh prepare
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ir
           path: target/ir
@@ -138,29 +163,31 @@ jobs:
           & ./bootstrap.ps1
           Rename-Item -LiteralPath blood0.exe -NewName braki.exe
       - run: node npm/smoke.mjs ${{ matrix.target }} target/ir/${{ matrix.target }}/${{ matrix.exe }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}
           path: target/ir/${{ matrix.target }}/${{ matrix.exe }}
           if-no-files-found: error
 
   package:
-    needs: native
+    needs: [pins, native]
     runs-on: ubuntu-latest
     outputs:
       channel: ${{ steps.packages.outputs.channel }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Prepare the development version
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+        if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && !github.event.deleted) || needs.pins.outputs.patch != '')
         shell: bash
+        env:
+          DEPENDENCY_PATCH: ${{ needs.pins.outputs.patch }}
         run: bash tools/dev-release.sh prepare
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "{x86_64-*,aarch64-*,notices}"
           path: artifacts
@@ -184,7 +211,7 @@ jobs:
           npm install "$tarballs/braki-linux-x64-$version.tgz" "$tarballs/braki-cli-$version.tgz"
           test "$(./node_modules/.bin/braki --version)" = "braki $version"
           echo '[a] > [b]' | ./node_modules/.bin/braki - -o - | grep '<svg' > /dev/null
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm
           path: tarballs
@@ -192,16 +219,18 @@ jobs:
           if-no-files-found: error
 
   development:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
-    needs: package
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && !github.event.deleted) || needs.pins.outputs.patch != '')
+    needs: [pins, package]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Commit the tested patch and tag it atomically
+        env:
+          DEPENDENCY_PATCH: ${{ needs.pins.outputs.patch }}
         run: bash tools/dev-release.sh publish
 
   publish:
@@ -218,14 +247,14 @@ jobs:
       contents: read
       id-token: write # npm exchanges this job's GitHub identity for publish access.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: npm
           path: tarballs

@@ -8,12 +8,9 @@ runs:
       run: |
         set -euo pipefail
         mkdir -p "$RUNNER_TEMP/braki-bin"
-        cd "$RUNNER_TEMP/braki-bin"
-        curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz
-        echo '6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  blood.tar.gz' | sha256sum -c -
-        tar -xzf blood.tar.gz
-        export PATH="$PWD:$PATH"
         cd "$GITHUB_ACTION_PATH/../.."
+        compiler=$(bash tools/install-blood.sh)
+        export PATH="$compiler:$PATH"
         node blood/assets.mjs
         cd blood
         blood pkg fetch
@@ -44,7 +41,7 @@ runs:
         node "$GITHUB_ACTION_PATH/change.mjs" "$base" "$head" "$RUNNER_TEMP/braki-change"
 
     - id: artifact
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: braki-change
         path: ${{ runner.temp }}/braki-change/
