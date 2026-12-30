@@ -4,7 +4,7 @@ The `braki` package compiles diagram text, validates workflow graphs and renders
 
 ## Add the library
 
-With Blood 0.0.25, use the full commit ID of a revision containing this directory. Run this in the consuming package, replacing `COMMIT` with that 40-character ID.
+With Blood 0.0.28, use the full commit ID of a revision containing this directory. Run this in the consuming package, replacing `COMMIT` with that 40-character ID.
 
 ```sh
 blood pkg add github:kbrock84/braki@COMMIT --path=blood/braki
@@ -33,7 +33,7 @@ The final argument of each call enables the standalone safe mode. Render options
 
 ## Build the native CLI
 
-Use [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25), Clang, LLD and Node 22.12+ in Linux or WSL. Start in the repository root.
+Use [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28), Clang, LLD and Node 22.12+ in Linux or WSL. Start in the repository root.
 
 ```sh
 node blood/assets.mjs

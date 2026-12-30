@@ -89,7 +89,7 @@ For agents that can generate a complete image URL, the [local renderer](../previ
 
 Linux x64 runs the full graph against the static Blood CLI. The release workflow also checks the other five binaries natively and installs the packaged CLI on Linux before any tag can publish.
 
-To reproduce the graph, use Linux or WSL with Python 3, Git, Node 22.12+, Blood 0.0.25, Clang and LLD. Review the graph in a trusted checkout first.
+To reproduce the graph, use Linux or WSL with Python 3, Git, Node 22.12+, Blood 0.0.28, Clang and LLD. Review the graph in a trusted checkout first.
 
 ```sh
 npm --prefix examples ci
