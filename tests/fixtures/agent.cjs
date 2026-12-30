@@ -2,6 +2,28 @@ const fs = require('fs'), path = require('path');
 const [kind, ...args] = process.argv.slice(2);
 if (kind === 'opencode' && args[0] === '--version') console.log('opencode v2.6.7');
 if (args[0] === '--version') process.exit(fs.existsSync(path.join(__dirname, kind + '.broken')) ? 1 : 0);
+if (kind === 'codex' && args[0] === 'app-server') {
+  const reply = (id, result) => console.log(JSON.stringify({ id, result }));
+  const model = (name, hidden = false) => ({
+    id: 'picker-' + name, model: name, hidden, displayName: 'Luna',
+    supportedReasoningEfforts: ['low', 'max'].map(reasoningEffort => ({ reasoningEffort }))
+  });
+  require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+    const { id, method, params } = JSON.parse(line);
+    fs.appendFileSync(path.join(__dirname, 'discovery.txt'), method + '\n');
+    if (method === 'initialize') return reply(id, {});
+    if (method === 'initialized') return console.log('{"method":"ready"}');
+    if (method !== 'model/list' || params.includeHidden) process.exit(1);
+    if (!params.cursor) return reply(id, {
+      data: [model('gpt-6-luna'), model('hidden', true)], nextCursor: 'page "two"'
+    });
+    if (params.cursor !== 'page "two"') process.exit(2);
+    if (process.env.TEST_CODEX === 'error') return console.log(JSON.stringify({ id, error: { message: 'private notice' } }));
+    const name = process.env.TEST_CODEX || 'gpt-5.6-luna';
+    reply(id, { data: [model(name)], nextCursor: null });
+  });
+  return;
+}
 const after = name => args[args.indexOf(name) + 1];
 const prompt = args.includes('--prompt-file') ? fs.readFileSync(after('--prompt-file'), 'utf8') : fs.readFileSync(0, 'utf8');
 fs.appendFileSync(path.join(__dirname, 'calls.txt'), JSON.stringify({ kind, args, prompt }) + '\n');
