@@ -213,12 +213,18 @@ class Workflows(Workspace):
         self.assertFalse((self.home / "runs").exists())
 
     def test_codex_model_snapshot(self):
-        def models(*args, code=0):
+        def models(*args, code=0, override=False):
             result = invoke("harnesses", "--json", *args, cwd=self.work, env=self.env, code=code)
             if code:
                 self.assertNotIn("private notice", result.stderr)
                 return
-            return json.loads(result.stdout)["harnesses"][0]["models"]
+            self.assertEqual(result.stderr, "")
+            payload = json.loads(result.stdout)
+            if "--sync-codex" in args:
+                self.assertIs(payload["codexOverride"], override)
+            else:
+                self.assertNotIn("codexOverride", payload)
+            return payload["harnesses"][0]["models"]
 
         calls = self.bin / "discovery.txt"
         self.assertEqual(models(), [])
@@ -248,12 +254,16 @@ class Workflows(Workspace):
         manual = self.home / "models.json"
         manual.write_text('{"claude":[{"id":"other"}]}')
         self.assertEqual(models(), expected)
+        self.assertEqual(models("--sync-codex"), expected)
         for choices in ([], [dict(id="custom", efforts=[])]):
             original = json.dumps({"gpt": choices})
             manual.write_text(original)
-            self.assertEqual(models("--sync-codex"), choices)
+            self.assertEqual(models("--sync-codex", override=True), choices)
+            self.assertEqual(models(), choices)
             self.assertEqual(manual.read_text(), original)
             self.flow(step, *check, code=1)
+        human = invoke("harnesses", "--sync-codex", cwd=self.work, env=self.env)
+        self.assertIn("models.json still takes precedence", human.stderr)
         self.flow(step, "--sync-codex", code=2)
 
     def test_agent_effort_arguments(self):

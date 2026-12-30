@@ -41,22 +41,21 @@ priv fn validate_models(agent:str,models:Vec<HarnessModel>,path:str) fails {brak
     }
 }
 
-priv fn model_catalog(include_gpt:bool,refresh:bool=false)->Map<str,Vec<HarnessModel>> needs {std.sys.Host} fails {braki.RunError} {
+priv fn model_catalog(include_gpt:bool,refresh:bool=false)->(Map<str,Vec<HarnessModel>>,bool) needs {std.sys.Host} fails {braki.RunError} {
     let home=run_home()?
     let catalog=read_catalog("$home/models.json")?
     let file="$home/codex-models.json"
     if refresh {sync_codex(home,file)?}
-    if include_gpt && catalog.get_view("gpt").is_none() {
+    let manual=catalog.get_view("gpt").is_some()
+    if include_gpt && !manual {
         let cached=read_catalog(file)?
         if cached.lookup("gpt") is .Some(models) {catalog.insert("gpt",move models)}
-    } else if refresh {
-        std.sys.Stdio.eprintln("Codex snapshot refreshed. The gpt entry in models.json still takes precedence.")
     }
-    catalog
+    (catalog,manual)
 }
 
 priv fn list_harnesses(json:bool,refresh:bool)->u8 needs {std.sys.Host} fails {braki.RunError} {
-    let catalog=model_catalog(true,refresh)?
+    let (catalog,manual)=model_catalog(true,refresh)?
     let rows:Vec<Harness> = []
     let text=""
     for agent in ["gpt","claude","grok","opencode"] {
@@ -74,7 +73,13 @@ priv fn list_harnesses(json:bool,refresh:bool)->u8 needs {std.sys.Host} fails {b
         }
         rows.push(Harness {agent:agent.clone(),program,installed,models})
     }
-    if json {return cli_print("{\"harnesses\":${std.json.encode(rows)}}\n")}
+    if json {
+        let status=if refresh {",\"codexOverride\":$manual"} else {""}
+        return cli_print("{\"harnesses\":${std.json.encode(rows)}$status}\n")
+    }
+    if refresh && manual {
+        std.sys.Stdio.eprintln("Codex snapshot refreshed. The gpt entry in models.json still takes precedence.")
+    }
     cli_print(text)
 }
 
@@ -83,7 +88,7 @@ priv fn verify_models(plan:braki.RunPlan) needs {std.sys.Host} fails {braki.RunE
     for i in plan.used {
         if plan.steps[i].kind=="gpt" && plan.steps[i].node.model!="" {gpt=true;break}
     }
-    let catalog=model_catalog(gpt)?
+    let (catalog,_)=model_catalog(gpt)?
     for i in plan.used {
         let s=plan.steps[i]
         if s.node.model=="" {continue}
