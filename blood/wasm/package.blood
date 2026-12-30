@@ -1,6 +1,6 @@
 Package {
     name: "braki_wasm"
-    version: "0.1.0-beta.1"
+    version: "0.1.1-dev"
     caps: []
     ffi: .Some { value: Ffi { symbols: ["inspect_source"] } }
     deps: [Dep { name: "braki", caps: [] }]
