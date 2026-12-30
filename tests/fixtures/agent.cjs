@@ -11,7 +11,12 @@ if (kind === 'codex' && args[0] === 'app-server') {
   require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
     const { id, method, params } = JSON.parse(line);
     fs.appendFileSync(path.join(__dirname, 'discovery.txt'), method + '\n');
-    if (method === 'initialize') return reply(id, {});
+    if (method === 'initialize') {
+      if (process.env.EXPECT_BRAKI_VERSION) {
+        require('node:assert/strict').equal(params.clientInfo.version, process.env.EXPECT_BRAKI_VERSION);
+      }
+      return reply(id, {});
+    }
     if (method === 'initialized') return console.log('{"method":"ready"}');
     if (method !== 'model/list' || params.includeHidden) process.exit(1);
     if (!params.cursor) return reply(id, {

@@ -226,6 +226,7 @@ class Workflows(Workspace):
                 self.assertNotIn("codexOverride", payload)
             return payload["harnesses"][0]["models"]
 
+        self.env["EXPECT_BRAKI_VERSION"] = invoke("--version").stdout.strip().split()[1]
         calls = self.bin / "discovery.txt"
         self.assertEqual(models(), [])
         self.assertFalse(calls.exists())

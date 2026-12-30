@@ -7,6 +7,12 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_npm:
+        description: Publish a tested version tag to npm after release approval
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,9 +38,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Prepare the development version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+        shell: bash
+        run: bash tools/dev-release.sh prepare
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check patch releases against a local Git remote
+        if: matrix.host == 'x86_64'
+        run: bash tools/test-dev-release.sh
       - name: Install Blood and the static C runtime
         run: |
           sudo apt-get update
@@ -102,6 +115,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Prepare the development version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+        shell: bash
+        run: bash tools/dev-release.sh prepare
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -132,6 +149,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare the development version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+        shell: bash
+        run: bash tools/dev-release.sh prepare
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -162,8 +185,26 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
+  development:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Commit the tested patch and tag it atomically
+        run: bash tools/dev-release.sh publish
+
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # A workflow-created tag does not trigger a second push workflow. A
+    # manual run on that exact tag can request the ordinary release approval.
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      ((github.event_name == 'push' && !github.event.deleted && !endsWith(github.ref, '-dev')) ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish_npm))
     needs: package
     runs-on: ubuntu-latest
     environment: release

@@ -1,12 +1,19 @@
 diagram[Braki distribution](down)
-cli = [Blood CLI | Frozen dependencies](round red)
+main = [Push to main | Prepare the next patch-dev](round red)
+review = [PR or manual rehearsal | Keep the checked-in version](round)
+tag = [Release tag | Push or request npm publication](round orange)
+cli = [Blood CLI | One version across four packages](round red)
 linux = [Static musl | Linux x64 + arm64](round teal)
 ir = [Blood LLVM IR | Native C sources](round)
 mac = [Clang + Apple SDK | macOS x64 + arm64](round teal)
 win = [Clang + Windows SDK | Windows x64 + arm64](round teal)
 smoke = [Native checks | CPU, SVG and workflow](round)
 pack = [npm rehearsal | Pack seven, install and run](round)
-publish = [Approved version tag | Publish CLI last](round orange)
+dev = [Main still current | Push commit + annotated tag](round red)
+publish = [Approved npm tag | Publish to npm, CLI last](round orange)
+{main}, {review}, {tag} > {cli}
 {cli} > {linux}, {ir}
 {ir} > {mac}, {win}
-{linux}, {mac}, {win} > {smoke} > {pack} > {publish}
+{linux}, {mac}, {win} > {smoke} > {pack}
+{pack} > {dev}
+{pack} > {publish}
