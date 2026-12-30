@@ -125,7 +125,7 @@ class Workspace(unittest.TestCase):
         self.env.pop("BRAKI_EDITOR_ORIGIN", None)
         shutil.copy(FIXTURES / "agent.cjs", self.bin)
         (self.bin / "show.cjs").write_text("console.log(JSON.stringify(process.argv.slice(2)))")
-        for kind in ("claude", "codex", "grok", "opencode", "show"):
+        for kind in ("claude", "codex", "grok", "opencode", "agy", "show"):
             script, arg = ("show.cjs", "") if kind == "show" else ("agent.cjs", kind)
             stub = self.bin / kind
             if os.name == "nt":
@@ -269,7 +269,7 @@ class Workflows(Workspace):
 
     def test_agent_effort_arguments(self):
         for agent, flag in (("claude", "--effort"), ("gpt", "--config"),
-                            ("grok", "--reasoning-effort"), ("opencode", None)):
+                            ("grok", "--reasoning-effort"), ("agy", "--effort"), ("opencode", None)):
             with self.subTest(agent=agent):
                 self.flow(f'{agent}("Read")(model localdev/tiny, effort high)')
                 args = self.calls()[-1]["args"]
@@ -328,6 +328,57 @@ class Workflows(Workspace):
                      'gpt("Check")(model one, effort high, effort low)'):
             self.flow(step, "--plan", code=1)
         self.assertEqual(self.calls(), [])
+
+    def test_agy_inventory(self):
+        def inventory(*flags, code=0):
+            out = invoke("harnesses", "--json", *flags, cwd=self.work, env=self.env, code=code)
+            if not code:
+                return next(h for h in json.loads(out.stdout)["harnesses"] if h["agent"] == "agy")
+        self.assertEqual(inventory(), dict(agent="agy", program="agy", installed=True, models=[]))
+        models = [dict(id="gemini-demo", efforts=["low", "high"]), dict(id="plain-id", efforts=[])]
+        self.assertEqual(inventory("--sync-agy")["models"], models)
+        for order in ("plain-id\tSimple\nplain-id-high\tSimple (High)", "plain-id-high\tSimple (High)\nplain-id\tSimple"):
+            self.env["AGY_FIXTURE"] = order
+            self.assertEqual(inventory("--sync-agy")["models"], [dict(id="plain-id", efforts=["high"])])
+        del self.env["AGY_FIXTURE"]
+        self.assertEqual(inventory("--sync-agy")["models"], models)
+        for broken in ("not a catalog", "bad id\tText", "same\tone\nsame\ttwo"):
+            self.env["AGY_FIXTURE"] = broken
+            inventory("--sync-agy", code=2)
+            self.assertEqual(inventory()["models"], models)
+        step = 'agy("Check")(model gemini-demo, effort high)'
+        self.flow(step, "--verify", "--plan")
+        self.flow(step.replace("high", "max"), "--verify", "--plan", code=1)
+        (self.home / "models.json").write_text('{"agy":[]}')
+        self.assertEqual(inventory()["models"], [])
+        self.flow(step, "--sync-agy", code=2)
+        self.assertEqual(self.calls(), [])
+
+    def test_agy_workflow(self):
+        self.init_repo()
+        out = self.flow("""a = prompt("Review", "REVIEW files")(model gemini-demo, effort low)
+b = agy("Revise", "WRITE ${a}")(can edit)
+{a:not yet} > {b}
+{a:good} > [Done]""", "--agent", "agy", "--json")
+        read, write = self.calls()
+        self.assertEqual(write["prompt"], "WRITE round 1")
+        self.assertFalse((self.work / "made.txt").exists())
+        self.assertNotIn("secret-token-123", out.stdout + out.stderr)
+        results = [r for r in map(json.loads, out.stdout.splitlines()) if r["event"] == "finished"]
+        self.assertEqual([(r["result"], r["tokens"]) for r in results], [("round 1", 15), ("agy was here", 15)])
+        for call in (read, write):
+            args = call["args"]
+            self.assertIn("--disable-slash-commands", args)
+            self.assertNotIn("--dangerously-skip-permissions", args)
+            self.assertNotIn(call["prompt"], args)
+            deny = json.loads(args[args.index("--settings")+1])["permissions"]["deny"]
+            self.assertIn("command(*)", deny)
+            self.assertIn("mcp(*)", deny)
+            self.assertEqual("write_file(*)" in deny, call is read)
+            self.assertEqual("accept-edits" in args, call is write)
+        for bad in ["FAIL", "DUPLICATE"]:
+            self.flow(f'agy("Test", "{bad}")', code=1)
+        self.flow('a = agy("Check", "NO_SCHEMA")\n{a:yes} > [Done]', code=1)
 
     def test_opencode(self):
         self.init_repo()

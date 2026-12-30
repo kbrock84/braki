@@ -10,7 +10,14 @@ priv struct RunFeed {
 priv fn run_message(mut feed:RunFeed,line:str) {
     let event=std.json.Cursor.new(line)
     let kind=event.str_or("type","") ?? return
-    if feed.kind=="opencode" {
+    if feed.kind=="agy" {
+        if (event.str_or("event","") ?? "")!="step_update" {return}
+        let step=event.field("step_update") ?? return
+        if (step.str_or("step_type","") ?? "")!="agent_response" {return}
+        let delta=step.str_or("text_delta","") ?? return
+        if delta=="" {return}
+        feed.text.push(delta)
+    } else if feed.kind=="opencode" {
         if kind=="step_start" {feed.text="";return}
         if kind!="text" {return}
         let part=event.field("part") ?? return

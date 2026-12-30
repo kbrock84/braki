@@ -1,7 +1,7 @@
 namespace braki_cli
 
 priv fn agent_program(agent:str)->str {
-    match agent { "claude"=>"claude", "gpt"=>"codex", "grok"=>"grok", "opencode"=>"opencode", _=>"" }
+    match agent { "claude"=>"claude", "gpt"=>"codex", "grok"=>"grok", "agy"=>"agy", "opencode"=>"opencode", _=>"" }
 }
 
 priv fn run_note(path:str, text:str) needs {std.sys.Fs} fails {braki.RunError} {
@@ -20,6 +20,8 @@ priv fn agent_command(agent:str, edit:bool, model:str, effort:str, schema:str, p
         args=["codex","exec","--json","--ephemeral","--skip-git-repo-check","--color","never",
             "--sandbox",if edit {"workspace-write"} else {"read-only"},"--ignore-user-config",
             "--ignore-rules","--config","web_search=\"disabled\""]
+    } else if agent=="agy" {
+        args=agy_command(edit)
     } else if agent=="opencode" {
         args=["opencode","run","--standalone","--format","json","--agent",opencode_agent(edit)]
     } else if agent=="grok" {
@@ -58,13 +60,14 @@ priv fn agent_command(agent:str, edit:bool, model:str, effort:str, schema:str, p
 
 // Only retain the assistant's answer, never startup logs, tool events or raw stderr.
 priv fn agent_reply(agent:str, bytes:str, choices:Vec<str>, other:bool)->braki.RunValue fails {braki.RunError} {
-    let title=if agent=="gpt" {"Codex"} else if agent=="claude" {"Claude"} else if agent=="opencode" {"OpenCode"} else {"Grok"}
-    let (result,data)=if agent=="opencode" {(opencode_reply(bytes)?,"")} else {agent_messages(agent,title,bytes)?}
+    let title=if agent=="gpt" {"Codex"} else if agent=="claude" {"Claude"} else if agent=="opencode" {"OpenCode"} else if agent=="agy" {"Gemini (agy)"} else {"Grok"}
+    let (result,data)=if agent=="agy" {agy_reply(bytes,!choices.is_empty())?}
+        else if agent=="opencode" {(opencode_reply(bytes)?,"")} else {agent_messages(agent,title,bytes)?}
     if !choices.is_empty() {
         if data=="" { data=result.result.trim() }
         let answer=""
-        if agent=="opencode" {
-            let invalid=braki.RunError {message:"OpenCode returned an invalid decision"}
+        if agent=="opencode" || agent=="agy" {
+            let invalid=braki.RunError {message:"$title returned an invalid decision"}
             let decision=std.json.decode<Map<str,str>>(data) ?? fail invalid
             if decision.len()!=2 {fail invalid}
             answer=decision.get("answer") ?? fail invalid
@@ -157,8 +160,8 @@ priv fn agent_work(task:AgentTask, text:str, stop:std.sync.Atomic<u64>,events:st
     }
     let args=agent_command(task.agent,task.edit,task.model,task.effort,schema,task.prefix)?
     if feed.kind=="claude" && task.choices.is_empty() {args.push("--include-partial-messages")}
-    let grok=task.agent=="grok"
-    let output=run_child(args,task.folder,if grok {""} else {prompt},task.minutes,task.env,stop,events,feed)?
+    let input=match task.agent { "grok"=>"", "agy"=>agy_input(prompt), _=>prompt.clone() }
+    let output=run_child(args,task.folder,input,task.minutes,task.env,stop,events,feed)?
     let result=agent_reply(task.agent,output.stdout,task.choices,task.other)?
     let exit=run_code(output.status)
     if exit!=0 {fail braki.RunError {message:"${task.agent} exited with status $exit"}}

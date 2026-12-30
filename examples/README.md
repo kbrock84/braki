@@ -21,9 +21,10 @@ These also do what they show. Each asks before starting work.
 
 | File                               | What it does                                                             | What it needs                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| [agy.braki](agy.braki) | two Gemini reviews feed an automated decision ([diagram](agy.svg)) | Antigravity CLI with `agy login` |
 | [opencode.braki](opencode.braki) | two read-only reviews join at a human decision ([diagram](opencode.svg)) | OpenCode v2 with a configured model |
 | [opencode-edit.braki](opencode-edit.braki) | plan, [approve a change](opencode-edit.svg), edit and review the result | OpenCode v2 with a configured model and a Git checkout |
-| [first-run.braki](first-run.braki) | an agent describes the folder you're in, and you say if that's right      | `claude`, `codex`, `grok` or `opencode`                                                     |
+| [first-run.braki](first-run.braki) | an agent describes the folder you're in, and you say if that's right      | `claude`, `codex`, `grok`, `opencode` or `agy`                                                     |
 | [ticket.braki](ticket.braki)       | investigates a ticket, fixes it, tests it, reviews it, and asks you      | `claude`, `codex`, `grok` and a Braki checkout with Node and Blood  |
 | [editor-review.braki](editor-review.braki) | reviews editing, file integrity and run permissions in parallel, then asks for a decision | the Braki repository and one supported agent |
 

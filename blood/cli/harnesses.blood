@@ -41,24 +41,40 @@ priv fn validate_models(agent:str,models:Vec<HarnessModel>,path:str) fails {brak
     }
 }
 
-priv fn model_catalog(include_gpt:bool,refresh:bool=false)->(Map<str,Vec<HarnessModel>>,bool) needs {std.sys.Host} fails {braki.RunError} {
-    let home=run_home()?
-    let catalog=read_catalog("$home/models.json")?
-    let file="$home/codex-models.json"
-    if refresh {sync_codex(home,file)?}
-    let manual=catalog.get_view("gpt").is_some()
-    if include_gpt && !manual {
-        let cached=read_catalog(file)?
-        if cached.lookup("gpt") is .Some(models) {catalog.insert("gpt",move models)}
-    }
-    (catalog,manual)
+priv fn save_models(agent:str,home:str,file:str,models:Vec<HarnessModel>) needs {std.sys.Host} fails {braki.RunError} {
+    if models.is_empty() {fail braki.RunError {message:"$agent returned no visible models"}}
+    validate_models(agent,models,"$agent model list")?
+    let raw="{\"$agent\":${std.json.encode(models)}}\n"
+    if raw.len()>65536 {fail braki.RunError {message:"$agent model list exceeds 64 KiB"}}
+    run_dir(home)?
+    let version=if (try project_read(file)) is .Ok(previous) {file_version(previous)} else {""}
+    if !project_save(file,raw,version) {fail braki.RunError {message:"could not save $file"}}
 }
 
-priv fn list_harnesses(json:bool,refresh:bool)->u8 needs {std.sys.Host} fails {braki.RunError} {
-    let (catalog,manual)=model_catalog(true,refresh)?
+priv fn model_catalog(agents:Set<str>,refresh:bool=false,agy:bool=false)->(Map<str,Vec<HarnessModel>>,bool,bool) needs {std.sys.Host} fails {braki.RunError} {
+    let home=run_home()?
+    let catalog=read_catalog("$home/models.json")?
+    let manual=catalog.get_view("gpt").is_some()
+    let manual_agy=catalog.get_view("agy").is_some()
+    if refresh {sync_codex(home,"$home/codex-models.json")?}
+    if agy {sync_agy(home,"$home/agy-models.json")?}
+    for agent in ["gpt","agy"] {
+        if !agents.contains(agent) || catalog.get_view(agent).is_some() {continue}
+        let name=agent_program(agent)
+        let cached=read_catalog("$home/$name-models.json")?
+        if cached.lookup(agent) is .Some(models) {catalog.insert(agent.clone(),move models)}
+    }
+    (catalog,manual,manual_agy)
+}
+
+priv fn list_harnesses(json:bool,refresh:bool,agy:bool)->u8 needs {std.sys.Host} fails {braki.RunError} {
+    let agents=Set.new<str>()
+    agents.insert("gpt")
+    agents.insert("agy")
+    let (catalog,manual,manual_agy)=model_catalog(agents,refresh,agy)?
     let rows:Vec<Harness> = []
     let text=""
-    for agent in ["gpt","claude","grok","opencode"] {
+    for agent in ["gpt","claude","grok","opencode","agy"] {
         let program=agent_program(agent)
         let installed=std.sys.which(program,.AllowScripts).is_some()
         let models=catalog.lookup(agent) ?? []
@@ -75,8 +91,10 @@ priv fn list_harnesses(json:bool,refresh:bool)->u8 needs {std.sys.Host} fails {b
     }
     if json {
         let status=if refresh {",\"codexOverride\":$manual"} else {""}
+        if agy {status.push(",\"agyOverride\":$manual_agy")}
         return cli_print("{\"harnesses\":${std.json.encode(rows)}$status}\n")
     }
+    if agy && manual_agy {std.sys.Stdio.eprintln("agy snapshot refreshed. The agy entry in models.json still takes precedence.")}
     if refresh && manual {
         std.sys.Stdio.eprintln("Codex snapshot refreshed. The gpt entry in models.json still takes precedence.")
     }
@@ -84,11 +102,11 @@ priv fn list_harnesses(json:bool,refresh:bool)->u8 needs {std.sys.Host} fails {b
 }
 
 priv fn verify_models(plan:braki.RunPlan) needs {std.sys.Host} fails {braki.RunError} {
-    let gpt=false
+    let agents=Set.new<str>()
     for i in plan.used {
-        if plan.steps[i].kind=="gpt" && plan.steps[i].node.model!="" {gpt=true;break}
+        if plan.steps[i].node.model!="" {agents.insert(plan.steps[i].kind.clone())}
     }
-    let (catalog,_)=model_catalog(gpt)?
+    let (catalog,_,_)=model_catalog(agents)?
     for i in plan.used {
         let s=plan.steps[i]
         if s.node.model=="" {continue}

@@ -29,8 +29,18 @@ if (kind === 'codex' && args[0] === 'app-server') {
   });
   return;
 }
+if (kind === 'agy' && args[0] === 'models') {
+  console.log(process.env.AGY_FIXTURE || 'gemini-demo-low\tGemini Demo (Low)\ngemini-demo-high\tGemini Demo (High)\nplain-id\tSimple');
+  return;
+}
 const after = name => args[args.indexOf(name) + 1];
-const prompt = args.includes('--prompt-file') ? fs.readFileSync(after('--prompt-file'), 'utf8') : fs.readFileSync(0, 'utf8');
+let prompt = args.includes('--prompt-file') ? fs.readFileSync(after('--prompt-file'), 'utf8') : fs.readFileSync(0, 'utf8');
+if (kind === 'agy') {
+  if (after('--input-format') !== 'stream-json' || after('--output-format') !== 'stream-json') process.exit(1);
+  const input = JSON.parse(prompt);
+  if (input.event !== 'user') process.exit(1);
+  prompt = input.message.content;
+}
 fs.appendFileSync(path.join(__dirname, 'calls.txt'), JSON.stringify({ kind, args, prompt }) + '\n');
 const rounds = fs.readFileSync(path.join(__dirname, 'calls.txt'), 'utf8').split('\n').filter(l => l.includes('REVIEW')).length;
 if (prompt.includes('BREAK')) {
@@ -48,6 +58,13 @@ const text = prompt.startsWith('SAY ') ? prompt.slice(4) : `${kind} was here`;
 const usage = { input_tokens: 10, output_tokens: 5, total_tokens: 15 };
 if (kind === 'claude') console.log('{"type":"system","env":"secret-token-123"}\n' + JSON.stringify({ type: 'result', is_error: false, result: text, structured_output: decides ? data : undefined, usage }));
 if (kind === 'grok') console.log('secret-token-123\n' + JSON.stringify({ type: 'result', is_error: false, result: decides ? JSON.stringify(data) : text, usage }));
+if (kind === 'agy') {
+  console.log(JSON.stringify({event:'step_update', step_update:{step_type:'tool', text_delta:'secret-token-123'}}));
+  const result = {status:prompt === 'FAIL' ? 'FAILED' : 'SUCCESS', response:text, usage};
+  if (decides && args.includes('--json-schema') && !prompt.includes('NO_SCHEMA')) result.structured_output = data;
+  console.log(JSON.stringify({event:'result', result}));
+  if (prompt === 'DUPLICATE') console.log(JSON.stringify({event:'result', result}));
+}
 if (kind === 'opencode') {
   const agent = after('--agent');
   const rules = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).agents[agent].permissions;

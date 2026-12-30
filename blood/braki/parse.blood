@@ -123,7 +123,7 @@ priv fn parse_item(mut p:Scanner, mut data:Parsed, name:str, parent:str, path:st
         label_end=label_start+n.label.len()
         n.details=parts.slice(1,parts.len())
     } else if call_at(p.src,gap(p.src,p.pos)) {
-        if !" input prompt claude gpt grok opencode run ask ".contains(" $kind ") {
+        if !" input prompt claude gpt grok opencode agy run ask ".contains(" $kind ") {
             fail Fault {at:start,message:"there is no step called '$kind'"}
         }
         n.step=true

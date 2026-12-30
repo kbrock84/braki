@@ -354,11 +354,15 @@ The first only needs one of the agents. The ticket example needs all three, and 
 
 <img src="examples/ticket.svg" alt="An agent workflow that investigates, fixes, tests and reviews" height="620">
 
-Braki uses the installed `claude`, `codex`, `grok` and `opencode` (v2) CLIs.
+Braki uses the installed `claude`, `codex`, `grok`, `opencode` (v2) and `agy` CLIs.
 Each agent step can [choose its own model, effort and edit permission](docs/guide.md#choosing-a-harness-model-and-effort).
 Refresh Codex models with `braki harnesses --sync-codex`. List local
 choices with `braki harnesses --json`, then check a draft with
 `braki run flow.braki --plan --verify` before sending any prompts.
+For [Gemini via Antigravity](examples/agy.braki), sign in with `agy login`.
+Run `braki harnesses --sync-agy` to see available models and efforts.
+See [Gemini workflow settings](docs/guide.md#gemini-via-agy).
+
 Try the OpenCode [parallel review](examples/opencode.braki) or
 [approve a change](examples/opencode-edit.braki) in a separate Git worktree.
 [The guide](docs/guide.md#steps-that-run) covers the steps and what a script can return.
@@ -382,7 +386,7 @@ Know what it doesn't do:
 - A script you allow can do anything you can. Braki asks; it doesn't sandbox. "Always" also doesn't notice changes in files that a script loads by itself, so `npm test` may run something new tomorrow.
 - Agents can read files outside the folder, and send what they read to their provider.
 - An agent can be talked into things by what it reads. Keep an `ask` in front of anything you can't undo.
-- Codex is held to its permissions by the operating system. Claude, OpenCode, and Grok on Windows, are held to them only by the tools they're given.
+- Codex is held to its permissions by the operating system. Claude, OpenCode, agy, and Grok on Windows, are held to them only by the tools they're given.
 
 Without anyone there to answer, such as in CI, pass `--yes` for the plan and `--allow "blood test"` for each script. `--json` prints what happens as JSON lines. Everything the steps said is kept in `~/.braki/runs`.
 

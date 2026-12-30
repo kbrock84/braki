@@ -67,7 +67,7 @@ To start from an existing flow, select a block and choose **Upstream** or **Down
 Open **Codebase map** and choose **Explore Braki** to try an investigation of this editor. Choose **Architecture overview** for the system’s purpose, responsibilities, open questions and flows. Select **Run an AI step** to follow a request across process boundaries. **Validate a diagram** opens the two components inside the editor.
 
 ## Generate a report
-Run these commands at the repository root. The first prints the instructions. The second asks before starting an installed agent. Choose ¦gpt¦ for Codex, ¦claude¦, ¦grok¦ or ¦opencode¦.
+Run these commands at the repository root. The first prints the instructions. The second asks before starting an installed agent. Choose ¦gpt¦ for Codex, ¦claude¦, ¦grok¦, ¦opencode¦ or ¦agy¦ for Gemini.
 
 ~~~sh
 braki architecture . --agent gpt --plan
@@ -262,7 +262,7 @@ Keep the default cap of **30** seconds and approve the canary. The six delays ad
 Open Issue triage, connect the CLI and save a copy to its folder. Click Run, review the steps, then open the local run. Approve the plan in the separate live page and answer the questions there. That page can stop the workflow and display results. Check the terminal for the private live link or missing programs.
 
 ## Choose a model and file access
-Open the properties of an agent block and choose OpenCode, Claude, Codex, Grok or the default AI agent. Leave **Model** empty for the configured default or enter a model ID. OpenCode v2 accepts IDs from ¦opencode models¦. Enable **Allow agent to edit files** for individual steps and choose **Apply**. A plan and a review can stay read-only while the implementation step writes files.
+Open the properties of an agent block and choose OpenCode, Claude, Codex, Grok, Gemini (agy) or the default AI agent. Leave **Model** empty for the configured default or enter a model ID. OpenCode v2 accepts IDs from ¦opencode models¦. Enable **Allow agent to edit files** for individual steps and choose **Apply**. A plan and a review can stay read-only while the implementation step writes files.
 
 ## Branches and results
 Multiple plain outgoing arrows run in parallel. When paths meet, Braki waits for the incoming work. Outcomes such as ¦ok¦ or ¦failed¦ choose branches. A label describes a wire without changing execution. A plain arrow beside outcomes is the fallback.

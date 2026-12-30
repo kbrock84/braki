@@ -1,0 +1,10 @@
+// Sign in with agy login. Omit model and effort to use your CLI defaults.
+// For explicit choices first run braki harnesses --sync-agy.
+diagram[Gemini   /   Release review](down dark)
+docs = agy("Documentation", "Read the README. Name one install step a new user might miss.")
+tests = agy("Test coverage", "Read the tests. Name one uncovered behavior or say none.")
+gate = agy("Release check", "Assess these findings. Choose hold if either blocks a release.\nDocs: ${docs}\nTests: ${tests}")
+{docs} > {gate}
+{tests} > {gate}
+{gate:ship} > ok[Ready]
+{gate:hold} > [Needs work]

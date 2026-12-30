@@ -16,7 +16,7 @@ const drawings = {
   node:'M3 5h18v14H3zM8 12h8',
   api:'m12 2 9 5v10l-9 5-9-5V7zm0 0v10m0 0 9 5m-9-5-9 5',
 }
-const alias={claude:'prompt',gpt:'prompt',grok:'prompt',opencode:'prompt',if:'ask',ok:'end',io:'input',terminal:'run'}
+const alias={claude:'prompt',gpt:'prompt',grok:'prompt',opencode:'prompt',agy:'prompt',if:'ask',ok:'end',io:'input',terminal:'run'}
 
 export function registerIcons(icons) {
   for (const [type, path] of icons) vectors.set(type,path)
