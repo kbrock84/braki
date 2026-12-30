@@ -337,6 +337,11 @@ class Workflows(Workspace):
         self.assertEqual(inventory(), dict(agent="agy", program="agy", installed=True, models=[]))
         models = [dict(id="gemini-demo", efforts=["low", "high"]), dict(id="plain-id", efforts=[])]
         self.assertEqual(inventory("--sync-agy")["models"], models)
+        for order in ("plain-id\tSimple\nplain-id-high\tSimple (High)", "plain-id-high\tSimple (High)\nplain-id\tSimple"):
+            self.env["AGY_FIXTURE"] = order
+            self.assertEqual(inventory("--sync-agy")["models"], [dict(id="plain-id", efforts=["high"])])
+        del self.env["AGY_FIXTURE"]
+        self.assertEqual(inventory("--sync-agy")["models"], models)
         for broken in ("not a catalog", "bad id\tText", "same\tone\nsame\ttwo"):
             self.env["AGY_FIXTURE"] = broken
             inventory("--sync-agy", code=2)

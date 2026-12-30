@@ -52,11 +52,13 @@ priv fn sync_agy(home:str,file:str) needs {std.sys.Host} fails {braki.RunError} 
     let invalid=braki.RunError {message:"Cannot read agy models. Check agy login --status and update agy"}
     if run_code(out.status)!=0 || out.stdout.len()>262144 {fail invalid}
     let models:Vec<HarnessModel> = []
+    let ids=Set.new<str>()
     let indices=Map.new<str,u64>()
     for line in out.stdout.lines() {
         if line.trim()=="" {continue}
         let parts=line.split("\t")
         if parts.len()!=2 || parts[1].trim()=="" {fail invalid}
+        if !ids.insert(parts[0].clone()) {fail invalid}
         let id=parts[0].clone()
         let level=""
         let title=parts[1].trim().lower()
@@ -70,7 +72,7 @@ priv fn sync_agy(home:str,file:str) needs {std.sys.Host} fails {braki.RunError} 
         if indices.get_view(id).is_none() {
             indices.insert(id.clone(),models.len())
             models.push(HarnessModel {id:id.clone()})
-        } else if level=="" {fail invalid}
+        }
         if level!="" {
             let i=indices.lookup(id) ?? fail invalid
             models[i].efforts.push(level.clone())
