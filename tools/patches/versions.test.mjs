@@ -20,3 +20,10 @@ test('pin the commit behind annotated tags and stop on a moved tag', () => {
   assert.throws(() => choose('v0.1.1-dev', b, tags))
   assert.throws(() => choose('v0.1.0-dev', a, tags))
 })
+
+test('include both dependency groups once, even if one group is empty', async () => {
+  const { directPackages } = await import('../update-tools.mjs')
+  const devDependencies = { vite: '7.3.8' }
+  assert.deepEqual(directPackages({ dependencies: {}, devDependencies }), ['vite'])
+  assert.deepEqual(directPackages({ dependencies: { react: '19.3.1', ...devDependencies }, devDependencies }), ['react','vite'])
+})

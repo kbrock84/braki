@@ -6,7 +6,11 @@ function packages(file) {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
-export async function update(latest) {
+export function directPackages(pkg) {
+  return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
+}
+
+export function update(latest) {
   const paths = []
   for (const dir of ['examples', 'web']) {
     const file = dir+'/package.json'
@@ -14,7 +18,7 @@ export async function update(latest) {
     const pkg = packages(file)
     const current = packages(lock).packages
     const upgrades = []
-    for (const name of Object.keys(pkg.dependencies ?? pkg.devDependencies)) {
+    for (const name of directPackages(pkg)) {
       const pin = 'v'+current['node_modules/'+name].version
       const versions = JSON.parse(execFileSync('npm', ['view', name, 'versions', '--json'], { encoding:'utf8' }))
       const next = latest(pin, versions.map(v => 'v'+v))
