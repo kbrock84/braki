@@ -30,7 +30,7 @@ priv fn studio_name(i:u64)->str {
 priv fn studio_kind(kind:str)->u64 {
     match kind {
         "input"|"user"|"team"=>0, "run"|"api"|"db"|"store"=>1,
-        "claude"|"gpt"|"grok" | "opencode"|"prompt"=>2, "group"=>3, "if"|"ask"|"approve"=>4,
+        "claude"|"gpt"|"grok" | "opencode"|"agy"|"prompt"=>2, "group"=>3, "if"|"ask"|"approve"=>4,
         "note"|"err"=>6, "ok"|"end"=>7, _=>5
     }
 }

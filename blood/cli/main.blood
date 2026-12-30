@@ -87,8 +87,8 @@ priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.os.Libc, TuiWin, std
     if a.settings.tui && (!std.sys.Stdio.is_tty(0) || !std.sys.Stdio.is_tty(1)) {return cli_error("--tui requires an interactive terminal for input and output")}
     if n==1 && cmd=="guide" {return cli_print(cli_guide())}
     if cmd=="harnesses" {
-        if n!=1 {return cli_error("use braki harnesses [--sync-codex] [--json]")}
-        return list_harnesses(a.settings.json,a.sync_codex) catch {braki.RunError {message}=>cli_error(braki.run_clean(message))}
+        if n!=1 {return cli_error("use braki harnesses [--sync-codex] [--sync-agy] [--json]")}
+        return list_harnesses(a.settings.json,a.sync_codex,a.sync_agy) catch {braki.RunError {message}=>cli_error(braki.run_clean(message))}
     }
     if n==1 && cmd=="lsp" {return lsp()}
     if n<=2 {

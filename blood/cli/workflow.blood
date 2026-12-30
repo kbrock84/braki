@@ -127,7 +127,7 @@ priv fn run_settings(d:braki.Diagram,options:Settings)->Settings needs {std.sys.
     if settings.agent=="" {
         for step in d.nodes {
             if step.step && step.kind=="prompt" {
-                for agent in ["claude","gpt","grok","opencode"] {
+                for agent in ["claude","gpt","grok","opencode","agy"] {
                     if run_probe(agent,cwd)=="" { settings.agent=agent.clone(); break }
                 }
                 break

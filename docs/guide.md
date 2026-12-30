@@ -38,7 +38,7 @@ Names use letters, digits and `_`. Labels are free text; quote one that contains
 | For                       | Types |
 | ------------------------- | ----- |
 | Steps                     | `start` `end` `if` `ok` `err` `io` `process` `approve` `wait` `timer` `goal` |
-| Steps that can run        | `input` `prompt` `claude` `gpt` `grok` `opencode` `run` `ask` |
+| Steps that can run        | `input` `prompt` `claude` `gpt` `grok` `opencode` `agy` `run` `ask` |
 | Writing                   | `note` `text` `table` |
 | People and places         | `user` `team` `bot` `store` `office` `home` `place` `truck` |
 | Devices                   | `phone` `tablet` `laptop` `desktop` `watch` `tv` `printer` `camera` `sensor` `device` |
@@ -208,6 +208,7 @@ tests  = run("Run the tests", "blood test")
 | -------------------------------- | -------------------------------------------------------------------- |
 | `input("Question?", "default")`  | asks for a value before anything runs; the default is optional       |
 | `claude("Label", "what to do")`  | asks Claude; `gpt` and `grok` ask those, and `prompt` the usual one  |
+| `agy("Label", "what to do")` | asks Gemini via the locally installed Antigravity CLI |
 | `opencode("Label", "what to do")` | asks OpenCode v2 using its configured provider and model              |
 | `run("Label", "command")`        | runs a program, after asking                                         |
 | `ask("Question?", "details")`    | lets a person choose; `yes` or `no` unless the arrows say otherwise  |
@@ -222,7 +223,7 @@ tests  = run("Run the tests", "blood test")
 
 When drafting a workflow for someone, start with `braki harnesses --json`.
 Select an installed agent. `gpt` runs Codex, `claude` runs Claude Code,
-`grok` runs Grok and `opencode` runs OpenCode v2. Ask which to use if
+`grok` runs Grok, `opencode` runs OpenCode v2 and `agy` runs Antigravity. Ask which to use if
 the requested program is missing. Keep the agent writing the workflow
 independent of the agents in its steps.
 
@@ -279,6 +280,31 @@ Relative executable paths are checked against `HEAD` for runs in a fresh worktre
 and against the current directory for in-place runs. Verification sends no
 prompt, executes no workflow step and cannot verify account
 access. Ordinary `--plan` and direct runs do not require a catalog.
+
+### Gemini via agy
+
+Install the [Antigravity CLI](https://antigravity.google/docs/cli/headless/),
+run `agy login` and try `braki run examples/agy.braki --plan`.
+Use `agy()` directly or select `--agent agy` for generic `prompt()` steps.
+With no model specified the CLI chooses its default, which can be another
+model family. To choose Gemini explicitly, run `braki harnesses --sync-agy`
+and use a model and effort from the list for your account.
+
+```braki
+review = agy("Review", "Read the tests. What is missing?")(model gemini-4-neon, effort low)
+```
+
+The sync reads `agy models` and saves `agy-models.json` beside `models.json`.
+A manual `agy` entry in `models.json` takes precedence. Run
+`braki harnesses --sync-agy --json` to see `agyOverride`. Plain inventory and
+model verification use the saved list without signing in or sending a prompt.
+
+Each step sends one JSON message on stdin. Decision steps request structured
+answers. Braki sets Antigravity permission rules that deny shell, URL, MCP
+and file write tools. Add `(can edit)` to permit file changes in the Braki
+working copy. These are CLI permissions. Use trusted projects and
+configuration. The CLI can send file contents to its provider, keep local
+history and use your account quota.
 
 ### OpenCode
 

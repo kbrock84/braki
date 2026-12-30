@@ -68,7 +68,7 @@ priv fn run_single(job:RunJob,stop:std.sync.Atomic<u64>,events:std.sync.Channel<
     let start=std.sys.Clock.now()
     // Structured decisions must pass agent_reply before anything is displayed.
     let kind=job.step.kind
-    let enabled=notify && (kind=="run" || ((kind=="claude" || kind=="gpt" || kind=="opencode") && job.step.answers.is_empty()))
+    let enabled=notify && (kind=="run" || ((kind=="claude" || kind=="gpt" || kind=="opencode" || kind=="agy") && job.step.answers.is_empty()))
     let feed=RunFeed {index:job.i,kind:if enabled {kind.clone()} else {""}}
     let value=run_task(job,stop,events,feed) catch { braki.RunError {message}=>{
         if message!="cancelled" { stop.store(1,.Release) }

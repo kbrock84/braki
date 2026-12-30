@@ -36,7 +36,7 @@ pub fn investigate(arg:str,a:Arguments)->u8 needs {std.sys.Host,std.tasks.Tasks}
     }
     let agent=a.settings.agent.clone()
     if agent=="" {
-        for name in ["claude","gpt","grok","opencode"] {
+        for name in ["claude","gpt","grok","opencode","agy"] {
             if run_probe(name,folder)=="" {agent=name.clone();break}
         }
         if agent=="" {agent="claude"}

@@ -26,6 +26,7 @@ test('agent controls preserve the model and edit scope for every provider', () =
     })
   }
   assert.ok(steps.includes('opencode'))
+  assert.ok(steps.includes('agy'))
   for (const kind of steps) {
     if (['input','ask','run'].includes(kind)) {
       assert.match(panel(kind, []), /class='agentOptions' hidden/)

@@ -67,11 +67,5 @@ priv fn sync_codex(home:str,file:str) needs {std.sys.Host} fails {braki.RunError
     let reply=try codex_models(mut child)
     std.sys.PipeChild.abort(move child)
     let models=reply?
-    if models.is_empty() {fail braki.RunError {message:"Codex returned no visible models"}}
-    validate_models("gpt",models,"Codex model list")?
-    let raw="{\"gpt\":${std.json.encode(models)}}\n"
-    if raw.len()>65536 {fail braki.RunError {message:"Codex model list exceeds 64 KiB"}}
-    run_dir(home)?
-    let version=if (try project_read(file)) is .Ok(previous) {file_version(previous)} else {""}
-    if !project_save(file,raw,version) {fail braki.RunError {message:"could not save $file"}}
+    save_models("gpt",home,file,models)?
 }

@@ -1,0 +1,80 @@
+namespace braki_cli
+
+// A single stream turn keeps arbitrary workflow text off argv and out of slash
+// command expansion. A file edit grant does not grant shell or MCP access.
+priv fn agy_command(edit:bool)->Vec<str> {
+    let denied:Vec<str> = ["command(*)","mcp(*)","read_url(*)","execute_url(*)","download_url(*)"]
+    if !edit {denied.push("write_file(*)")}
+    let settings="{\"permissions\":{\"deny\":${std.json.encode(denied)}},\"allowNonWorkspaceAccess\":false}"
+    let args:Vec<str> = ["agy","--no-server","--disable-slash-commands","--input-format","stream-json",
+        "--output-format","stream-json","--settings",settings]
+    if edit {args.push("--mode");args.push("accept-edits")}
+    args
+}
+
+priv fn agy_input(prompt:str)->str {
+    "{\"event\":\"user\",\"message\":{\"content\":${std.json.encode(prompt)}}}\n"
+}
+
+// Only the terminal result is authoritative. Never return a tool event,
+// reasoning, stderr or a partial response after a failed turn.
+priv fn agy_reply(bytes:str,decision:bool)->(braki.RunValue,str) fails {braki.RunError} {
+    let invalid=braki.RunError {message:"agy returned no valid result. Check agy login --status and the selected model"}
+    let result=braki.RunValue {}
+    let data=""
+    let done=false
+    for line in bytes.lines() {
+        if line.trim()=="" {continue}
+        let event=std.json.Cursor.new(line)
+        if (event.str_or("event","") ?? fail invalid)!="result" {continue}
+        if done {fail invalid}
+        let value=event.field("result") ?? fail invalid
+        if (value.str_or("status","") ?? "")!="SUCCESS" {fail invalid}
+        if decision {
+            let structured=value.field("structured_output") ?? fail invalid
+            data=std.text.from_utf8_slice(structured.raw() ?? fail invalid) ?? fail invalid
+        } else {
+            result.result=(value.field("response") ?? fail invalid).as_str() ?? fail invalid
+        }
+        if (value.get_field("usage") ?? .None) is .Some(usage) {
+            result.tokens=usage.u64_or("total_tokens",0) ?? 0
+        }
+        done=true
+    }
+    if !done {fail invalid}
+    (result,data)
+}
+
+// agy models writes tab-separated IDs and titles. Only group an effort suffix
+// when the same level is also present in the display name.
+priv fn sync_agy(home:str,file:str) needs {std.sys.Host} fails {braki.RunError} {
+    let out=run_process(["agy","models"],run_cwd(),"",0.35,.None)?
+    let invalid=braki.RunError {message:"Cannot read agy models. Check agy login --status and update agy"}
+    if run_code(out.status)!=0 || out.stdout.len()>262144 {fail invalid}
+    let models:Vec<HarnessModel> = []
+    let indices=Map.new<str,u64>()
+    for line in out.stdout.lines() {
+        if line.trim()=="" {continue}
+        let parts=line.split("\t")
+        if parts.len()!=2 || parts[1].trim()=="" {fail invalid}
+        let id=parts[0].clone()
+        let level=""
+        let title=parts[1].trim().lower()
+        for effort in ["none","low","medium","high","xhigh","max"] {
+            if id.ends_with("-$effort") && title.ends_with("($effort)") {
+                id=id[0..id.len()-effort.len()-1].clone()
+                level=effort.clone()
+                break
+            }
+        }
+        if indices.get_view(id).is_none() {
+            indices.insert(id.clone(),models.len())
+            models.push(HarnessModel {id:id.clone()})
+        } else if level=="" {fail invalid}
+        if level!="" {
+            let i=indices.lookup(id) ?? fail invalid
+            models[i].efforts.push(level.clone())
+        }
+    }
+    save_models("agy",home,file,models)?
+}

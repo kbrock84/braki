@@ -150,6 +150,7 @@ priv fn resolve(data:Parsed,mut d:Diagram,rows:Vec<Vec<ParsedCell>>,source:str) 
             if n.kind=="claude" {n.details.push("Claude")}
             if n.kind=="gpt" {n.details.push("GPT")}
             if n.kind=="grok" {n.details.push("Grok")}
+            if n.kind=="agy" {n.details.push("Gemini / agy")}
             if n.kind=="opencode" {n.details.push("OpenCode")}
         }
         n.label=expand_value(data,unindent(n.label),item.label_start,[],false)?

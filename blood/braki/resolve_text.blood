@@ -65,7 +65,7 @@ priv fn step_options(mut n:Node, words:Vec<str>)->Vec<str> fails { Fault } {
     let opts:Vec<str> = []
     let i:u64=0
     let at=n.start
-    let agent=n.kind=="prompt" || n.kind=="gpt" || n.kind=="claude" || n.kind=="grok" || n.kind=="opencode"
+    let agent=n.kind=="prompt" || n.kind=="gpt" || n.kind=="claude" || n.kind=="grok" || n.kind=="opencode" || n.kind=="agy"
     while i<words.len() {
         let word=words[i]
         i+=1
