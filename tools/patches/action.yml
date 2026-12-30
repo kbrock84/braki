@@ -1,0 +1,14 @@
+name: Resolve compatible Blood patches
+description: Produce the exact dependency changes for the caller's read-only builds.
+outputs:
+  patch:
+    description: Base64 Git diff against the prepared development version, empty if current
+    value: ${{ steps.resolve.outputs.patch }}
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      shell: bash
+      run: |
+        bash tools/dev-release.sh prepare
+        node "$GITHUB_ACTION_PATH/update.mjs"

@@ -7,7 +7,7 @@ Package {
         Dep { name: "braki", caps: [] }
         Dep {
             name: "render.blood"
-            source: .Git { url: "https://github.com/kbrock84/render.blood.git", rev: "7c0b9375cb8d3807a21a33eab9b45b6cd8671f0a" }
+            source: .Git { url: "https://github.com/kbrock84/render.blood.git", tag: "v0.1.2-dev" }
             caps: [.Env, .Stdio, .Tty]
             allow_ffi: true
         }

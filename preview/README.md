@@ -1,6 +1,6 @@
 # Local image renderer
 
-Start in the repository root with Blood 0.0.25, Clang, LLD, Wrangler 4 and Node 22.12+ on Linux or WSL. Build the optional preview module into its own directory so the editor build stays independent.
+Start in the repository root with [the pinned Blood compiler](../blood/workspace.blood), Clang, LLD, Wrangler 4 and Node 22.12+ on Linux or WSL. Build the optional preview module into its own directory so the editor build stays independent.
 
 ```sh
 (cd blood && blood pkg fetch)

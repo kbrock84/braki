@@ -237,7 +237,7 @@ The [Blood package and native CLI](blood/README.md) share the diagram engine wit
 
 ### Run the site locally
 
-The editor uses Node 22.12+ and [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
+The editor uses Node 22.12+ and [the pinned Blood compiler](blood/workspace.blood) with Clang and LLD. On Windows, build the editor inside WSL. See [web setup](web/README.md#local-checks) for details. From the repository root, run
 
 ```sh
 (cd blood && blood pkg fetch)

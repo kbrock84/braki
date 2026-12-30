@@ -1,4 +1,5 @@
 diagram[Braki distribution](down)
+pins = [Daily patch check | Blood and render.blood](round purple)
 main = [Push to main | Prepare the next patch-dev](round red)
 review = [PR or manual rehearsal | Keep the checked-in version](round)
 tag = [Release tag | Push or request npm publication](round orange)
@@ -11,6 +12,7 @@ smoke = [Native checks | CPU, SVG and workflow](round)
 pack = [npm rehearsal | Pack seven, install and run](round)
 dev = [Main still current | Push commit + annotated tag](round red)
 publish = [Approved npm tag | Publish to npm, CLI last](round orange)
+{pins} > {main}
 {main}, {review}, {tag} > {cli}
 {cli} > {linux}, {ir}
 {ir} > {mac}, {win}

@@ -51,7 +51,11 @@ A push to `main` prepares the next SemVer patch for the CLI, library, Wasm and p
 
 Once all six platforms and the npm installation check pass, the [release workflow](.github/workflows/release.yml) pushes the version commit and annotated `v` tag together. It skips a build if `main` has advanced. GitHub Actions needs permission to update `main` and create `v*` tags. A rejected push leaves both refs unchanged. Rerun the failed job after correcting permissions.
 
-Pull requests and manual runs rehearse the checked-in version. Run `bash tools/dev-release.sh current` to inspect it, or `bash tools/test-dev-release.sh` to test versioning against a local Git remote.
+Each day the release workflow checks Blood, render.blood and direct npm dependencies for newer patches. To run it immediately, select `refresh_patches` on `main`. The [resolver](tools/patches/update.mjs) compares numeric patches within one major, minor and channel. Blood follows stable compiler tags. The renderer follows `-dev` tags. A missing or moved tag stops the update. npm uses each locked major and minor. Changes to the dependency graph require review. The same action also updates the bundled CLI pins when called from Neoblood.
+
+The resolver has read-only access. It verifies archive checksums, refreshes the Blood lockfile and hands one fixed diff to the build jobs. Only the tested pins and the new development version can land together. Empty updates skip the builds. New package permissions require an explicit change.
+
+Pull requests and ordinary manual runs rehearse the checked-in version. Run `bash tools/dev-release.sh current` to inspect it, or `bash tools/test-dev-release.sh` to test versioning against a local Git remote.
 
 ### Publishing to npm
 

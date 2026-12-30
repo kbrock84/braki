@@ -59,6 +59,20 @@ test "routing detours around intervening cards" {
 }
 
 
+test "detour grids drop old endpoint masks and keep intervening cards blocked" {
+    let d=compile("diagram(row)\na=[left]\nb=[middle]\nc=[right]\nd=[end]","route.braki",Map.new(),false)
+    let nodes:Vec<SvgNode> = []
+    for n in d.nodes {nodes.push(svg_measure(n))}
+    let p=layout_plan(d,nodes)
+    flow_layout(d,mut p)
+    let grid=RouteGrid {}
+    for i in [0u64,1u64,0u64] {
+        let path=route_search(d,p,i,i+2,18.0,mut grid)
+        assert path.len()>=4
+        assert link_cost(p,path,i,i+2)<1000000.0
+    }
+}
+
 test "plugins add vocabulary, custom outlines, icon paths and layout callbacks" {
     let plugin=Plugin{types:"lambda = (wedge brand)"}
     plugin.shapes.insert("wedge",PluginShape {outline:|w,h| [pt(0.0,0.0),pt(w,h),pt(0.0,h)]})

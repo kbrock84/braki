@@ -29,21 +29,16 @@ jobs:
       pull-requests: write
     steps:
       # Only trusted renderer code. Never check out the pull request head.
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kbrock84/braki
           ref: main
           persist-credentials: false
-      - name: Install Blood 0.0.25 for the preview renderer
+      - name: Install pinned Blood for the preview renderer
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld
-          cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
-          echo '0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84  blood.tar.gz' | sha256sum -c -
-          mkdir blood-toolchain
-          tar -xzf blood.tar.gz -C blood-toolchain
-          echo "$RUNNER_TEMP/blood-toolchain" >> "$GITHUB_PATH"
+          bash tools/install-blood.sh
       - name: Build the Blood CLI for the Linux runner
         run: |
           node blood/assets.mjs
