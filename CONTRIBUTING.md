@@ -61,7 +61,7 @@ Development tags do not automatically publish to npm. Choose one of the followin
 - For an explicit stable, beta, minor or major release, set the same version in `blood/{cli,braki,preview,wasm}/package.blood` in a reviewed change. Push a matching non-development tag on that commit. For example, tag version `0.2.0` as `v0.2.0`. The tag must match the package version.
 - To rehearse without publishing, run `gh workflow run release.yml --ref main` or supply a tag and leave `publish_npm` disabled.
 
-In GitHub, configure the `release` environment with a required reviewer and a **tag** rule for `v*`. The npm job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub OIDC. Development builds use npm's `dev` tag, beta releases use `beta` and stable releases use `latest`.
+In GitHub, configure the `release` environment with a required reviewer and a **tag** rule for `v*`. The npm job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub OIDC. The first SemVer prerelease identifier sets the npm channel. Both `-dev` and `-dev.1` require manual publication. `-beta-dev` uses the separate `beta-dev` channel. Build metadata is ignored when choosing the channel. Stable releases use `latest`.
 
 On npm each platform is its own small package, such as `@braki/linux-x64`, with the licenses of everything built into it. `@braki/cli` installs the `braki` command and pulls in the package for the current machine. If publishing stops halfway, rerun the failed job to skip versions already published. A published version can never be replaced, so a fix needs a new one.
 

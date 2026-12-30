@@ -3,8 +3,9 @@
 //
 //   node npm/build.mjs             just this machine, from target/blood
 //   node npm/build.mjs <folder>    every platform, from <folder>/<target>/
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { npmChannel } from './channel.mjs';
 
 // Keep in step with .github/workflows/release.yml.
 const PLATFORMS = {
@@ -32,6 +33,9 @@ const common = {
 };
 if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== `v${common.version}`) {
   throw new Error('Release tag must match blood/cli/package.blood');
+}
+if (process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, `channel=${npmChannel(common.version)}\n`);
 }
 const license = [join(root, 'LICENSE'), 'LICENSE'];
 

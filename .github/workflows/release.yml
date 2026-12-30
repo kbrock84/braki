@@ -147,6 +147,8 @@ jobs:
   package:
     needs: native
     runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.packages.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -162,7 +164,11 @@ jobs:
         with:
           pattern: "{x86_64-*,aarch64-*,notices}"
           path: artifacts
-      - run: node npm/build.mjs artifacts
+      - id: packages
+        run: |
+          bash tools/dev-release.sh current
+          node --test npm/channel.test.mjs
+          node npm/build.mjs artifacts
       # Packed here, because uploading loose files loses the executable bit.
       - run: |
           mkdir tarballs
@@ -202,8 +208,8 @@ jobs:
     # A workflow-created tag does not trigger a second push workflow. A
     # manual run on that exact tag can request the ordinary release approval.
     if: >-
-      startsWith(github.ref, 'refs/tags/v') &&
-      ((github.event_name == 'push' && !github.event.deleted && !endsWith(github.ref, '-dev')) ||
+      startsWith(github.ref, 'refs/tags/v') && needs.package.outputs.channel != '' &&
+      ((github.event_name == 'push' && !github.event.deleted && needs.package.outputs.channel != 'dev') ||
        (github.event_name == 'workflow_dispatch' && inputs.publish_npm))
     needs: package
     runs-on: ubuntu-latest
@@ -226,16 +232,14 @@ jobs:
       # Publish @braki/cli last so every platform it depends on is available.
       # Anything an earlier attempt already published is skipped.
       - name: Publish to npm with OIDC
+        env:
+          NPM_CHANNEL: ${{ needs.package.outputs.channel }}
         run: |
           version=${GITHUB_REF_NAME#v}
-          case $version in
-            *-*) tag=${version#*-}; tag=${tag%%.*} ;;
-            *) tag=latest ;;
-          esac
           for package in win32-x64 win32-arm64 darwin-x64 darwin-arm64 linux-x64 linux-arm64 cli; do
             if [ "$(npm view "@braki/$package@$version" version 2> /dev/null)" = "$version" ]; then
               echo "@braki/$package $version is already there"
             else
-              npm publish "./tarballs/braki-$package-$version.tgz" --access public --tag "$tag" --provenance
+              npm publish "./tarballs/braki-$package-$version.tgz" --access public --tag "$NPM_CHANNEL" --provenance
             fi
           done
