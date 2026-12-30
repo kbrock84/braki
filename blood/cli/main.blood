@@ -73,7 +73,7 @@ priv fn process_file(a:Arguments, input:str, checking:bool, running:bool)->u8 ne
 
 priv fn dispatch(a:Arguments)->u8 needs { std.sys.Host, std.os.Libc, TuiWin, std.tasks.Tasks } {
     if a.help {return cli_print(cli_usage())}
-    if a.version {return cli_print(cli_version())}
+    if a.version {return cli_print("braki ${cli_version()}\n")}
     let issue=validate_cli(a)
     if issue!="" {return cli_error(issue)}
     let n=a.words.len()

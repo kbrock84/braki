@@ -26,7 +26,7 @@ The Blood library receives file contents from its caller. Rendering, workflow va
 
 ## Distribution
 
-[![Blood compiles two Linux binaries and emits IR for four native linkers. Each architecture must pass before npm packaging.](release.braki.svg)](release.braki)
+[![Blood compiles two Linux binaries and emits IR for four native linkers. All six targets must pass before the development patch is tagged. npm publication requires approval.](release.braki.svg)](release.braki)
 
 [Full-size SVG](release.braki.svg) · [Release instructions](../../CONTRIBUTING.md)
 

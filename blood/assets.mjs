@@ -5,7 +5,7 @@ const root = new URL('../',import.meta.url)
 const read = file => readFileSync(new URL(file,root),'utf8').replaceAll('\r\n','\n')
 const assets = {
   usage: read('blood/usage.txt'),
-  version: 'braki '+read('blood/cli/package.blood').match(/version: "([^"]+)"/)[1]+'\n',
+  version: read('blood/cli/package.blood').match(/version: "([^"]+)"/)[1],
   components: read('src/components.js'),
   guide: read('docs/guide.md'),
   investigation: read('docs/architecture-prompt.txt'),

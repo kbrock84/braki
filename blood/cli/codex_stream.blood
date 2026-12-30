@@ -93,7 +93,7 @@ priv fn codex_update(mut turn:CodexTurn,mut feed:RunFeed,line:str) fails {braki.
 
 priv fn codex_read(mut child:std.sys.PipeChild,task:AgentTask,prompt:str,stop:std.sync.Atomic<u64>,events:std.sync.Channel<str>,mut feed:RunFeed,timeout:u64)->braki.RunValue needs {std.sys.Process} fails {braki.RunError} {
     let start=std.perf.now_ns()
-    codex_request(mut child,1,"initialize","{\"clientInfo\":{\"name\":\"braki\",\"version\":\"0.1.0\"}}")?
+    codex_request(mut child,1,"initialize","{\"clientInfo\":{\"name\":\"braki\",\"version\":\"${cli_version()}\"}}")?
     let turn=CodexTurn {}
     let bytes=std.bytes.Bytes.new()
     let line=std.bytes.Bytes.new()

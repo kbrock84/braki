@@ -17,7 +17,7 @@ priv fn codex_models(mut child:std.sys.PipeChild)->Vec<HarnessModel> needs {std.
     let id=1u64
     let total=0u64
     let models:Vec<HarnessModel> = []
-    codex_request(mut child,id,"initialize","{\"clientInfo\":{\"name\":\"braki\",\"version\":\"0.1.0\"}}")?
+    codex_request(mut child,id,"initialize","{\"clientInfo\":{\"name\":\"braki\",\"version\":\"${cli_version()}\"}}")?
     loop {
         if std.perf.now_ns()-start>=15000000000 {fail braki.RunError {message:"Codex model discovery timed out"}}
         bytes.clear()
