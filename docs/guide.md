@@ -228,10 +228,29 @@ independent of the agents in its steps.
 
 To use a CLI's defaults, omit both `model` and `effort`. For explicit
 choices, match an exact ID and one of **that model's** listed efforts.
-An empty list means no choices were configured. Never guess IDs or
-silently substitute a model. A person can put their local choices in
+Never guess IDs or silently substitute a model.
+
+For Codex, run `braki harnesses --sync-codex --json` to refresh the visible
+models and reasoning levels. Braki starts `codex app-server` on standard
+input and output and requests `model/list`. Codex may contact its service.
+Discovery sends no prompt and starts no thread. The snapshot contains only
+model IDs and effort levels in `~/.braki/codex-models.json`. Refresh again
+after switching accounts or updating Codex. A failed refresh keeps the
+previous snapshot. Ordinary inventory and model checks use local files.
+
+For example, if `gpt-6-luna` lists `high`, assign Luna to a `gpt` step.
+
+```braki
+review = gpt("Review", "Check the changed tests")(model gpt-6-luna, effort high)
+```
+
+Manual choices take precedence per agent. A `gpt` list, even an empty one,
+replaces the Codex snapshot until you remove that key. On a successful
+`braki harnesses --sync-codex --json`, the top-level `codexOverride` boolean
+shows whether this override is active. Plain `harnesses --json` keeps its
+original format. Put manual choices in
 `~/.braki/models.json` (or `$BRAKI_HOME/models.json` with an absolute
-`BRAKI_HOME`). Replace the sample ID with one available to your account.
+`BRAKI_HOME`). The snapshot uses that same folder. Replace the sample ID with one available to your account.
 
 ```json
 {

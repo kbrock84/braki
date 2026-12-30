@@ -1,0 +1,77 @@
+namespace braki_cli
+
+// The CLI takes the model slug, not the display name or a UI-only identifier.
+@derive(std.Json)
+priv struct CodexEffort { reasoningEffort:str }
+@derive(std.Json)
+priv struct CodexModel { model:str, hidden:bool, supportedReasoningEfforts:Vec<CodexEffort> }
+@derive(std.Json)
+priv struct CodexPage { data:Vec<CodexModel>, nextCursor:Option<str> = .None }
+
+// Only initialize and model/list are sent. There is no thread or turn.
+priv fn codex_models(mut child:std.sys.PipeChild)->Vec<HarnessModel> needs {std.sys.Process} fails {braki.RunError} {
+    let bad=braki.RunError {message:"invalid Codex model list; check codex app-server support"}
+    let start=std.perf.now_ns()
+    let bytes=std.bytes.Bytes.new()
+    let line=std.bytes.Bytes.new()
+    let id=1u64
+    let total=0u64
+    let models:Vec<HarnessModel> = []
+    codex_request(mut child,id,"initialize","{\"clientInfo\":{\"name\":\"braki\",\"version\":\"0.1.0\"}}")?
+    loop {
+        if std.perf.now_ns()-start>=15000000000 {fail braki.RunError {message:"Codex model discovery timed out"}}
+        bytes.clear()
+        let n=child.read_within(mut bytes,100000000) catch {
+            std.sys.IoError {kind,..}=>{
+                if kind is .TimedOut {continue}
+                fail bad
+            }
+        }
+        total+=n
+        if n==0 || total>2097152 {fail bad}
+        for i in 0..bytes.len() {
+            let b=bytes.byte(i)
+            if b!=10 {line.push_byte(b);continue}
+            let raw=line.to_str() ?? fail bad
+            line.clear()
+            let msg=std.json.Cursor.new(raw)
+            if (msg.get_field("id") ?? fail bad).is_none() {continue}
+            if (msg.u64_or("id",0) ?? fail bad)!=id || cli_field(raw,"method")!="" {fail bad}
+            let result=msg.field("result") ?? fail braki.RunError {message:"Codex model discovery failed; check your Codex CLI and account"}
+            let cursor="null"
+            if id==1 {
+                codex_request(mut child,0,"initialized","{}")?
+            } else {
+                let page=std.json.decode<CodexPage>(std.text.from_utf8_slice(result.raw() ?? fail bad) ?? fail bad) ?? fail bad
+                for item in page.data {
+                    if item.hidden {continue}
+                    let model=HarnessModel {id:item.model.clone()}
+                    for level in item.supportedReasoningEfforts {model.efforts.push(level.reasoningEffort.clone())}
+                    models.push(move model)
+                }
+                let .Some(next)=page.nextCursor else {return models}
+                if next.is_empty() || next.len()>1024 || id>=17 {fail bad}
+                cursor=std.json.encode(next)
+            }
+            id+=1
+            codex_request(mut child,id,"model/list","{\"cursor\":$cursor,\"limit\":100,\"includeHidden\":false}")?
+        }
+    }
+}
+
+priv fn sync_codex(home:str,file:str) needs {std.sys.Host} fails {braki.RunError} {
+    let cmd=std.sys.command("codex")
+    for arg in ["app-server","--listen","stdio://"] {std.sys.arg(mut cmd,arg)}
+    std.sys.Process.ignore_sigpipe()
+    let child=std.sys.spawn_stdin(cmd) ?? fail braki.RunError {message:"cannot start codex app-server"}
+    let reply=try codex_models(mut child)
+    std.sys.PipeChild.abort(move child)
+    let models=reply?
+    if models.is_empty() {fail braki.RunError {message:"Codex returned no visible models"}}
+    validate_models("gpt",models,"Codex model list")?
+    let raw="{\"gpt\":${std.json.encode(models)}}\n"
+    if raw.len()>65536 {fail braki.RunError {message:"Codex model list exceeds 64 KiB"}}
+    run_dir(home)?
+    let version=if (try project_read(file)) is .Ok(previous) {file_version(previous)} else {""}
+    if !project_save(file,raw,version) {fail braki.RunError {message:"could not save $file"}}
+}

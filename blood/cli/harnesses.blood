@@ -10,36 +10,52 @@ priv struct Harness {
     agent:str, program:str, installed:bool, models:Vec<HarnessModel>
 }
 
-// A local inventory, never a model list inferred from a login or network call.
-priv fn model_catalog()->Map<str,Vec<HarnessModel>> needs {std.sys.Host} fails {braki.RunError} {
-    let path="${run_home()?}/models.json"
+// Reading the inventory never launches a provider.
+priv fn read_catalog(path:str)->Map<str,Vec<HarnessModel>> needs {std.sys.Fs} fails {braki.RunError} {
     let invalid=braki.RunError {message:"check $path for a map of agents to model lists"}
     if !(std.sys.Fs.exists(path) ?? fail invalid) {return Map.new()}
     let raw=std.sys.Fs.read_regular_bounded_nofollow(path,65536) ?? fail invalid
     let catalog=std.json.decode<Map<str,Vec<HarnessModel>>>(raw.to_str() ?? fail invalid) ?? fail invalid
     for agent in catalog.keys_view() {
         if agent_program(agent)=="" {fail braki.RunError {message:"unknown agent '$agent' in $path"}}
-        let ids=Set.new<str>()
-        for model in catalog.get_view(agent) ?? fail invalid {
-            if !braki.valid_agent_setting(model.id,false) || !ids.insert(model.id.clone()) {
-                fail braki.RunError {message:"invalid or duplicate $agent model in $path"}
-            }
-            if agent=="opencode" && (!model.id.contains("/") || model.id.ends_with("/")) {
-                fail braki.RunError {message:"use provider/model for OpenCode in $path"}
-            }
-            let levels=Set.new<str>()
-            for effort in model.efforts {
-                if !braki.valid_agent_setting(effort,true) || !levels.insert(effort.clone()) {
-                    fail braki.RunError {message:"invalid or duplicate effort for ${model.id} in $path"}
-                }
-            }
-        }
+        validate_models(agent,catalog.get_view(agent) ?? fail invalid,path)?
     }
     catalog
 }
 
-priv fn list_harnesses(json:bool)->u8 needs {std.sys.Host} fails {braki.RunError} {
-    let catalog=model_catalog()?
+priv fn validate_models(agent:str,models:Vec<HarnessModel>,path:str) fails {braki.RunError} {
+    let ids=Set.new<str>()
+    for model in models {
+        if !braki.valid_agent_setting(model.id,false) || !ids.insert(model.id.clone()) {
+            fail braki.RunError {message:"invalid or duplicate $agent model in $path"}
+        }
+        if agent=="opencode" && (!model.id.contains("/") || model.id.ends_with("/")) {
+            fail braki.RunError {message:"use provider/model for OpenCode in $path"}
+        }
+        let levels=Set.new<str>()
+        for effort in model.efforts {
+            if !braki.valid_agent_setting(effort,true) || !levels.insert(effort.clone()) {
+                fail braki.RunError {message:"invalid or duplicate effort for ${model.id} in $path"}
+            }
+        }
+    }
+}
+
+priv fn model_catalog(include_gpt:bool,refresh:bool=false)->(Map<str,Vec<HarnessModel>>,bool) needs {std.sys.Host} fails {braki.RunError} {
+    let home=run_home()?
+    let catalog=read_catalog("$home/models.json")?
+    let file="$home/codex-models.json"
+    if refresh {sync_codex(home,file)?}
+    let manual=catalog.get_view("gpt").is_some()
+    if include_gpt && !manual {
+        let cached=read_catalog(file)?
+        if cached.lookup("gpt") is .Some(models) {catalog.insert("gpt",move models)}
+    }
+    (catalog,manual)
+}
+
+priv fn list_harnesses(json:bool,refresh:bool)->u8 needs {std.sys.Host} fails {braki.RunError} {
+    let (catalog,manual)=model_catalog(true,refresh)?
     let rows:Vec<Harness> = []
     let text=""
     for agent in ["gpt","claude","grok","opencode"] {
@@ -57,12 +73,22 @@ priv fn list_harnesses(json:bool)->u8 needs {std.sys.Host} fails {braki.RunError
         }
         rows.push(Harness {agent:agent.clone(),program,installed,models})
     }
-    if json {return cli_print("{\"harnesses\":${std.json.encode(rows)}}\n")}
+    if json {
+        let status=if refresh {",\"codexOverride\":$manual"} else {""}
+        return cli_print("{\"harnesses\":${std.json.encode(rows)}$status}\n")
+    }
+    if refresh && manual {
+        std.sys.Stdio.eprintln("Codex snapshot refreshed. The gpt entry in models.json still takes precedence.")
+    }
     cli_print(text)
 }
 
 priv fn verify_models(plan:braki.RunPlan) needs {std.sys.Host} fails {braki.RunError} {
-    let catalog=model_catalog()?
+    let gpt=false
+    for i in plan.used {
+        if plan.steps[i].kind=="gpt" && plan.steps[i].node.model!="" {gpt=true;break}
+    }
+    let (catalog,_)=model_catalog(gpt)?
     for i in plan.used {
         let s=plan.steps[i]
         if s.node.model=="" {continue}
@@ -77,6 +103,6 @@ priv fn verify_models(plan:braki.RunPlan) needs {std.sys.Host} fails {braki.RunE
                 break
             }
         }
-        if !found {fail braki.RunError {message:"'${s.label}' needs ${s.kind} model '${s.node.model}' in models.json. Check braki harnesses --json or omit model and effort for defaults"}}
+        if !found {fail braki.RunError {message:"'${s.label}' needs ${s.kind} model '${s.node.model}' in the catalog. Check braki harnesses --json or omit model and effort for defaults"}}
     }
 }

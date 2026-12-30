@@ -20,6 +20,7 @@ braki - diagrams from brackets
       -o <file.json>           save the agent's report instead of opening the editor
   braki run <file.braki>       run its steps, after showing you what they do
   braki harnesses [--json]     list local agent programs and configured model choices
+      --sync-codex            refresh GPT models and efforts from the Codex app server
   braki guide                  print the language guide, e.g. for an LLM's prompt
   braki lsp                    serve diagnostics and document symbols over stdio
 

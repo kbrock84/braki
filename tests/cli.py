@@ -212,6 +212,60 @@ class Workflows(Workspace):
         self.assertEqual(self.calls(), [])
         self.assertFalse((self.home / "runs").exists())
 
+    def test_codex_model_snapshot(self):
+        def models(*args, code=0, override=False):
+            result = invoke("harnesses", "--json", *args, cwd=self.work, env=self.env, code=code)
+            if code:
+                self.assertNotIn("private notice", result.stderr)
+                return
+            self.assertEqual(result.stderr, "")
+            payload = json.loads(result.stdout)
+            if "--sync-codex" in args:
+                self.assertIs(payload["codexOverride"], override)
+            else:
+                self.assertNotIn("codexOverride", payload)
+            return payload["harnesses"][0]["models"]
+
+        calls = self.bin / "discovery.txt"
+        self.assertEqual(models(), [])
+        self.assertFalse(calls.exists())
+        expected = [dict(id=name, efforts=["low", "max"]) for name in ("gpt-6-luna", "gpt-5.6-luna")]
+        self.assertEqual(models("--sync-codex"), expected)
+        self.assertEqual(models(), expected)
+        step = 'gpt("Inspect")(model gpt-6-luna, effort max)'
+        check = ("--plan", "--verify")
+        self.flow(step, *check)
+        self.flow(step.replace("max", "high"), *check, code=1)
+        self.flow(step.replace("gpt-6-luna", "hidden"), *check, code=1)
+        self.flow(step.replace("gpt(", "claude("), *check, code=1)
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(calls.read_text().splitlines(), ["initialize", "initialized", "model/list", "model/list"])
+        self.flow(step)
+        args = self.calls()[-1]["args"]
+        self.assertEqual(args[args.index("--model") + 1], "gpt-6-luna")
+        self.assertIn('model_reasoning_effort="max"', [args[i+1] for i,a in enumerate(args) if a == "--config"])
+
+        # A partial, duplicate or invalid list cannot replace the last good snapshot.
+        for failure in ("error", "gpt-6-luna", "--flag"):
+            self.env["TEST_CODEX"] = failure
+            models("--sync-codex", code=2)
+            self.assertEqual(models(), expected)
+        del self.env["TEST_CODEX"]
+        manual = self.home / "models.json"
+        manual.write_text('{"claude":[{"id":"other"}]}')
+        self.assertEqual(models(), expected)
+        self.assertEqual(models("--sync-codex"), expected)
+        for choices in ([], [dict(id="custom", efforts=[])]):
+            original = json.dumps({"gpt": choices})
+            manual.write_text(original)
+            self.assertEqual(models("--sync-codex", override=True), choices)
+            self.assertEqual(models(), choices)
+            self.assertEqual(manual.read_text(), original)
+            self.flow(step, *check, code=1)
+        human = invoke("harnesses", "--sync-codex", cwd=self.work, env=self.env)
+        self.assertIn("models.json still takes precedence", human.stderr)
+        self.flow(step, "--sync-codex", code=2)
+
     def test_agent_effort_arguments(self):
         for agent, flag in (("claude", "--effort"), ("gpt", "--config"),
                             ("grok", "--reasoning-effort"), ("opencode", None)):
