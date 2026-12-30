@@ -11,10 +11,10 @@ Lock {
     LockedDep {
       name: "render.blood"
       url: "https://github.com/kbrock84/render.blood.git"
-      version: "0.1.1-dev"
-      ref: "refs/tags/v0.1.1-dev"
-      commit: "7a3135e0b30e30c1742815af9cbb5bf85c809764"
-      hash: "blake3:bb1902b9fb5c7841dbcc732d35be8784ced78c1865cea4523e72f6086f943520"
+      version: "0.1.2-dev"
+      ref: "refs/tags/v0.1.2-dev"
+      commit: "da290da47e33ccac1aeea5b2a6fbabd527a59684"
+      hash: "blake3:4fec34fab8c78709c22ad4555f99412062e3225e9ed1246eab6adc64e4342a35"
       deps: ["terminal"]
       caps: [.Env, .Stdio, .Tty]
       allow_ffi: true
