@@ -29,6 +29,12 @@ if (kind === 'codex' && args[0] === 'app-server') {
   });
   return;
 }
+if (kind === 'grok' && args[0] === 'models') {
+  fs.appendFileSync(path.join(__dirname, 'discovery.txt'), 'grok models\n');
+  if (process.env.GROK_FIXTURE === 'failed') process.exit(1);
+  console.log(process.env.GROK_FIXTURE || 'Default model: g-1\n\nAvailable models:\n  - default\n  * g-1 (default)\n  - gemini-2\n  - gpt-3.2');
+  return;
+}
 if (kind === 'agy' && args[0] === 'models') {
   console.log(process.env.AGY_FIXTURE || 'gemini-demo-low\tGemini Demo (Low)\ngemini-demo-high\tGemini Demo (High)\nplain-id\tSimple');
   return;

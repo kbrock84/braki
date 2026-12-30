@@ -329,6 +329,43 @@ class Workflows(Workspace):
             self.flow(step, "--plan", code=1)
         self.assertEqual(self.calls(), [])
 
+    def test_grok_unified_inventory(self):
+        def inventory(*flags, code=0, override=False):
+            out = invoke("harnesses", "--json", *flags, cwd=self.work, env=self.env, code=code)
+            if not code:
+                info = json.loads(out.stdout)
+                self.assertIs(info.get("grokOverride", False), override)
+                return next(h["models"] for h in info["harnesses"] if h["agent"] == "grok")
+
+        self.assertEqual(inventory(), [])
+        log = self.bin / "discovery.txt"
+        self.assertFalse(log.exists())
+        models = [dict(id=id, efforts=[]) for id in ("default", "g-1", "gemini-2", "gpt-3.2")]
+        self.assertEqual(inventory("--sync-grok"), models)
+        self.assertEqual(inventory(), models)
+        source = '\n'.join(f'check{i} = grok("Review {i}", "Read")(model {m["id"]})'
+                           for i, m in enumerate(models[1:]))
+        source += '\n{check0} > {check1} > {check2}'
+        self.flow(source, "--plan", "--verify")
+        self.flow(source.replace("g-1", "missing"), "--plan", "--verify", code=1)
+        self.flow(source, "--sync-grok", code=2)
+        self.assertEqual(log.read_text().splitlines(), ["grok models"])
+        self.assertFalse(self.calls())
+        self.flow(source)
+        calls = self.calls()
+        self.assertEqual([c["kind"] for c in calls], ["grok"] * 3)
+        self.assertEqual([c["args"][c["args"].index("--model")+1] for c in calls],
+                         ["g-1", "gemini-2", "gpt-3.2"])
+        for broken in ("failed", "login required", "Available models:", "Available models:\n - same\n - same",
+                       "Available models:\n - valid\n - bad id", "Available models:\n - --flag"):
+            self.env["GROK_FIXTURE"] = broken
+            inventory("--sync-grok", code=2)
+            self.assertEqual(inventory(), models)
+        del self.env["GROK_FIXTURE"]
+        (self.home / "models.json").write_text('{"grok":[]}')
+        self.assertEqual(inventory("--sync-grok", override=True), [])
+        self.assertEqual(inventory(override=True), [])
+
     def test_agy_inventory(self):
         def inventory(*flags, code=0):
             out = invoke("harnesses", "--json", *flags, cwd=self.work, env=self.env, code=code)

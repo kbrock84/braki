@@ -231,6 +231,14 @@ To use a CLI's defaults, omit both `model` and `effort`. For explicit
 choices, match an exact ID and one of **that model's** listed efforts.
 Never guess IDs or silently substitute a model.
 
+For Cursor Unified, run `braki harnesses --sync-grok --json`. Braki reads
+`grok models` without sending a prompt. Choose `grok` for **every** step
+routed through Cursor Unified, including Gemini, GPT and Claude models.
+Use the exact model ID listed under `grok` for each step. The CLI lists IDs
+without effort levels. Refresh after switching accounts. A failed refresh
+keeps the previous `grok-models.json`. A manual `grok` list in `models.json`
+takes priority, including an empty list (`grokOverride` is true).
+
 For Codex, run `braki harnesses --sync-codex --json` to refresh the visible
 models and reasoning levels. Braki starts `codex app-server` on standard
 input and output and requests `model/list`. Codex may contact its service.
@@ -248,8 +256,7 @@ review = gpt("Review", "Check the changed tests")(model gpt-6-luna, effort high)
 Manual choices take precedence per agent. A `gpt` list, even an empty one,
 replaces the Codex snapshot until you remove that key. On a successful
 `braki harnesses --sync-codex --json`, the top-level `codexOverride` boolean
-shows whether this override is active. Plain `harnesses --json` keeps its
-original format. Put manual choices in
+shows whether this override is active. Plain inventory stays offline. Put manual choices in
 `~/.braki/models.json` (or `$BRAKI_HOME/models.json` with an absolute
 `BRAKI_HOME`). The snapshot uses that same folder. Replace the sample ID with one available to your account.
 

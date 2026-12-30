@@ -3,6 +3,8 @@ sync = terminal[Sync Codex | Request model/list on demand](round teal 282x72)
 gemini = terminal[Sync agy | Request agy models on demand](round teal 282x72)
 agycache = file[Antigravity snapshot | agy-models.json](round purple 230x72)
 cache = file[Codex snapshot | codex-models.json](round purple 230x72)
+unified = terminal[Cursor Unified | Request grok models](round teal 282x72)
+grokcache = file[Grok snapshot | grok-models.json](round purple 230x72)
 local = file[Manual choices | models.json takes priority](round purple 263x72)
 list = terminal[braki harnesses | Program, models and efforts](round teal 270x72)
 draft = [Workflow author | Set choices per agent step](round red 264x72)
@@ -10,4 +12,5 @@ check = terminal[Plan and verify | Check without running steps](round purple 282
 runstep = [Approved run | Send settings to each CLI](round teal 278x72)
 {sync} > {cache} > {list}
 {gemini} > {agycache} > {list}
+{unified} > {grokcache} > {list}
 {local} > {list} > {draft} > {check} > {runstep}

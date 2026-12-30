@@ -356,6 +356,10 @@ The first only needs one of the agents. The ticket example needs all three, and 
 
 Braki uses the installed `claude`, `codex`, `grok`, `opencode` (v2) and `agy` CLIs.
 Each agent step can [choose its own model, effort and edit permission](docs/guide.md#choosing-a-harness-model-and-effort).
+For Cursor Unified, run `braki harnesses --sync-grok`. Use `grok(...)` for
+all models listed there, even when mixing providers in a single workflow.
+Set `(model exact-id)` on each step using the IDs returned by `grok models`.
+
 Refresh Codex models with `braki harnesses --sync-codex`. List local
 choices with `braki harnesses --json`, then check a draft with
 `braki run flow.braki --plan --verify` before sending any prompts.

@@ -1,0 +1,26 @@
+namespace braki_cli
+
+// Cursor Unified exposes all of its providers through one Grok CLI. Only
+// parse the marked list, never account details, login notices or defaults.
+priv fn sync_grok(home:str,file:str) needs {std.sys.Host} fails {braki.RunError} {
+    let out=run_process(["grok","models"],run_cwd(),"",0.2,.None)?
+    let invalid=braki.RunError {message:"Cannot read Cursor Unified models. Check grok models and your CLI login"}
+    if run_code(out.status)!=0 || out.stdout.len()>262144 {fail invalid}
+    let models:Vec<HarnessModel> = []
+    let listing=false
+    for raw in out.stdout.lines() {
+        let line=raw.trim()
+        if !listing {
+            if line=="Available models:" {listing=true}
+            continue
+        }
+        if line.is_empty() {continue}
+        if !line.starts_with("- ") && !line.starts_with("* ") {fail invalid}
+        let id=line[2..line.len()].trim()
+        if id.ends_with(" (default)") {id=id[0..id.len()-10].trim()}
+        if !braki.valid_agent_setting(id,false) {fail invalid}
+        models.push(HarnessModel {id:move id})
+    }
+    if !listing {fail invalid}
+    save_models("grok",home,file,models)?
+}
