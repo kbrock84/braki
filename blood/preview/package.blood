@@ -1,6 +1,6 @@
 Package {
     name: "braki_preview"
-    version: "0.1.3-dev"
+    version: "0.1.4-dev"
     caps: []
     ffi: .Some { value: Ffi { symbols: ["preview_source"] } }
     deps: [Dep { name: "braki", caps: [] }]
