@@ -44,10 +44,10 @@ priv fn serve_live(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.Cha
             answers.close()
             code
         }
-        let result=perform(bus,d,file,settings)
+        let (result,summary)=perform(bus,d,file,settings)
         let worked=result==0
-        let said=if worked {"done"} else if bus.stop.load(.Acquire)!=0 {"stopped"} else {"not started"}
-        live_emit(bus,"{\"type\":\"ended\",\"event\":\"ended\",\"worked\":$worked,\"said\":\"$said\"}")
+        let said=if worked {"done"} else if bus.stop.load(.Acquire)!=0 {"stopped"} else {summary}
+        live_emit(bus,"{\"type\":\"ended\",\"event\":\"ended\",\"worked\":$worked,\"said\":${std.json.encode(said)}}")
         let code=std.tasks.Task.join_ok(move task)
         if bus.stop.load(.Acquire)!=0 {130} else if code!=0 {code} else {result}
     }
@@ -79,12 +79,20 @@ priv fn watch_live(events:std.sync.Channel<str>,answers:std.sync.Channel<str>,st
         }
         if !ready || c.done {continue}
         let fd=std.sys.Net.accept(listener) ?? continue
+        let pending=c.question!=""
         if live_client(events,answers,stop,mut c,fd,host,key) {
             if move stream is .Some(old) {std.sys.Net.close_quiet(move old)}
             std.sys.Net.send(fd,replay) ?? ()
             stream=.Some(move fd)
         } else {
             std.sys.Net.close_quiet(move fd)
+            // Only accepting an answer clears the pending question. Record it
+            // before the next event so reconnects see the same state.
+            if pending && c.question=="" {
+                let ack="{\"type\":\"answered\",\"id\":${c.id}}\n"
+                replay.push(ack)
+                if stream is .Some(target) {std.sys.Net.send(target,ack) ?? ()}
+            }
         }
     }
     if move stream is .Some(target) {std.sys.Net.close_quiet(move target)}

@@ -1,0 +1,15 @@
+diagram[Braki   /   Live workflow review](down dark)
+editor = monitor[Local editor or braki.dev | Select a saved workflow](round purple 268x76)
+cli = terminal[Local Braki CLI | Check the saved revision](round teal 250x76)
+page = monitor[Private run page | Ask before execution](round red 250x76)
+check = [Validate reply | Current question and choice](round orange 250x76)
+record = file[Record acceptance | Replay on reconnect](round teal 250x76)
+end = [Finish | Show the actual outcome](round purple 250x76)
+grid(gap 92x88) {
+ {editor}, {cli}, {page}
+ {end}, {record}, {check}
+}
+{editor} > {cli} > {page} > {check}
+{check} -accepted> {record}
+{record} > {end}
+{record} -next> {cli}

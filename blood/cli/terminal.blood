@@ -18,7 +18,7 @@ priv fn terminal_run(bus:LiveBus,events:std.sync.Channel<str>,answers:std.sync.C
             answers.close()
             code
         }
-        let result=perform(bus,d,file,opts)
+        let (result,_)=perform(bus,d,file,opts)
         let worked=result==0
         let said=if worked {"done"} else if bus.stop.load(.Acquire)!=0 {"stopped"} else {"not started"}
         live_emit(bus,"{\"type\":\"ended\",\"event\":\"ended\",\"worked\":$worked,\"said\":\"$said\"}")

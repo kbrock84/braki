@@ -51,3 +51,7 @@ done
 ## Change graph
 
 [![Explore a patch in the browser or use the local change graph in another tool.](review.braki.svg)](review.braki)
+
+## Live workflow review
+
+[![The CLI validates decisions locally and replays accepted answers on reconnect.](live.braki.svg)](live.braki)

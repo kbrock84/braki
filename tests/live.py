@@ -126,6 +126,22 @@ class Live(Workspace):
             else:
                 self.assertEqual(page.event("ended")["said"], "not started")
 
+    def test_approval_lifecycle(self):
+        child, page = self.live('run("Show", "show hello") > ask("Accept result?")')
+        start = page.event("question")
+        page.post("answer", {"id": start["id"] + 1, "answer": "yes"}, 409)
+        page.post("answer", {"id": start["id"], "answer": "yes"})
+        self.assertEqual(page.event("answered")["id"], start["id"])
+        permission = page.answer("yes")
+        self.assertEqual(page.event("answered")["id"], permission["id"])
+        page.event("started")
+        decision = page.answer("no")
+        self.assertEqual(page.event("answered")["id"], decision["id"])
+        end = page.event("ended")
+        self.assertFalse(end["worked"])
+        self.assertIn("Accept result?", end["said"])
+        self.assertNotEqual(child.wait(timeout=5), 0)
+
     def test_page(self):
         broken = self.bin / "claude.broken"
         broken.touch()
