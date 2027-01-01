@@ -2,7 +2,7 @@
 # The manifests are authoritative. Test and publish start from the same clean SHA.
 set -euo pipefail
 export LC_ALL=C
-files=(blood/cli/package.blood blood/braki/package.blood blood/wasm/package.blood blood/preview/package.blood)
+files=(blood/cli/package.blood blood/braki/package.blood blood/wasm/package.blood blood/preview/package.blood blood/sdk/package.blood)
 
 die() { echo "dev-release: $*" >&2; exit 1; }
 version() {

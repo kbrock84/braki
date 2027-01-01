@@ -417,6 +417,8 @@ Likely slips that still draw, such as a node that nothing connects to, are warni
 
 ## Extend it
 
+**Workflow steps.** Write a standalone command with the [Blood step SDK](docs/step-sdk.md) or use JSON over standard input in your own language.
+
 **In braki.** A type is just a name for some looks, and the built-in types are written the same way. Put shared ones in a file and load it with `use("./kit.braki")`.
 
 ```braki

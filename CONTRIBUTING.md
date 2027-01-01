@@ -62,7 +62,7 @@ Pull requests and ordinary manual runs rehearse the checked-in version. Run `bas
 Development tags do not automatically publish to npm. Choose one of the following paths.
 
 - To publish a development build, start `gh workflow run release.yml --ref v0.1.1-dev -f publish_npm=true` with the exact tag. The new run builds and tests that tag before requesting approval.
-- For an explicit stable, beta, minor or major release, set the same version in `blood/{cli,braki,preview,wasm}/package.blood` in a reviewed change. Push a matching non-development tag on that commit. For example, tag version `0.2.0` as `v0.2.0`. The tag must match the package version.
+- For an explicit stable, beta, minor or major release, set the same version in `blood/{cli,braki,preview,wasm,sdk}/package.blood` in a reviewed change. Push a matching non-development tag on that commit. For example, tag version `0.2.0` as `v0.2.0`. The tag must match the package version.
 - To rehearse without publishing, run `gh workflow run release.yml --ref main` or supply a tag and leave `publish_npm` disabled.
 
 In GitHub, configure the `release` environment with a required reviewer and a **tag** rule for `v*`. The npm job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub OIDC. The first SemVer prerelease identifier sets the npm channel. Both `-dev` and `-dev.1` require manual publication. `-beta-dev` uses the separate `beta-dev` channel. Build metadata is ignored when choosing the channel. Stable releases use `latest`.
