@@ -1,0 +1,48 @@
+/// Helpers for standalone Braki run() steps. No process, filesystem or network access.
+namespace braki_sdk
+
+pub struct StepError { pub message:str }
+
+/// Decode only the fields the step asks for. Use defaults for optional inputs.
+pub fn decode<T: std.Json>(input:str)->T fails {StepError} {
+    if !input.trim().starts_with("{") { fail StepError {message:"Expected Braki inputs as a JSON object"} }
+    std.json.decode<T>(input) ?? fail StepError {message:"Invalid or missing workflow inputs"}
+}
+
+/// Read the result map once. A caller can raise the byte budget for large workflows.
+pub fn read<T: std.Json>(limit:u64=8388608)->T needs {std.sys.Stdio} fails {StepError} {
+    let buf=std.bytes.Bytes.new()
+    while (std.sys.Stdio.read_in(mut buf) ?? fail StepError {message:"Cannot read step input"})>0 {
+        if buf.len()>limit { fail StepError {message:"Step input exceeds the byte limit"} }
+    }
+    decode<T>(buf.to_str() ?? fail StepError {message:"Expected UTF-8 step input"})?
+}
+
+/// A run step emits one result. Objects and arrays stay structured downstream.
+pub fn result<T: std.Json>(value:T)->u8 needs {std.sys.Stdio} {
+    output(std.json.encode(value))
+}
+
+/// Print a single declared branch. Reject typos instead of taking a default edge.
+pub fn choice(value:str,allowed:[str])->u8 needs {std.sys.Stdio} {
+    if !valid_choice(value,allowed) { return error_exit("Unknown workflow outcome") }
+    output(value)
+}
+
+priv fn valid_choice(value:str,allowed:[str])->bool {
+    if value.trim()!=value || value.is_empty() || value.lower()=="failed" { return false }
+    for c in value.chars() { if c<32 || (c>=127 && c<=159) { return false } }
+    for name in allowed { if name==value { return true } }
+    false
+}
+
+priv fn output(text:str)->u8 needs {std.sys.Stdio} {
+    std.sys.Stdio.write_out("$text\n") ?? return error_exit("Cannot write step output")
+    0
+}
+
+/// Report a public diagnostic on stderr. Never echo the entire input map.
+pub fn error_exit(message:str)->u8 needs {std.sys.Stdio} {
+    std.sys.Stdio.eprintln(message)
+    1
+}

@@ -1,0 +1,24 @@
+namespace braki_sdk
+
+@derive(std.Json)
+struct Previous { sha:str }
+
+@derive(std.Json)
+struct Inputs { ticket:str, build:Previous, attempt:u64=0 }
+
+test "result map preserves nested data, unicode, leading zeros and optional inputs" {
+    let data=decode<Inputs>(r#"{"ticket":"0123","build":{"sha":"Δ"},"unrelated":[4]}"#)?
+    assert data.ticket=="0123" && data.build.sha=="Δ" && data.attempt==0
+}
+
+test "reject malformed result maps and missing required fields" {
+    for bad in ["","{}","[]","null",r#"{"ticket":12,"build":{"sha":"x"}}"#,r#"{"ticket":"123","build":{"sha":"x"}} junk"#] {
+        assert (try decode<Inputs>(bad)).is_err()
+    }
+}
+
+test "only emit one selected outcome, reserving failed for process errors" {
+    assert valid_choice("ready",["repair","ready"])
+    assert !valid_choice("retry",["repair","ready"])
+    for s in ["","ready\nrepair"," ready","FAILED","fail\x1b"] { assert !valid_choice(s,[s.clone()]) }
+}

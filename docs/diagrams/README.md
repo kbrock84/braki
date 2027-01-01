@@ -2,6 +2,10 @@
 
 Select a diagram to open its editable Braki source. Each full-size SVG is also available separately.
 
+## Workflow step SDK
+
+[![Braki passes previous results to a standalone step](sdk.braki.svg)](sdk.braki)
+
 ## From brackets to output
 
 The Blood library receives file contents from its caller. Rendering, workflow validation and actual execution have separate entry points. The [Blood package](../../blood/README.md) describes the split.

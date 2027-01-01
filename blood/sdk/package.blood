@@ -1,0 +1,5 @@
+Package {
+    name: "braki_sdk"
+    version: "0.1.4-dev"
+    caps: [.Stdio]
+}

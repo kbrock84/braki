@@ -1,0 +1,16 @@
+diagram[Braki   /   Standalone workflow steps](down dark)
+flow = file[Workflow | Inputs and prior results](round red 236x76)
+cmd = terminal[Step executable | Read typed inputs](round purple 236x76)
+lib = function[Blood SDK | Optional I/O helpers](round yellow 236x76)
+data = file[Structured result | Use fields in later steps](round teal 236x76)
+branch = [Choice | Follow a named edge](round teal 236x76)
+stop = [Error | Stop or follow failed](round orange 236x76)
+grid(gap 100x88) {
+  {flow}, {cmd}, {lib}
+  {data}, {branch}, {stop}
+}
+{flow} -stdin> {cmd}
+{cmd} -imports> {lib}
+{cmd} -JSON> {data}
+{cmd} -label> {branch}
+{cmd} -nonzero> {stop}
