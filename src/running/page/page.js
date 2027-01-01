@@ -198,9 +198,16 @@ function ask(question) {
   const heading = make('h2', '', question.question);
   heading.tabIndex = -1;
   const buttons = make('div', 'buttons');
+  const notice = make('p', 'errors');
+  notice.setAttribute('role', 'alert');
   const answer = async value => {
+    if (card.hidden || card.dataset.id !== String(question.id) || all.some(b => b.disabled)) return;
+    notice.textContent = '';
     for (const button of card.querySelectorAll('button')) button.disabled = true;
-    await call('/answer', { id: question.id, answer: value }).catch(() => {});
+    const reply = await call('/answer', { id: question.id, answer: value }).catch(() => null);
+    if (reply?.ok || card.hidden || card.dataset.id !== String(question.id)) return;
+    notice.textContent = 'Answer not confirmed. Check the question and try again.';
+    for (const button of all) button.disabled = false;
   };
   const button = (label, value, words = '') => {
     const button = make('button', words, label);
@@ -234,6 +241,7 @@ function ask(question) {
     form.addEventListener('submit', event => { event.preventDefault(); answer(input.value); });
     card.append(heading, form);
   }
+  card.append(notice);
   card.hidden = false;
   card.dataset.id = question.id;
   // A click that was meant for something else must not answer this.
@@ -251,8 +259,9 @@ function ask(question) {
   show('asking', 'Waiting for you');
 }
 
-function answered() {
+function answered({ id }) {
   const card = find('question');
+  if (card.dataset.id !== String(id)) return;
   card.hidden = true;
   if (card.before_) set(card.before_.step, card.before_.state ?? 'idle', card.before_.note);
   card.before_ = null;
@@ -344,9 +353,14 @@ setInterval(() => {
   find('numbers').textContent = tokens ? `${time} · ${tokens.toLocaleString()} tokens` : time;
 }, 500);
 
-find('stop').addEventListener('click', () => {
-  find('stop').disabled = true;
-  call('/stop').catch(() => {});
+find('stop').addEventListener('click', async () => {
+  const stop = find('stop');
+  stop.disabled = true;
+  const reply = await call('/stop').catch(() => null);
+  if (!reply?.ok && !ended) {
+    stop.disabled = false;
+    stop.textContent = 'Stop failed. Retry';
+  }
 });
 
 /** Follows the run. After a break, everything comes again from the start, so what was there already is skipped. */
